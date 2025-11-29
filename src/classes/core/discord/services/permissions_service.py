@@ -1,10 +1,11 @@
 import copy
 from pathlib import Path
 from typing import Optional, TypedDict
-from classes.core.discord.disk_watchers import DirectoryWatcher
 
-from config import logger, paths
 from tomlkit.toml_document import TOMLDocument
+
+from classes.core.discord.disk_watchers import DirectoryWatcher
+from config import logger, paths
 from utils.misc import dump_toml, load_toml
 
 logger = logger.bind(tags=["discord_bot"])
@@ -60,6 +61,7 @@ class PermissionsService:
         user: int = -1,
         channel: int = -1,
         roles: Optional[list[int]] = None,
+        explicit=False,
     ) -> bool:
         """Check if command is allowed based on permisisons file
 
@@ -80,22 +82,30 @@ class PermissionsService:
         # Get command permissions
         command_dct = guild_perms.get("commands")
         if command_dct is None:
+            if explicit:
+                return False
             return guild_perms["default"]
+
         command_perms = command_dct.get(command)
         if command_perms is None:
+            if explicit:
+                return False
             return guild_perms["default"]
 
         # Check for exceptions
         exceptions = command_perms.get("exceptions")
         if exceptions is None:
+            if explicit:
+                return False
             return guild_perms["default"]
 
         for ex in exceptions:
-            isUser = "user" not in ex or ex["user"] == user
-            isChannel = "channel" not in ex or ex["channel"] == channel
-            isRole = "role" not in ex or all(r in roles for r in ex["role"])
+            is_user = user == ex.get("user", user)
+            is_channel = channel == ex.get("channel", channel)
+            is_role = all(r in roles for r in ex.get("role", []))
 
-            if isUser and isChannel and isRole:
+            print(user, is_user, channel, is_channel, roles, is_role, ex)
+            if is_user and is_channel and is_role:
                 return ex["action"]
 
         # Return command default

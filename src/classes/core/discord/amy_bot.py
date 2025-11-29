@@ -36,7 +36,7 @@ class AmyBot(commands.Bot):
         super().run(secrets["DISCORD_KEY"])  # type: ignore
 
     def __init__(self, *args, **kwargs):
-        intents = discord.Intents.default()
+        intents = discord.Intents.all()
         intents.message_content = True
 
         super().__init__(

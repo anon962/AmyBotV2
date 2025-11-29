@@ -1,12 +1,12 @@
 from typing import Any, Callable
 
-from classes.core import discord
-
 from discord import Interaction
 from discord.ext.commands import Context
 
+from classes.core import discord
 
-def check_perms(command: str) -> Callable[[Context], bool]:
+
+def check_perms(command: str, explicit=True) -> Callable[[Context], bool]:
     def check(ctx: Context) -> bool:
         bot: "discord.AmyBot" = ctx.bot
 
@@ -15,6 +15,7 @@ def check_perms(command: str) -> Callable[[Context], bool]:
                 command=command,
                 guild=0,
                 user=ctx.author.id,
+                explicit=explicit,
             )
         else:
             return bot.perms_service.check(
@@ -22,6 +23,7 @@ def check_perms(command: str) -> Callable[[Context], bool]:
                 guild=ctx.guild.id,
                 user=ctx.author.id,
                 channel=ctx.channel.id,
+                explicit=explicit,
             )
 
     return check
