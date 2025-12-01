@@ -57,7 +57,7 @@ def generate_equip_preview(links: list[EquipLink]) -> tuple[list[str], bool]:
 def _extract_links(text: str) -> list[EquipLink]:
     # http://hentaiverse.org/equip/123487856/579b582136
     matches = re.findall(
-        r"(!?).*hentaiverse\.org/(isekai/)?equip/(\d+)/([A-Za-z\d]{10})", text
+        r"(<?)(!?)[^\s]*hentaiverse\.org/(isekai/)?equip/(\d+)/([A-Za-z\d]{10})", text
     )
 
     parsed = [
@@ -67,7 +67,8 @@ def _extract_links(text: str) -> list[EquipLink]:
             key,
             bool(is_isekai),
         )
-        for is_expanded, is_isekai, eid, key in matches
+        for is_hidden, is_expanded, is_isekai, eid, key in matches
+        if not is_hidden
     ]
 
     return parsed
@@ -75,10 +76,13 @@ def _extract_links(text: str) -> list[EquipLink]:
 
 def _extract_legacy_links(text: str) -> list[EquipLink]:
     # http://hentaiverse.org/pages/showequip.php?eid=123487856&key=579b582136
-    candidates = re.findall(r"(!?)(.*hentaiverse\.org/[^\s]+)", text)
+    candidates = re.findall(r"(<?)(!?)([^\s]*hentaiverse\.org/[^\s]+)", text)
 
     matches = []
-    for prefix, raw_link in candidates:
+    for is_hidden, is_expanded, raw_link in candidates:
+        if is_hidden:
+            continue
+
         url = yarl.URL(raw_link)
 
         raw_eid = url.query.get("eid")
@@ -99,7 +103,7 @@ def _extract_legacy_links(text: str) -> list[EquipLink]:
 
         matches.append(
             EquipLink(
-                bool(prefix),
+                bool(is_expanded),
                 int(eid),
                 key,
                 is_isekai,

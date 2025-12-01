@@ -20,12 +20,15 @@ LOGGER = loguru.logger.bind(tags=["discord_bot"])
 
 def extract_bounty_links(text: str) -> list[dict]:
     # https://e-hentai.org/bounty.php?bid=21180
-    m_urls: list[tuple[str | None, str]] = re.findall(
-        r"(!?)([^\s]*e-hentai.org/bounty[^\s]+)", text
+    m_urls: list[tuple[str | None, str | None, str]] = re.findall(
+        r"(<?)(!?)([^\s]*e-hentai.org/bounty[^\s]+)", text
     )
 
     bounties = []
-    for prefix, url_text in m_urls:
+    for is_hidden, is_expanded, url_text in m_urls:
+        if is_hidden:
+            continue
+
         try:
             url = yarl.URL(url_text)
         except Exception:
@@ -43,7 +46,7 @@ def extract_bounty_links(text: str) -> list[dict]:
         bounties.append(
             dict(
                 bid=bid,
-                is_expanded=bool(prefix),
+                is_expanded=bool(is_expanded),
             )
         )
 
