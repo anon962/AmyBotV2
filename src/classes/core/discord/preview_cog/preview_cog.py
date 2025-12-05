@@ -1,5 +1,6 @@
 import asyncio
 import io
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -167,12 +168,20 @@ class PreviewCog(commands.Cog):
 
                 # Images from post body
                 im_files = []
+                print(target["post"]["img_urls"][:4])
                 ims = [
                     im
                     for im in await asyncio.gather(
                         *[
                             download_image(url)
                             for url in target["post"]["img_urls"][:4]
+                            if not any(
+                                re.search(patt, url, re.IGNORECASE)
+                                for patt in [
+                                    r"^https://reasoningtheory.net/update.png$",
+                                    r"^https://reasoningtheory.net/spacer.png$",
+                                ]
+                            )
                         ],
                         return_exceptions=True,
                     )
