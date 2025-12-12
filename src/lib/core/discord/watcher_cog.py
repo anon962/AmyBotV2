@@ -9,9 +9,9 @@ from discord import (
 )
 from discord.ext import commands
 
-from classes.core import discord
-from classes.core.discord import discord_watchers
 from config import logger
+from lib.core import discord
+from lib.core.discord import discord_watchers
 
 logger = logger.bind(tags=["discord_bot"])
 

@@ -12,22 +12,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from Levenshtein import distance
 
-from classes.core.server import (
+from config.paths import RANGES_FILE
+from lib.core.server import (
     equip_parser,
     equip_parser_beta,
     infer_equip_stats,
     infer_equip_stats_beta,
     logger,
 )
-from classes.core.server.equip_parser import LOGGER, fetch_equip_html
-from classes.core.server.middleware import (
-    ErrorLog,
-    GZipWrapper,
-    PerformanceLog,
-    RequestLog,
-)
-from classes.db import Db, init_db, insert_metadata, select_metadata
-from config.paths import RANGES_FILE
+from lib.core.server.equip_parser import LOGGER, fetch_equip_html
+from lib.core.server.middleware import ErrorLog, GZipWrapper, PerformanceLog, RequestLog
+from lib.db import Db, init_db, insert_metadata, select_metadata
 from utils.html import select_one_or_raise
 from utils.sql import WhereBuilder
 

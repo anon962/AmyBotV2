@@ -9,8 +9,8 @@ from aiohttp import ClientSession
 from bs4 import BeautifulSoup, Tag
 from yarl import URL
 
-from classes.db import init_db
 from config import logger, paths
+from lib.db import init_db
 from utils.http import create_session, do_get, do_post
 from utils.json_cache import JsonCache
 from utils.misc import load_toml, split_lst

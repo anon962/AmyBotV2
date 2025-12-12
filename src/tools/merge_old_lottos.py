@@ -1,6 +1,6 @@
 import json
 
-from classes.db import init_db
+from lib.db import init_db
 
 old_data = "/home/anne/Downloads/lotto_data.json"
 old_data = json.load(open(old_data, encoding="utf-8"))

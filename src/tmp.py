@@ -17,9 +17,9 @@ import scipy
 import scipy.optimize
 import torch
 
-from classes.core.server.parse_equip_name import SLOT_LOCS, parse_equip_name
-from classes.db import init_db
 from config.paths import DATA_DIR
+from lib.core.server.parse_equip_name import SLOT_LOCS, parse_equip_name
+from lib.db import init_db
 
 warnings.filterwarnings("ignore")
 

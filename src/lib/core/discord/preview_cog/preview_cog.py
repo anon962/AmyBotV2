@@ -10,20 +10,22 @@ from discord import Embed, File, Message
 from discord.ext import commands
 from PIL import Image
 
-from classes.core import discord
-from classes.core.discord import types as types
-from classes.core.discord.discord_watchers import DeleteWatcher, EditWatcher
-from classes.core.discord.preview_cog.bounty_preview import (
+from config import logger
+from config.paths import CONFIG_DIR
+from lib.core import discord
+from lib.core.discord import types as types
+from lib.core.discord.discord_watchers import DeleteWatcher, EditWatcher
+from lib.core.discord.preview_cog.bounty_preview import (
     extract_bounty_links,
     fetch_bounty_page,
     format_bounty_preview,
     parse_bounty_page,
 )
-from classes.core.discord.preview_cog.equip_preview import (
+from lib.core.discord.preview_cog.equip_preview import (
     extract_equip_links,
     generate_equip_preview,
 )
-from classes.core.discord.preview_cog.thread_preview import (
+from lib.core.discord.preview_cog.thread_preview import (
     extract_thread_links,
     fetch_super_auction_info,
     fetch_thread,
@@ -32,8 +34,6 @@ from classes.core.discord.preview_cog.thread_preview import (
     format_thread_preview,
     parse_thread,
 )
-from config import logger
-from config.paths import CONFIG_DIR
 from utils.misc import download_image
 
 LOGGER = logger.bind(tags=["discord_bot"])

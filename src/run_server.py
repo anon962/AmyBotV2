@@ -2,10 +2,7 @@ import asyncio
 
 from uvicorn import Config, Server
 
-from classes.core.server.server import (
-    create_name_dictionary_task,
-    create_range_update_task,
-)
+from lib.core.server.server import create_name_dictionary_task, create_range_update_task
 
 if __name__ == "__main__":
 

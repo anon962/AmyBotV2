@@ -1,21 +1,16 @@
-from dataclasses import dataclass
-import json
 import re
+from dataclasses import dataclass
+from datetime import datetime
 
 from discord.ext import commands
 from discord.ext.commands import Context
-from datetime import datetime
 
-from classes.core import discord
-from classes.core.discord.types import _Lottery as types
-from classes.core.discord.checks import check_perms
-from classes.core.discord.discord_watchers import (
-    DeleteWatcher,
-    EditWatcher,
-    MoreWatcher,
-)
-from classes.core.discord.keywords import YearKey
-from classes.core.discord.table import Col, Table
+from lib.core import discord
+from lib.core.discord.checks import check_perms
+from lib.core.discord.discord_watchers import DeleteWatcher, EditWatcher, MoreWatcher
+from lib.core.discord.keywords import YearKey
+from lib.core.discord.table import Col, Table
+from lib.core.discord.types import _Lottery as types
 from utils.discord import alias_by_prefix, paginate
 from utils.http import do_get
 
@@ -349,6 +344,7 @@ Everything after the username ("프레이") is optional
 
     def __hash__(self) -> int:
         return self.__class__.__name__.__hash__()
+
 
 def _fmt_date(ts, title) -> str:
     title_str = "#" + title[:4]

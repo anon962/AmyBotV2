@@ -4,8 +4,8 @@ from typing import Optional, TypedDict
 
 from tomlkit.toml_document import TOMLDocument
 
-from classes.core.discord.disk_watchers import DirectoryWatcher
 from config import logger, paths
+from lib.core.discord.disk_watchers import DirectoryWatcher
 from utils.misc import dump_toml, load_toml
 
 logger = logger.bind(tags=["discord_bot"])

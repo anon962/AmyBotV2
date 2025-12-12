@@ -3,7 +3,7 @@ from typing import Any, Callable
 from discord import Interaction
 from discord.ext.commands import Context
 
-from classes.core import discord
+from lib.core import discord
 
 
 def check_perms(command: str, explicit=False) -> Callable[[Context], bool]:

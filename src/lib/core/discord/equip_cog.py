@@ -13,15 +13,13 @@ from discord.ext import commands
 from discord.ext.commands import Context
 from yarl import URL
 
-from classes.core import discord
-from classes.core.discord import types as types
-from classes.core.discord.checks import app_check_perms, check_perms
-from classes.core.discord.discord_watchers import (
-    DeleteWatcher,
-    EditWatcher,
-    MoreWatcher,
-)
-from classes.core.discord.keywords import (
+from config import logger
+from config.paths import CONFIG_DIR
+from lib.core import discord
+from lib.core.discord import types as types
+from lib.core.discord.checks import app_check_perms, check_perms
+from lib.core.discord.discord_watchers import DeleteWatcher, EditWatcher, MoreWatcher
+from lib.core.discord.keywords import (
     BuyerKey,
     LinkKey,
     MaxPriceKey,
@@ -30,10 +28,8 @@ from classes.core.discord.keywords import (
     ThreadKey,
     YearKey,
 )
-from classes.core.discord.table import Col, Table, clip
-from classes.core.server.parse_equip_name import PREFIXES, SUFFIXES, TIERS, TYPES
-from config import logger
-from config.paths import CONFIG_DIR
+from lib.core.discord.table import Col, Table, clip
+from lib.core.server.parse_equip_name import PREFIXES, SUFFIXES, TIERS, TYPES
 from utils.discord import alias_by_prefix, extract_quoted, paginate
 from utils.http import do_get
 from utils.misc import compose_1arg_fns

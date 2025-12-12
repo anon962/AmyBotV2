@@ -1,5 +1,6 @@
-from classes.scrapers.kedama_scraper import _Post, KedamaScraper
 from test.test_kedama_cases import CASES, Equip, Mat
+
+from lib.scrapers.kedama_scraper import KedamaScraper, _Post
 
 
 def to_thread(data: list[tuple[str, Equip | Mat]]) -> list[_Post]:

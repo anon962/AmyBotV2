@@ -5,7 +5,7 @@ import loguru
 from bs4 import BeautifulSoup, Tag
 from soupsieve import select_one
 
-from classes.core.server.parse_equip_name import parse_equip_name
+from lib.core.server.parse_equip_name import parse_equip_name
 from utils.html import (
     get_children,
     get_self_text,

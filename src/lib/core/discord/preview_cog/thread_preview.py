@@ -9,12 +9,12 @@ import tomli
 import yarl
 from bs4 import BeautifulSoup, Tag
 
-from classes.core.discord import types
-from classes.core.discord.equip_cog import fetch_equips
-from classes.core.discord.table import Col, Table
-from classes.scrapers.super_scraper import SuperScraper
 from config import paths
 from config.paths import CONFIG_DIR
+from lib.core.discord import types
+from lib.core.discord.equip_cog import fetch_equips
+from lib.core.discord.table import Col, Table
+from lib.scrapers.super_scraper import SuperScraper
 from utils.html import (
     get_attr_or_raise,
     get_self_text,

@@ -6,14 +6,14 @@ from discord.ext.commands import CheckFailure, Context
 from tomlkit.toml_document import TOMLDocument
 from yarl import URL
 
-from classes.core.discord.disk_watchers import FileWatcher
-from classes.core.discord.equip_cog import EquipCog
-from classes.core.discord.lottery_cog import LotteryCog
-from classes.core.discord.meta_cog import MetaCog
-from classes.core.discord.preview_cog.preview_cog import PreviewCog
-from classes.core.discord.services.permissions_service import PermissionsService
-from classes.core.discord.watcher_cog import WatcherCog
 from config import logger, paths
+from lib.core.discord.disk_watchers import FileWatcher
+from lib.core.discord.equip_cog import EquipCog
+from lib.core.discord.lottery_cog import LotteryCog
+from lib.core.discord.meta_cog import MetaCog
+from lib.core.discord.preview_cog.preview_cog import PreviewCog
+from lib.core.discord.services.permissions_service import PermissionsService
+from lib.core.discord.watcher_cog import WatcherCog
 from utils.discord import paginate
 from utils.misc import dump_toml, load_toml
 

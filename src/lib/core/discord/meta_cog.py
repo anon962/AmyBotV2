@@ -6,7 +6,7 @@ import discord
 from discord.ext import commands
 from discord.ext.commands import Context
 
-from classes.core.discord.checks import check_perms
+from lib.core.discord.checks import check_perms
 
 from . import amy_bot
 

@@ -1,6 +1,7 @@
-from dataclasses import dataclass, field
 import dataclasses
-from classes.scrapers.kedama_scraper import _StrWithHref
+from dataclasses import dataclass
+
+from lib.scrapers.kedama_scraper import _StrWithHref
 from utils.parse import int_to_price
 
 

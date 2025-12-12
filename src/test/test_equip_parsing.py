@@ -1,8 +1,8 @@
 from test.stubs import equip_html
 from test.stubs.equip_html.ranges import TEST_RANGES
 
-from classes.core.server.equip_parser import parse_equip_html
-from classes.core.server.infer_equip_stats import infer_equip_stats
+from lib.core.server.equip_parser import parse_equip_html
+from lib.core.server.infer_equip_stats import infer_equip_stats
 
 
 def test_equip_parsing():

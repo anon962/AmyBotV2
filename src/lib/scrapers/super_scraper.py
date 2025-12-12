@@ -8,8 +8,8 @@ import bs4
 from bs4 import BeautifulSoup, Tag
 from yarl import URL
 
-from classes.db import Db, init_db
 from config import logger, paths
+from lib.db import Db, init_db
 from utils.http import do_get
 from utils.json_cache import JsonCache
 from utils.parse import parse_equip_link, price_to_int
