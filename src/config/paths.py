@@ -8,6 +8,7 @@ DATA_DIR = SRC_DIR / "data"
 CACHE_DIR = DATA_DIR / "cache"
 LOG_DIR = DATA_DIR / "logs"
 PERMS_DIR = DATA_DIR / "perms"
+TMP_DIR = DATA_DIR / "tmp"
 
 DB_FILE = DATA_DIR / "db.sqlite"
 RANGES_FILE = DATA_DIR / "ranges.json"

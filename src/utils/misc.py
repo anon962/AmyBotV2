@@ -1,3 +1,4 @@
+import asyncio
 import io
 from pathlib import Path
 from typing import Any, Callable, Iterable, TypeAlias
@@ -6,6 +7,8 @@ import aiohttp
 import PIL
 import tomlkit
 from PIL import Image
+
+from utils.http import emulate_browser_download
 
 
 def compose_1arg_fns(*fns):
@@ -55,19 +58,21 @@ PILImage: TypeAlias = Image.Image
 async def download_image(
     url: str,
     headers: dict[str, str] | None = None,
-    chunk_size=8192,
-    max_size=10 * 1024**2,
+    **kwargs,
 ) -> PILImage:
-    buffer = bytearray()
-    async with aiohttp.ClientSession() as session:
-        resp = await session.get(url, headers=headers or dict())
-        if resp.status != 200:
-            raise ValueError()
-
-        async for chunk in resp.content.iter_chunked(chunk_size):
-            buffer += chunk
-            if len(buffer) > max_size:
-                raise ValueError()
+    buffer, err = await _download_image(url, headers or dict(), **kwargs)
+    if err == 403:
+        try:
+            fp = await asyncio.get_running_loop().run_in_executor(
+                None,
+                emulate_browser_download,
+                url,
+            )
+            buffer = fp.read_bytes()
+        except FileNotFoundError:
+            raise ValueError(err)
+    if not buffer:
+        raise ValueError(err)
 
     try:
         im = Image.open(io.BytesIO(buffer))
@@ -105,3 +110,23 @@ def take_batches(it, n: int):
     except StopIteration:
         if batch:
             yield batch
+
+
+async def _download_image(
+    url: str,
+    headers: dict,
+    chunk_size=8192,
+    max_size=10 * 1024**2,
+) -> tuple[bytearray, None] | tuple[None, str | int]:
+    buffer = bytearray()
+    async with aiohttp.ClientSession() as session:
+        resp = await session.get(url, headers=headers)
+        if resp.status != 200:
+            return None, resp.status
+
+        async for chunk in resp.content.iter_chunked(chunk_size):
+            buffer += chunk
+            if len(buffer) > max_size:
+                return None, "overflow"
+
+    return buffer, None

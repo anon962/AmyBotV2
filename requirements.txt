@@ -1,4 +1,5 @@
 aiohttp
+botasaurus
 bs4
 discord.py
 fastapi

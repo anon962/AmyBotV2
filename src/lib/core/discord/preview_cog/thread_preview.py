@@ -16,6 +16,7 @@ from lib.core.discord.equip_cog import fetch_equips
 from lib.core.discord.table import Col, Table
 from lib.scrapers.super_scraper import SuperScraper
 from utils.html import (
+    ensure,
     get_attr_or_raise,
     get_self_text,
     get_stripped_text,
@@ -23,6 +24,7 @@ from utils.html import (
     search_or_raise,
     select_one_or_raise,
 )
+from utils.http import emulate_browser_request
 from utils.misc import download_image
 
 LOGGER = loguru.logger.bind(tags=["discord_bot"])
@@ -165,10 +167,14 @@ async def fetch_thread(
         resp = await session.get(url)
         LOGGER.info(f"{resp.status} for {url}")
 
-        if resp.status != 200:
-            return None
-
         html = await resp.text()
+
+    if resp.status == 403:
+        LOGGER.info(f"Fetching (via browser) {url}")
+        html = emulate_browser_request(url=str(url))
+
+    if not html:
+        return None
 
     return BeautifulSoup(html, "lxml"), str(url)
 
@@ -184,18 +190,18 @@ async def fetch_user_thumbnail(uid: int) -> dict | None:
             print("Fetching thumbnail", url)
             im = await download_image(url)
             return dict(im=im, url=url)
-        except ValueError:
+        except (ValueError, FileNotFoundError):
             continue
 
     return None
 
 
 def parse_thread(soup: BeautifulSoup) -> dict:
-    title_desc_el = select_one_or_raise(soup, ".maintitle div")
-    title = get_stripped_text(select_one_or_raise(title_desc_el, "b"))
+    title_desc_el = ensure(soup.select_one(".ipbtable + .borderwrap .maintitle div"))
+    title = get_stripped_text(ensure(title_desc_el.select_one("b")))
     description = get_self_text(title_desc_el).strip(", ")
 
-    forum_el = select_one_or_raise(soup, "#navstrip > a:last-child")
+    forum_el = ensure(soup.select_one("#navstrip > a:last-child"))
     forum_name = get_stripped_text(forum_el)
     forum_href = get_attr_or_raise(forum_el, "href")
 
@@ -214,16 +220,16 @@ def parse_thread(soup: BeautifulSoup) -> dict:
 
 
 def _parse_post(post_el: Tag) -> dict:
-    date_el = select_one_or_raise(post_el, ".subtitle span")
+    date_el = ensure(post_el.select_one(".subtitle span"))
     date_text = get_stripped_text(date_el)
     date = _parse_date(date_text)
 
-    author_el = select_one_or_raise(post_el, ".bigusername > a")
+    author_el = ensure(post_el.select_one(".bigusername > a"))
     author_name = get_stripped_text(author_el)
     author_url = yarl.URL(get_attr_or_raise(author_el, "href"))
     author_id = int(author_url.query.getone("showuser"))
 
-    body_el = select_one_or_raise(post_el, ".postcolor")
+    body_el = ensure(post_el.select_one(".postcolor"))
     body_parts = _parse_body(body_el)
     body_text = ""
     img_urls = []
@@ -264,7 +270,7 @@ def _parse_post(post_el: Tag) -> dict:
     )
 
 
-def _parse_body(el: bs4.Tag | bs4.NavigableString | bs4.BeautifulSoup):
+def _parse_body(el: bs4.Tag):
     parts = []
 
     if isinstance(el, bs4.Tag):
@@ -274,15 +280,16 @@ def _parse_body(el: bs4.Tag | bs4.NavigableString | bs4.BeautifulSoup):
             parts.append(dict(text="\n- "))
 
     children = el.children
-    if isinstance(children, (bs4.NavigableString, str)):
+    if isinstance(children, (bs4.element.NavigableString, str)):
         parts.append([dict(text=children.text)])
         return parts
 
     for child_el in children:
+        child_el = ensure(child_el, bs4.Tag | bs4.element.NavigableString)
         attrs = getattr(child_el, "attrs", dict())
         classes = attrs.get("class", [])
 
-        if isinstance(child_el, bs4.NavigableString):
+        if isinstance(child_el, bs4.element.NavigableString):
             parts.append(dict(text=child_el.text))
         elif "quotetop" in classes:
             parts.append(dict(text="[quote]...[/quote]"))
@@ -290,10 +297,10 @@ def _parse_body(el: bs4.Tag | bs4.NavigableString | bs4.BeautifulSoup):
             pass
         elif "edit" in classes:
             pass
-        elif get_tag(child_el) == "img":
+        elif (child_el.name.lower()) == "img":
             if src := attrs.get("src"):
                 parts.append(dict(img=src))
-        elif get_tag(child_el) == "a":
+        elif (child_el.name.lower()) == "a":
             parts.append(dict(text=child_el.text))
 
             if any(

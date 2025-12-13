@@ -1,8 +1,8 @@
-import functools
 import re
-from typing import TypeAlias, TypeVar
+from typing import Type, TypeAlias, TypeVar, overload
 
-from bs4 import BeautifulSoup, NavigableString, PageElement, Tag
+from bs4 import BeautifulSoup
+from bs4.element import PageElement, Tag
 
 Selectable: TypeAlias = BeautifulSoup | Tag
 
@@ -65,3 +65,34 @@ def first(xs: list[T]) -> T | None:
         return xs[0]
     else:
         return None
+
+
+T = TypeVar("T")
+T2 = TypeVar("T2")
+
+
+@overload
+def ensure(
+    x: T | None,
+    target: None = None,
+) -> T: ...
+
+
+@overload
+def ensure(
+    x: object,
+    target: Type[T2],
+) -> T2: ...
+
+
+def ensure(
+    x: T | T2 | None,
+    target: Type[T2] | None = None,
+) -> T | T2:
+    if x is None:
+        raise ValueError("Argument is None")
+
+    if target is not None and not isinstance(x, target):
+        raise ValueError(f"Expected {target} but got {type(x)}: {str(x)}")
+
+    return x

@@ -1,11 +1,15 @@
-from typing import Any, Literal, TypeAlias
+import contextlib
+import time
+from typing import Any, Generator, Literal
+from uuid import uuid4
 
-import bs4
 from aiohttp import ClientSession
+from botasaurus.browser import Driver, browser
 from bs4 import BeautifulSoup
 from yarl import URL
 
 from config import logger
+from config.paths import TMP_DIR
 
 
 async def do_get(
@@ -46,6 +50,62 @@ async def do_get(
         await session_.close()
 
     return result
+
+
+@browser
+def _init_driver(driver: Driver, _):
+    return driver
+
+
+@contextlib.contextmanager
+def init_driver(
+    **kwargs,
+) -> Generator[Driver, None, None]:
+
+    driver: Driver = None  # type: ignore
+
+    @browser(reuse_driver=True)
+    def _init(_driver: Driver, _):
+        nonlocal driver
+        driver = _driver
+
+    _init(**kwargs)
+    yield driver
+
+
+def emulate_browser_request(url: str):
+    fp = TMP_DIR / "browser.html"
+    with init_driver() as driver:
+        logger.info(f"Emulating browser GET for {url}")
+        tab = driver.get(url, bypass_cloudflare=True)
+        fp.write_text(driver.page_html)
+        return driver.page_html
+
+
+def emulate_browser_download(url: str):
+    filename = uuid4().hex
+    with init_driver() as driver:
+        logger.info(f"Emulating browser download for {url}")
+        tab = driver.get(url, bypass_cloudflare=True)
+        tab.set_download_path(str(TMP_DIR))
+
+        tab.download_file(url, filename=filename)
+
+        fp = None
+        elapsed = 0.0
+        while not fp and elapsed < 1.0:
+            fp = next(
+                (fp for fp in TMP_DIR.glob("*") if fp.stem == filename),
+                None,
+            )
+            if fp:
+                break
+            else:
+                time.sleep(0.025)
+        if not fp:
+            raise FileNotFoundError()
+
+        return fp
 
 
 async def do_post(
