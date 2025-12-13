@@ -52,25 +52,23 @@ async def do_get(
     return result
 
 
-@browser
+_DRIVER: Driver = None  # type: ignore
+
+
+@browser(reuse_driver=True)
 def _init_driver(driver: Driver, _):
-    return driver
+    global _DRIVER
+    _DRIVER = driver
 
 
 @contextlib.contextmanager
 def init_driver(
     **kwargs,
 ) -> Generator[Driver, None, None]:
+    if not _DRIVER:
+        _init_driver(**kwargs)
 
-    driver: Driver = None  # type: ignore
-
-    @browser(reuse_driver=True)
-    def _init(_driver: Driver, _):
-        nonlocal driver
-        driver = _driver
-
-    _init(**kwargs)
-    yield driver
+    yield _DRIVER
 
 
 def emulate_browser_request(url: str):
@@ -92,8 +90,11 @@ def emulate_browser_download(url: str):
         tab.download_file(url, filename=filename)
 
         fp = None
+        start = time.time()
         elapsed = 0.0
         while not fp and elapsed < 1.0:
+            elapsed = time.time() - start
+
             fp = next(
                 (fp for fp in TMP_DIR.glob("*") if fp.stem == filename),
                 None,

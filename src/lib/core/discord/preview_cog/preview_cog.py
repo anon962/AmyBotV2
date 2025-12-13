@@ -95,105 +95,110 @@ class PreviewCog(commands.Cog):
             return
 
         async with msg.channel.typing():
-            has_fail = False
-            for m in matches:
-                # Rate limit
-                delay, self.last_thread_fetch = _calc_delay(
-                    self.last_thread_fetch, self.THREAD_FETCH_DELAY
-                )
-                if delay > 0:
-                    await asyncio.sleep(delay)
-
-                # Fetch thread
-                r = await fetch_thread(
-                    m["tid"],
-                    m["st"],
-                    m["pid"],
-                    find_post=m["find_post"],
-                )
-                if not r:
-                    has_fail = True
-                    continue
-
-                # Parse thread
-                soup, url = r
-                thread = parse_thread(soup)
-
-                target: dict | None = find_target_post(thread, m["pid"])
-                if not target:
-                    target = dict(
-                        index=0,
-                        post=thread["posts"][0],
+            try:
+                has_fail = False
+                for m in matches:
+                    # Rate limit
+                    delay, self.last_thread_fetch = _calc_delay(
+                        self.last_thread_fetch, self.THREAD_FETCH_DELAY
                     )
+                    if delay > 0:
+                        await asyncio.sleep(delay)
 
-                auction_info = None
-                if (
-                    "auction" in thread["title"].lower()
-                    and target is thread["posts"][0]
-                    and target["post"]["author"]["name"] == "Superlatanium"
-                ):
-                    try:
-                        auction_info = await fetch_super_auction_info(
-                            self.bot.api_url, m["tid"]
+                    # Fetch thread
+                    r = await fetch_thread(
+                        m["tid"],
+                        m["st"],
+                        m["pid"],
+                        find_post=m["find_post"],
+                    )
+                    if not r:
+                        has_fail = True
+                        continue
+
+                    # Parse thread
+                    soup, url = r
+                    thread = parse_thread(soup)
+
+                    target: dict | None = find_target_post(thread, m["pid"])
+                    if not target:
+                        target = dict(
+                            index=0,
+                            post=thread["posts"][0],
                         )
-                    except Exception:
-                        LOGGER.exception("Preview for super auction failed")
 
-                # Format embed text
-                title, description = format_thread_preview(
-                    thread,
-                    auction_info,
-                    m["is_expanded"],
-                    m["pid"],
-                )
-
-                # Add thumbnail
-                embed = Embed(
-                    title=title,
-                    description=description,
-                    url=url,
-                )
-                files = []
-                if not auction_info:
-                    thumbnail = await fetch_user_thumbnail(
-                        target["post"]["author"]["uid"]
-                    )
-
-                    if thumbnail:
-                        embed.set_thumbnail(url="attachment://image.png")
-                        files.append(_get_thumbnail_file(thumbnail["im"]))
-
-                # Send
-                msg = await msg.channel.send(embed=embed, files=files)  # type: ignore
-
-                # Images from post body
-                im_files = []
-                print(target["post"]["img_urls"][:4])
-                ims = [
-                    im
-                    for im in await asyncio.gather(
-                        *[
-                            download_image(url)
-                            for url in target["post"]["img_urls"][:4]
-                            if not any(
-                                re.search(patt, url, re.IGNORECASE)
-                                for patt in [
-                                    r"^https://reasoningtheory.net/update.png$",
-                                    r"^https://reasoningtheory.net/spacer.png$",
-                                ]
+                    auction_info = None
+                    if (
+                        "auction" in thread["title"].lower()
+                        and target is thread["posts"][0]
+                        and target["post"]["author"]["name"] == "Superlatanium"
+                    ):
+                        try:
+                            auction_info = await fetch_super_auction_info(
+                                self.bot.api_url, m["tid"]
                             )
-                        ],
-                        return_exceptions=True,
-                    )
-                ]
-                for im in ims:
-                    if isinstance(im, Image.Image):
-                        im_files.append(_get_thumbnail_file(im))
-                if im_files:
-                    await msg.channel.send(files=im_files)
+                        except Exception:
+                            LOGGER.exception("Preview for super auction failed")
 
-            # Notify error
-            if has_fail:
+                    # Format embed text
+                    title, description = format_thread_preview(
+                        thread,
+                        auction_info,
+                        m["is_expanded"],
+                        m["pid"],
+                    )
+
+                    # Send
+                    embed = Embed(
+                        title=title,
+                        description=description,
+                        url=url,
+                    )
+                    resp = await msg.channel.send(embed=embed)  # type: ignore
+
+                    # Add thumbnail
+                    if not auction_info:
+                        thumbnail = await fetch_user_thumbnail(
+                            target["post"]["author"]["uid"]
+                        )
+                        if thumbnail:
+                            file = _get_thumbnail_file(thumbnail["im"])
+                            await resp.add_files(file)
+
+                            embed.set_thumbnail(url="attachment://image.png")
+                            await resp.edit(embed=embed)
+
+                    # Images from post body
+                    im_files = []
+                    print(target["post"]["img_urls"][:4])
+                    ims = [
+                        im
+                        for im in await asyncio.gather(
+                            *[
+                                download_image(url)
+                                for url in target["post"]["img_urls"][:4]
+                                if not any(
+                                    re.search(patt, url, re.IGNORECASE)
+                                    for patt in [
+                                        r"^https://reasoningtheory.net/update.png$",
+                                        r"^https://reasoningtheory.net/spacer.png$",
+                                    ]
+                                )
+                            ],
+                            return_exceptions=True,
+                        )
+                    ]
+                    for im in ims:
+                        if isinstance(im, Image.Image):
+                            im_files.append(_get_thumbnail_file(im))
+                    if im_files:
+                        await msg.channel.send(files=im_files)
+
+                # Notify error
+                if has_fail:
+                    await msg.add_reaction("❌")
+            except:
+                logger.exception("")
                 await msg.add_reaction("❌")
 
     async def scan_bounty_previews(self, msg: Message):
@@ -237,17 +242,20 @@ class PreviewCog(commands.Cog):
                     url=url,
                 )
 
+                # Send
+                resp = await msg.channel.send(embed=embed)  # type: ignore
+
                 # Add thumbnail
                 file = None
                 uid = bounty["headers"].get("author", dict()).get("uid", None)
                 if uid:
                     thumbnail = await fetch_user_thumbnail(uid)
                     if thumbnail:
-                        embed.set_thumbnail(url="attachment://image.png")
                         file = _get_thumbnail_file(thumbnail["im"])
+                        await resp.add_files(file)
 
-                # Send
-                await msg.channel.send(embed=embed, file=file)  # type: ignore
+                        embed.set_thumbnail(url="attachment://image.png")
+                        await resp.edit(embed=embed)
 
             # Notify error
             if has_fail:

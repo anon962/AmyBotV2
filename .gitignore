@@ -4,8 +4,6 @@ src/config/discord_config.toml
 src/config/preview_config.toml
 src/config/secrets.toml
 
-error_logs/
-output/
 src/data/cache/
 src/data/perms/*.toml
 src/data/ranges.json
@@ -18,3 +16,8 @@ venv/
 *.pyc
 *.sqlite*
 *.fuse*
+
+# botasaurus junk
+error_logs/
+output/
+src/cache/
