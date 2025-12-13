@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import time
 from typing import Any, Generator, Literal
@@ -71,7 +72,7 @@ def init_driver(
     yield _DRIVER
 
 
-def emulate_browser_request(url: str):
+async def emulate_browser_request(url: str):
     fp = TMP_DIR / "browser.html"
     with init_driver() as driver:
         logger.info(f"Emulating browser GET for {url}")
@@ -80,7 +81,7 @@ def emulate_browser_request(url: str):
         return driver.page_html
 
 
-def emulate_browser_download(url: str):
+async def emulate_browser_download(url: str):
     filename = uuid4().hex
     with init_driver() as driver:
         logger.info(f"Emulating browser download for {url}")
@@ -102,7 +103,7 @@ def emulate_browser_download(url: str):
             if fp:
                 break
             else:
-                time.sleep(0.025)
+                await asyncio.sleep(0.025)
         if not fp:
             raise FileNotFoundError()
 

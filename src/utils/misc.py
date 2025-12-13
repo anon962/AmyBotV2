@@ -1,4 +1,3 @@
-import asyncio
 import io
 from pathlib import Path
 from typing import Any, Callable, Iterable, TypeAlias
@@ -63,11 +62,7 @@ async def download_image(
     buffer, err = await _download_image(url, headers or dict(), **kwargs)
     if err == 403:
         try:
-            fp = await asyncio.get_running_loop().run_in_executor(
-                None,
-                emulate_browser_download,
-                url,
-            )
+            fp = await emulate_browser_download(url)
             buffer = fp.read_bytes()
         except FileNotFoundError:
             raise ValueError(err)

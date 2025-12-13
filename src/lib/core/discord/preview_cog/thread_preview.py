@@ -171,7 +171,7 @@ async def fetch_thread(
 
     if resp.status == 403:
         LOGGER.info(f"Fetching (via browser) {url}")
-        html = emulate_browser_request(url=str(url))
+        html = await emulate_browser_request(url=str(url))
 
     if not html:
         return None
