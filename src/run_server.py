@@ -13,7 +13,7 @@ if __name__ == "__main__":
 
     server = Server(
         config=Config(
-            app="classes.core.server.server:server",
+            app="lib.core.server.server:server",
             loop=loop,  # type: ignore
             host="0.0.0.0",
             port=4545,
