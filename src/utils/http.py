@@ -56,17 +56,26 @@ async def do_get(
 _DRIVER: Driver = None  # type: ignore
 
 
-@browser(reuse_driver=True)
-def _init_driver(driver: Driver, _):
-    global _DRIVER
-    _DRIVER = driver
-
-
 @contextlib.contextmanager
 def init_driver(
     **kwargs,
 ) -> Generator[Driver, None, None]:
+    global _DRIVER
+
+    @browser(reuse_driver=True)
+    def _init_driver(driver: Driver, _):
+        global _DRIVER
+        _DRIVER = driver
+
     if not _DRIVER:
+        _init_driver(**kwargs)
+
+    try:
+        if not _DRIVER._browser.tabs:
+            _DRIVER.get("https://google.com")
+        _DRIVER._browser.tabs[0].evaluate("return 1")
+    except Exception:
+        logger.exception("Rebooting driver")
         _init_driver(**kwargs)
 
     yield _DRIVER

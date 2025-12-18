@@ -4,7 +4,7 @@ send() {
 }
 
 screen -dmS "bot_amy"
-send "DISPLAY=:0 ../venv/bin/python ./run_bot.py" "bot_amy"
+send "DISPLAY=:99 ../venv/bin/python ./run_bot.py" "bot_amy"
 
 screen -dmS "server_amy"
 send "../venv/bin/python ./run_server.py" "server_amy"

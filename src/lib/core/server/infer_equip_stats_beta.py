@@ -44,7 +44,7 @@ def _calc_all_percentiles(
         if ivl_length > 0:
             percentiles["weapon_damage"] = {"Attack Damage": (base - mn) / ivl_length}
         else:
-            percentiles["weapon_damage"] = 1
+            percentiles["weapon_damage"] = {"Attack Damage": 1}
 
     for cat, stats in equip["stats"].items():
         percentiles[cat] = dict()
