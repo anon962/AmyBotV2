@@ -163,10 +163,11 @@ def _parse_header_row(el: Tag) -> dict:
     elif name == "Posted Date:":
         # 2020-07-28 10:20 (Updated: 2020-11-13 00:31)
         m = search_or_raise(
-            r"(\d+)-(\d+)-(\d+) (\d+):(\d+) (?:\(\s*Updated\s*: (\d+)-(\d+)-(\d+) (\d+):(\d+))\)",
+            r"(\d+)-(\d+)-(\d+) (\d+):(\d+)(?:\(\s*Updated\s*: (\d+)-(\d+)-(\d+) (\d+):(\d+)\))?",
             get_stripped_text(value_el),
         )
 
+        grps = list(m.groups()) + [None]*999
         (
             year,
             month,
@@ -178,7 +179,8 @@ def _parse_header_row(el: Tag) -> dict:
             up_day,
             up_hour,
             up_minute,
-        ) = [int(x) for x in m.groups() if x is not None]
+            *_,
+        ) = [int(x) if x is not None else None for x in grps]
 
         created_at = datetime.datetime(
             year=year, month=month, day=day, hour=hour, minute=minute
@@ -242,7 +244,7 @@ def _humanize_credits_value(credits: int) -> str:
         unit = "m"
         digits = 1
     elif credits >= 10**3:
-        val = credits / 10**6
+        val = credits / 10**3
         unit = "k"
         digits = 0
     else:
