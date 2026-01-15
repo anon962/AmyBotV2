@@ -2,6 +2,7 @@
 
 # forum / bounty
 max_body_length = 250
+max_body_length_lines = 11
 max_title_length = 50
 expansion_multiplier = 2 # multiply above params by this value when link prefixed with !
 

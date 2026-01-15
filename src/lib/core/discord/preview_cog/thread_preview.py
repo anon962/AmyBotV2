@@ -26,6 +26,7 @@ from utils.html import (
 )
 from utils.http import emulate_browser_request
 from utils.misc import download_image
+from utils.discord import truncate, truncate_lines
 
 LOGGER = loguru.logger.bind(tags=["discord_bot"])
 
@@ -99,14 +100,19 @@ def format_thread_preview(
 
     length_mult = config["expansion_multiplier"] if is_expanded else 1
 
-    title = _truncate(
+    title = truncate(
         thread["title"],
         length_mult * config["max_title_length"],
     )
 
     sub_title = thread["description"]
     post_body = target["post"]["body_text"]
-    post_body = _truncate(
+    post_body = truncate_lines(
+        post_body,
+        config["max_body_length_lines"] * length_mult,
+        "...\n\n[...]",
+    )
+    post_body = truncate(
         post_body,
         length_mult * config["max_body_length"],
         "...\n\n[...]",
@@ -131,7 +137,7 @@ def format_thread_preview(
     date = target["post"]["date"]
     footer += " | " + date.strftime(r"%Y-%m-%d")
 
-    forum_name = _truncate(thread["forum"]["name"], 25)
+    forum_name = truncate(thread["forum"]["name"], 25)
     footer += f" | [{forum_name}]({thread['forum']['href']})"
 
     auction_body = ""
@@ -342,13 +348,6 @@ def _parse_date(date_text: str):
         )
 
     return date
-
-
-def _truncate(text: str, max_length: int, trailer="..."):
-    if len(text) > max_length:
-        text = text[:max_length]
-        text = text[: -len(trailer)] + trailer
-    return text
 
 
 def find_target_post(thread: dict, pid: int | None) -> dict[str, Any] | None:

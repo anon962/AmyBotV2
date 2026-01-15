@@ -14,6 +14,7 @@ from utils.html import (
     select_one_or_raise,
 )
 from utils.misc import load_toml
+from utils.discord import truncate, truncate_lines
 
 LOGGER = loguru.logger.bind(tags=["discord_bot"])
 
@@ -96,7 +97,7 @@ def format_bounty_preview(config: dict, bounty: dict, is_expanded: bool):
     max_length_mult = config["expansion_multiplier"] if is_expanded else 1
 
     title = bounty["title"]
-    title = _truncate(title, config["max_title_length"] * max_length_mult)
+    title = truncate(title, config["max_title_length"] * max_length_mult)
 
     bounty_type = bounty["headers"]["type"]
     status = bounty["headers"]["status"].replace("Closed/Completed", "Closed")
@@ -111,7 +112,12 @@ def format_bounty_preview(config: dict, bounty: dict, is_expanded: bool):
     body_header = f"[ {bounty_type} | {credits_value_str} | {status} ]"
 
     body_description = bounty["description"]
-    body_description = _truncate(
+    body_description = truncate_lines(
+        body_description,
+        config["max_body_length_lines"] * max_length_mult,
+        "...\n\n[...]",
+    )
+    body_description = truncate(
         body_description,
         config["max_body_length"] * max_length_mult,
         f"\n\n[...]",
@@ -167,7 +173,7 @@ def _parse_header_row(el: Tag) -> dict:
             get_stripped_text(value_el),
         )
 
-        grps = list(m.groups()) + [None]*999
+        grps = list(m.groups()) + [None] * 999
         (
             year,
             month,
@@ -253,13 +259,6 @@ def _humanize_credits_value(credits: int) -> str:
         digits = 0
 
     return f"{val:.{digits}f}{unit}"
-
-
-def _truncate(text: str, max_length: int, trailer="..."):
-    if len(text) > max_length:
-        text = text[:max_length]
-        text = text[: -len(trailer)] + trailer
-    return text
 
 
 def _parse_bounty_description(el: Tag) -> str:

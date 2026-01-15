@@ -211,3 +211,18 @@ def paginate(*texts: str, page_size=1950) -> list[str]:
             return None
 
     return main()
+
+
+def truncate(text: str, max_length: int, trailer="..."):
+    if len(text) > max_length:
+        text = text[:max_length]
+        text = text[: -len(trailer)] + trailer
+    return text
+
+
+def truncate_lines(text: str, max_lines: int, trailer="..."):
+    lines = text.split("\n")
+    if len(lines) > max_lines:
+        return "\n".join(lines[:max_lines]) + trailer
+
+    return text
