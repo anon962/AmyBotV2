@@ -107,7 +107,7 @@ def format_thread_preview(
 
     title = truncate(
         thread["title"],
-        length_mult * config["max_title_length"],
+        config["max_title_length"],
     )
 
     sub_title = thread["description"]

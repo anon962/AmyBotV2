@@ -3,7 +3,7 @@ import io
 import re
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 import tomli
 from discord import Embed, File, Message
@@ -15,7 +15,7 @@ from config import logger
 from config.paths import CONFIG_DIR
 from lib.core import discord
 from lib.core.discord import types as types
-from lib.core.discord.discord_watchers import DeleteWatcher, EditWatcher
+from lib.core.discord.discord_watchers import DeleteWatcher, EditWatcher, DWatcher
 from lib.core.discord.preview_cog.bounty_preview import (
     extract_bounty_links,
     fetch_bounty_page,
@@ -150,23 +150,28 @@ class PreviewCog(commands.Cog):
                     )
 
                     # Send
-                    embed = Embed(
-                        title=title,
-                        description=description,
+                    embed_kwargs = dict(
+                        thread=thread,
+                        pid=m["pid"],
                         url=url,
+                        auction_info=auction_info,
+                        is_expanded=m["is_expanded"],
+                        thumbnail_file=None,
+                        im_files=[],
+                        force_mini=False,
                     )
+                    embed, _ = generate_thread_embed(**embed_kwargs)
                     resp = await msg.channel.send(embed=embed)  # type: ignore
 
                     # Add thumbnail
-                    to_attach = []
                     if not auction_info:
                         thumbnail = await fetch_user_thumbnail(
                             target["post"]["author"]["uid"]
                         )
                         if thumbnail:
-                            file = _get_thumbnail_file(thumbnail["im"])
-                            to_attach.append(file)
-                            embed.set_thumbnail(url=f"attachment://{file.filename}")
+                            embed_kwargs["thumbnail_file"] = _get_thumbnail_file(
+                                thumbnail["im"]
+                            )
 
                     # Images from post body
                     im_files = []
@@ -190,22 +195,21 @@ class PreviewCog(commands.Cog):
                     ]
                     for im in ims:
                         if isinstance(im, Image.Image):
-                            im_files.append(_get_thumbnail_file(im))
-                    if im_files:
-                        to_attach.append(im_files[0])
-                        embed.set_image(url=f"attachment://{im_files[0].filename}")
+                            embed_kwargs["im_files"].append(_get_thumbnail_file(im))
 
-                        _, description = format_thread_preview(
-                            thread,
-                            auction_info,
-                            m["is_expanded"],
-                            m["pid"],
-                            is_miniature=True,
-                        )
-                        embed.description = description
+                    embed, to_attach = generate_thread_embed(**embed_kwargs)
+                    if to_attach:
+                        await resp.add_files(*to_attach)
+                        await resp.edit(embed=embed)
 
-                    await resp.add_files(*to_attach)
-                    await resp.edit(embed=embed)
+                    self.bot.watcher_cog.register(
+                        await EmbedWatcher(
+                            message=resp,
+                            bot=self.bot,
+                            embed_kwargs=embed_kwargs,
+                            author_id=msg.author.id,
+                        ).__ainit__()
+                    )
 
                 # Notify error
                 if has_fail:
@@ -267,7 +271,10 @@ class PreviewCog(commands.Cog):
                         file = _get_thumbnail_file(thumbnail["im"])
                         await resp.add_files(file)
 
-                        embed.set_thumbnail(url=f"attachment://{file.filename}")
+                        file.seek(0)
+                        attachment = File(file, uuid.uuid4().hex[:5] + ".png")
+
+                        embed.set_thumbnail(url=f"attachment://{attachment.filename}")
                         await resp.edit(embed=embed)
 
             # Notify error
@@ -298,11 +305,7 @@ def _calc_delay(last_fetch: float, min_delay: float):
 def _get_thumbnail_file(im: Image.Image):
     buf = io.BytesIO()
     im.save(buf, format="PNG")
-
-    buf.seek(0)
-    file = File(buf, uuid.uuid4().hex[:5] + ".png")
-
-    return file
+    return buf
 
 
 class MoreWatcher(DWatcher):
@@ -337,3 +340,104 @@ class MoreWatcher(DWatcher):
                 )
             else:
                 self.cog.unregister(self)
+
+
+class EmbedWatcher(DWatcher):
+    def __init__(
+        self, message, bot: "core.AmyBot", embed_kwargs: dict, author_id
+    ) -> None:
+        super().__init__(
+            bot=bot,
+            message=message.id,
+        )
+
+        self.author_id = author_id
+        self.full_message = message
+        self.embed_kwargs = embed_kwargs
+        self.is_mini = False
+        self.hide_image = False
+
+    async def __ainit__(self):
+        await super().__ainit__()
+
+        await self.full_message.add_reaction("🤏")
+        await self.full_message.add_reaction("🗑️")
+
+        return self
+
+    async def on_reaction_add(self, ctx: "RawReactionActionEvent") -> None:
+        if ctx.user_id == self.bot.user.id:
+            return
+
+        if ctx.emoji.name == "🤏":
+            self.is_mini = True
+            await self.render()
+        elif ctx.emoji.name == "🗑️" and ctx.user_id == self.author_id:
+            await self.full_message.delete()
+            self.cog.unregister(self)
+
+    async def on_reaction_remove(self, ctx: "RawReactionActionEvent") -> None:
+        if ctx.user_id == self.bot.user.id:
+            return
+
+        if ctx.emoji.name == "🤏":
+            self.is_mini = False
+            await self.render()
+
+    async def render(self):
+        ek = dict(**self.embed_kwargs)
+        ek["force_mini"] = self.is_mini
+        if self.is_mini:
+            ek["thumbnail_file"] = None
+            ek["im_files"] = []
+
+        embed, to_attach = generate_thread_embed(**ek)
+        await self.full_message.edit(embed=embed)
+
+        if to_attach:
+            await self.full_message.add_files(*to_attach)
+        else:
+            await self.full_message.remove_attachments()
+
+
+def generate_thread_embed(
+    thread: dict,
+    pid: int,
+    url: str,
+    auction_info: dict | None,
+    is_expanded: bool,
+    thumbnail_file,
+    im_files: list,
+    force_mini: bool,
+):
+
+    if auction_info:
+        thumbnail_file = None
+
+    title, description = format_thread_preview(
+        thread,
+        auction_info,
+        is_expanded,
+        pid,
+        is_miniature=force_mini or len(im_files) > 0,
+    )
+
+    embed = Embed(
+        title=title,
+        description=description,
+        url=url,
+    )
+
+    to_attach = []
+    if thumbnail_file:
+        thumbnail_file.seek(0)
+        attachment = File(thumbnail_file, uuid.uuid4().hex[:5] + ".png")
+        embed.set_thumbnail(url=f"attachment://{attachment.filename}")
+        to_attach.append(attachment)
+    if im_files:
+        im_files[0].seek(0)
+        attachment = File(im_files[0], uuid.uuid4().hex[:5] + ".png")
+        embed.set_image(url=f"attachment://{attachment.filename}")
+        to_attach.append(attachment)
+
+    return embed, to_attach
