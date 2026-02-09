@@ -89,6 +89,7 @@ def format_thread_preview(
     auction_info: list[types._Equip.CogEquip] | None,
     is_expanded: bool,
     target_pid: int | None = None,
+    is_miniature=False,
 ):
     config = tomli.loads((CONFIG_DIR / "preview_config.toml").read_text())
     target: dict | None = find_target_post(thread, target_pid)
@@ -99,6 +100,10 @@ def format_thread_preview(
         )
 
     length_mult = config["expansion_multiplier"] if is_expanded else 1
+    if is_miniature:
+        length_mult /= 2
+    if auction_info:
+        length_mult /= 2
 
     title = truncate(
         thread["title"],
@@ -188,7 +193,7 @@ async def fetch_thread(
 async def fetch_user_thumbnail(uid: int) -> dict | None:
     candidates = [
         f"https://forums.e-hentai.org/uploads/av-{uid}.{ext}"
-        for ext in ["jpeg", "jpg", "png", "gif"]
+        for ext in ["png", "jpg", "jpeg", "gif"]
     ]
 
     for url in candidates:

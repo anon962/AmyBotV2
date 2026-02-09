@@ -9,6 +9,7 @@ import tomli
 from discord import Embed, File, Message
 from discord.ext import commands
 from PIL import Image
+import uuid
 
 from config import logger
 from config.paths import CONFIG_DIR
@@ -130,7 +131,7 @@ class PreviewCog(commands.Cog):
                     auction_info = None
                     if (
                         "auction" in thread["title"].lower()
-                        and target is thread["posts"][0]
+                        and target["post"]["index"] == 0
                         and target["post"]["author"]["name"] == "Superlatanium"
                     ):
                         try:
@@ -157,16 +158,15 @@ class PreviewCog(commands.Cog):
                     resp = await msg.channel.send(embed=embed)  # type: ignore
 
                     # Add thumbnail
+                    to_attach = []
                     if not auction_info:
                         thumbnail = await fetch_user_thumbnail(
                             target["post"]["author"]["uid"]
                         )
                         if thumbnail:
                             file = _get_thumbnail_file(thumbnail["im"])
-                            await resp.add_files(file)
-
-                            embed.set_thumbnail(url="attachment://image.png")
-                            await resp.edit(embed=embed)
+                            to_attach.append(file)
+                            embed.set_thumbnail(url=f"attachment://{file.filename}")
 
                     # Images from post body
                     im_files = []
@@ -192,7 +192,20 @@ class PreviewCog(commands.Cog):
                         if isinstance(im, Image.Image):
                             im_files.append(_get_thumbnail_file(im))
                     if im_files:
-                        await msg.channel.send(files=im_files)
+                        to_attach.append(im_files[0])
+                        embed.set_image(url=f"attachment://{im_files[0].filename}")
+
+                        _, description = format_thread_preview(
+                            thread,
+                            auction_info,
+                            m["is_expanded"],
+                            m["pid"],
+                            is_miniature=True,
+                        )
+                        embed.description = description
+
+                    await resp.add_files(*to_attach)
+                    await resp.edit(embed=embed)
 
                 # Notify error
                 if has_fail:
@@ -254,7 +267,7 @@ class PreviewCog(commands.Cog):
                         file = _get_thumbnail_file(thumbnail["im"])
                         await resp.add_files(file)
 
-                        embed.set_thumbnail(url="attachment://image.png")
+                        embed.set_thumbnail(url=f"attachment://{file.filename}")
                         await resp.edit(embed=embed)
 
             # Notify error
@@ -287,6 +300,40 @@ def _get_thumbnail_file(im: Image.Image):
     im.save(buf, format="PNG")
 
     buf.seek(0)
-    file = File(buf, "image.png")
+    file = File(buf, uuid.uuid4().hex[:5] + ".png")
 
     return file
+
+
+class MoreWatcher(DWatcher):
+    chunk_size: ClassVar[int] = 10
+
+    def __init__(
+        self, channel: int, bot: "core.AmyBot", remaining_pages: list[str]
+    ) -> None:
+        super().__init__(bot=bot, channel=channel)
+        self.remaining_pages = remaining_pages
+
+        for w in self.cog.watchers:
+            if isinstance(w, MoreWatcher) and w.channel == self.channel:
+                self.cog.unregister(w)
+
+    async def on_create(self, ctx: Message) -> None:
+        is_channel = ctx.channel.id == self.channel
+        is_trigger = ctx.content.lower().startswith(f"{self.bot.config['prefix']}more")
+        if is_channel and is_trigger:
+            logger.debug(
+                f"Showing {min(self.chunk_size, len(self.remaining_pages))} more pages in {self.channel}"
+            )
+
+            pgs = self.remaining_pages[: self.chunk_size]
+            for pg in pgs:
+                await ctx.channel.send(pg)
+                self.remaining_pages.remove(pg)
+
+            if self.remaining_pages:
+                await ctx.channel.send(
+                    f"{len(self.remaining_pages)} pages remaining. Use !more to see the rest."
+                )
+            else:
+                self.cog.unregister(self)
