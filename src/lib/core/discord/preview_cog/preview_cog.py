@@ -8,7 +8,7 @@ from typing import Any, ClassVar
 import tomli
 from discord import Embed, File, Message
 from discord.ext import commands
-from PIL import Image
+from PIL import Image, ImageStat
 import uuid
 
 from config import logger
@@ -195,6 +195,24 @@ class PreviewCog(commands.Cog):
                     ]
                     for im in ims:
                         if isinstance(im, Image.Image):
+                            if im.size[0] < im.size[1]:
+                                im = im.convert("RGBA")
+                                stat = ImageStat.Stat(im)
+                                avg_color = list(int(x) for x in stat.mean)
+                                avg_color[3] = 20
+                                avg_color = tuple(avg_color)
+
+                                new_width = im.size[0] * 3
+                                resized = Image.new("RGBA", (new_width, im.size[1]))
+                                resized.paste(
+                                    avg_color,
+                                    (0, 0, new_width, im.size[1]),
+                                )
+
+                                padding = new_width - im.size[0]
+                                resized.paste(im, (padding // 2, 0))
+
+                                im = resized
                             embed_kwargs["im_files"].append(_get_thumbnail_file(im))
 
                     embed, to_attach = generate_thread_embed(**embed_kwargs)

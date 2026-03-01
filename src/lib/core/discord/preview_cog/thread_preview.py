@@ -111,7 +111,7 @@ def format_thread_preview(
     )
 
     sub_title = thread["description"]
-    post_body = target["post"]["body_text"]
+    post_body = target["post"]["body_text"]  # .replace("\n\n", "\n")
     post_body = truncate_lines(
         post_body,
         config["max_body_length_lines"] * length_mult,
