@@ -1,6 +1,11 @@
+import traceback
+import base64
+import io
+from pathlib import Path
+from uuid import uuid4
 import datetime
 import re
-from typing import Any
+from typing import Any, Literal
 
 import aiohttp
 import bs4
@@ -9,8 +14,9 @@ import tomli
 import yarl
 from bs4 import BeautifulSoup, Tag
 
+from PIL import Image, ImageDraw
 from config import paths
-from config.paths import CONFIG_DIR
+from config.paths import CONFIG_DIR, DATA_DIR, PFP_DIR
 from lib.core.discord import types
 from lib.core.discord.equip_cog import fetch_equips
 from lib.core.discord.table import Col, Table
@@ -24,7 +30,7 @@ from utils.html import (
     search_or_raise,
     select_one_or_raise,
 )
-from utils.http import emulate_browser_request
+from utils.http import emulate_browser_request, init_driver
 from utils.misc import download_image
 from utils.discord import truncate, truncate_lines
 
@@ -101,7 +107,7 @@ def format_thread_preview(
 
     length_mult = config["expansion_multiplier"] if is_expanded else 1
     if is_miniature:
-        length_mult /= 2
+        length_mult /= 3
     if auction_info:
         length_mult /= 2
 
@@ -134,25 +140,44 @@ def format_thread_preview(
 
     if auction_info:
         footer = f"by {author_emoji} [{author['name']}]({author_url})"
+        footer_raw = f"by {author_emoji} {author['name']}"
     else:
         footer = f"by [{author['name']}]({author_url})"
+        footer_raw = f"by {author['name']}"
 
     footer = f'#{target["post"]["index"] + 1} ' + footer
+    footer_raw = f'#{target["post"]["index"] + 1} ' + footer_raw
 
     date = target["post"]["date"]
     footer += " | " + date.strftime(r"%Y-%m-%d")
+    footer_raw += " | " + date.strftime(r"%Y-%m-%d")
 
     forum_name = truncate(thread["forum"]["name"], 25)
     footer += f" | [{forum_name}]({thread['forum']['href']})"
+    footer_raw += f" | {forum_name}"
 
     auction_body = ""
     if auction_info:
         auction_body = format_auction_info(auction_info)
         auction_body = f"```ts\n\n{auction_body}\n```"
 
-    body = sub_title + f"\n```fix\n{post_body}\n```" + auction_body + "\n" + footer
+    parts = dict(
+        title=title,
+        sub_title=sub_title,
+        body=post_body,
+        auction_body=auction_body,
+        footer=footer,
+        footer_raw=footer_raw,
+    )
+    meta = dict(
+        target=target,
+        author=author,
+    )
 
-    return title, body
+    return (
+        parts,
+        meta,
+    )
 
 
 async def fetch_thread(
@@ -190,16 +215,32 @@ async def fetch_thread(
     return BeautifulSoup(html, "lxml"), str(url)
 
 
-async def fetch_user_thumbnail(uid: int) -> dict | None:
-    candidates = [
-        f"https://forums.e-hentai.org/uploads/av-{uid}.{ext}"
-        for ext in ["png", "jpg", "jpeg", "gif"]
-    ]
+PFP_EXTS = ["png", "jpg", "jpeg", "gif"]
 
-    for url in candidates:
+
+async def fetch_user_thumbnail(
+    uid: int,
+    from_cache: bool | Literal["auto"] = False,
+) -> dict | None:
+    candidates = [f"av-{uid}.{ext}" for ext in PFP_EXTS]
+
+    if from_cache == True or from_cache == "auto":
+        for filename in candidates:
+            url = "https://forums.e-hentai.org/uploads/" + filename
+            fp = PFP_DIR / filename
+            if fp.exists():
+                return dict(im=Image.open(fp), url=url)
+        else:
+            if from_cache == True:
+                return None
+
+    for filename in candidates:
+        url = "https://forums.e-hentai.org/uploads/" + filename
+
         try:
             print("Fetching thumbnail", url)
             im = await download_image(url)
+            im.save(PFP_DIR / filename)
             return dict(im=im, url=url)
         except (ValueError, FileNotFoundError):
             continue
@@ -337,7 +378,10 @@ def _parse_date(date_text: str):
         # Yesterday, 23:17
         hr, min = search_or_raise(r"Yesterday, (\d+):(\d+)", date_text).groups()
         date = datetime.datetime.today().replace(hour=int(hr), minute=int(min))
-        date = date.replace(day=date.day - 1)
+        try:
+            date = date.replace(day=date.day - 1)
+        except:
+            traceback.print_exc()
     else:
         # Jul 27 2020, 12:06
         month, day, year, hr, min = search_or_raise(
@@ -427,3 +471,70 @@ def format_auction_info(equips: list[types._Equip.CogEquip]) -> str:
     )
 
     return tbl.print()
+
+
+def generate_thread_render(
+    thread: dict,
+    is_expanded: bool,
+    target_pid: int,
+    is_miniature: bool,
+    thumbnail: Image.Image | None,
+    bg: Image.Image,
+):
+    parts, meta = format_thread_preview(
+        thread,
+        None,
+        is_expanded,
+        target_pid=target_pid,
+        is_miniature=is_miniature,
+    )
+
+    thumbnail_resolved = thumbnail or Image.open(CONFIG_DIR / "thread_pfp_default.png")
+
+    template = (CONFIG_DIR / "thread_preview_template.html").read_text()
+    template = template.replace("__BG__", image_to_base64(bg))
+    template = template.replace("__AVATAR__", image_to_base64(thumbnail_resolved))
+    template = template.replace("__NAME__", meta["author"]["name"])
+    template = template.replace("__INDEX__", str(meta["target"]["post"]["index"] + 1))
+    template = template.replace("__CONTENT__", parts["body"].replace("\n", "<br/>"))
+    template = template.replace("`", r"\`")
+
+    preview_file = DATA_DIR / ("preview_" + uuid4().hex + ".png")
+    with init_driver() as driver:
+        tab = driver.open_link_in_new_tab("https://asdf")
+        tab.evaluate(
+            f"""
+            document.querySelector('html').innerHTML = `
+                {template}
+            `
+            """
+        )
+        # Need to patch botasaurus' DictPos.to_viewport() with
+        # return cdp.page.Viewport(
+        #     x=self.x, y=self.y, width=self.width, height=self.height, scale=scale
+        # )
+        tab.query_selector(".card").save_screenshot(str(preview_file))
+
+    im = _round_corners(Image.open(preview_file), 16)
+    preview_file.unlink()
+
+    return parts["title"], im, parts["footer_raw"]
+
+
+def _round_corners(image: Image.Image, radius: int) -> Image.Image:
+    mask = Image.new("L", image.size, 0)
+    draw = ImageDraw.Draw(mask)
+
+    draw.rounded_rectangle([(0, 0), image.size], radius=radius, fill=255)
+
+    output = image.convert("RGBA")
+    output.putalpha(mask)
+    return output
+
+
+def image_to_base64(image: Image.Image, format: str = "PNG") -> str:
+    buffered = io.BytesIO()
+    image.save(buffered, format=format)
+    b64 = base64.b64encode(buffered.getvalue()).decode("utf-8")
+    mime = f"image/{format.lower()}"
+    return f"data:{mime};base64,{b64}"

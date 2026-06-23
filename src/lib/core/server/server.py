@@ -15,9 +15,7 @@ from Levenshtein import distance
 from config.paths import RANGES_FILE
 from lib.core.server import (
     equip_parser,
-    equip_parser_beta,
     infer_equip_stats,
-    infer_equip_stats_beta,
     logger,
 )
 from lib.core.server.equip_parser import LOGGER, fetch_equip_html
@@ -455,15 +453,9 @@ async def get_equip(
             if resp.text in ["Nope", "No such item"]:
                 raise HTTPException(404)
 
-            if not is_isekai:
-                data = equip_parser.parse_equip_html(resp.text)
-                data["calculations"] = infer_equip_stats.infer_equip_stats(data)
-            else:
-                data = equip_parser_beta.parse_equip_html(resp.text)
-                data["calculations"] = data["calculations"] = (
-                    infer_equip_stats_beta.infer_equip_stats(data)
-                )
-                LOGGER.info(json.dumps(data, indent=2))
+            data = equip_parser.parse_equip_html(resp.text, is_isekai=is_isekai)
+            data["calculations"] = infer_equip_stats.infer_equip_stats(data)
+            # LOGGER.info(json.dumps(data, indent=2))
 
             db.execute(
                 """

@@ -14,8 +14,9 @@ DB_FILE = DATA_DIR / "db.sqlite"
 RANGES_FILE = DATA_DIR / "ranges.json"
 SECRETS_FILE = CONFIG_DIR / "secrets.toml"
 DISCORD_CONFIG = CONFIG_DIR / "discord_config.toml"
+PFP_DIR = CACHE_DIR / "pfps"
 
-for dir in [CONFIG_DIR, DATA_DIR, CACHE_DIR, LOG_DIR, PERMS_DIR]:
+for dir in [CONFIG_DIR, DATA_DIR, CACHE_DIR, LOG_DIR, PERMS_DIR, PFP_DIR]:
     if not dir.exists():
         dir.mkdir(parents=True, exist_ok=True)
 

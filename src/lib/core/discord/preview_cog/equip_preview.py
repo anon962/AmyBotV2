@@ -126,10 +126,10 @@ def _format_terse_equip_preview(config: dict, info: dict):
     cfg = config["equip"]["terse"]
     use_legendary_ranges = config["equip"]["use_legendary_ranges"]
 
-    if use_legendary_ranges and not info["is_beta"]:
-        percentiles = info["calculations"]["legendary_percentiles"]
-    else:
-        percentiles = info["calculations"]["percentiles"]
+    # if use_legendary_ranges and not info["is_beta"]:
+    #     percentiles = info["calculations"]["legendary_percentiles"]
+    # else:
+    percentiles = info["calculations"]["percentiles"]
 
     stats_to_show: list[list[str]] = []
     for eq, stat_paths in cfg["required_stats"].items():
@@ -138,10 +138,15 @@ def _format_terse_equip_preview(config: dict, info: dict):
         if is_match:
             stats_to_show.extend(stat_paths)
 
+    total = 0
+    count = 0
     for cat, stats in percentiles.items():
         for name, p in stats.items():
             if p is None:
                 continue
+
+            total += p
+            count += 1
 
             path = [cat, name]
             if path in stats_to_show:
@@ -155,6 +160,9 @@ def _format_terse_equip_preview(config: dict, info: dict):
                 stats_to_show.append(path)
 
     stat_strs = []
+
+    stat_strs.append(f"Avg {(total / count):.0%}")
+
     for path in stats_to_show:
         name = _find_abbrv(config, path) or path[-1]
         p = _get_percentile(percentiles, path[0], path[1])
@@ -173,10 +181,7 @@ def _format_expanded_equip_preview(config: dict, info: dict):
     cfg = config["equip"]["expanded"]
     use_legendary_ranges = config["equip"]["use_legendary_ranges"]
 
-    if use_legendary_ranges and not info["is_beta"]:
-        percentiles = info["calculations"]["legendary_percentiles"]
-    else:
-        percentiles = info["calculations"]["percentiles"]
+    percentiles = info["calculations"]["percentiles"]
 
     # Bin stats-to-show
     cols = []
@@ -201,10 +206,15 @@ def _format_expanded_equip_preview(config: dict, info: dict):
         cols.append(c)
 
     other_col: dict = dict(header="Other", vals=[], cells=[])
+    total = 0
+    count = 0
     for cat, stats in percentiles.items():
         for st, p in stats.items():
             # if p is None:
             #     continue
+
+            total += p
+            count += 1
 
             if (cat, st) in seen:
                 continue
@@ -216,6 +226,7 @@ def _format_expanded_equip_preview(config: dict, info: dict):
                     p=p,
                 )
             )
+    avg = total / count
 
     cols.append(other_col)
     cols = [c for c in cols if len(c["vals"])]
@@ -258,7 +269,7 @@ def _format_expanded_equip_preview(config: dict, info: dict):
     # "+ ------ +"
     hr = corner_char + hr[1:-1] + corner_char
 
-    rows = [hr]
+    rows: list[str] = [hr]
 
     header_row = []
     for col, w in zip(cols, col_widths):
@@ -283,6 +294,10 @@ def _format_expanded_equip_preview(config: dict, info: dict):
         stat_row = vr_char + padding_str + stat_row + padding_str + vr_char
         rows.append(stat_row)
 
+    rows.append(hr)
+
+    avg_str = f"{avg:.0%} Average"
+    rows.append(f"{vr_char} {avg_str}{' ' * (width-len(avg_str)-4)} {vr_char}")
     rows.append(hr)
 
     # Add header and codeblock wrapping

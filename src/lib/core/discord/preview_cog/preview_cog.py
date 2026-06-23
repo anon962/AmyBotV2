@@ -1,3 +1,4 @@
+from utils.discord import paginate
 import asyncio
 import io
 import re
@@ -33,6 +34,7 @@ from lib.core.discord.preview_cog.thread_preview import (
     fetch_user_thumbnail,
     find_target_post,
     format_thread_preview,
+    generate_thread_render,
     parse_thread,
 )
 from utils.misc import download_image
@@ -77,16 +79,20 @@ class PreviewCog(commands.Cog):
             if not equip_previews:
                 return
 
-            response = await msg.channel.send("".join(equip_previews))
+            pages = paginate("".join(equip_previews))
+            resps = []
+            for pg in pages:
+                resp = await msg.channel.send(pg)
+                resps.append(resp)
 
         self.bot.watcher_cog.register(
             await EditWatcher(
-                msg.id, [response.id], msg.channel.id, self.bot
+                msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
             ).__ainit__()
         )
         self.bot.watcher_cog.register(
             await DeleteWatcher(
-                msg.id, [response.id], msg.channel.id, self.bot
+                msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
             ).__ainit__()
         )
 
@@ -141,40 +147,40 @@ class PreviewCog(commands.Cog):
                         except Exception:
                             LOGGER.exception("Preview for super auction failed")
 
-                    # Format embed text
-                    title, description = format_thread_preview(
-                        thread,
-                        auction_info,
-                        m["is_expanded"],
-                        m["pid"],
-                    )
-
                     # Send
+                    thumbnail_cached = await fetch_user_thumbnail(
+                        target["post"]["author"]["uid"],
+                        from_cache=True,
+                    )
                     embed_kwargs = dict(
                         thread=thread,
                         pid=m["pid"],
                         url=url,
                         auction_info=auction_info,
                         is_expanded=m["is_expanded"],
-                        thumbnail_file=None,
-                        im_files=[],
+                        thumbnail_im=(
+                            thumbnail_cached["im"] if thumbnail_cached else None
+                        ),
+                        ims=[],
                         force_mini=False,
                     )
-                    embed, _ = generate_thread_embed(**embed_kwargs)
+                    embed, to_attach = generate_thread_embed(**embed_kwargs)
                     resp = await msg.channel.send(embed=embed)  # type: ignore
+                    if to_attach:
+                        await resp.add_files(*to_attach)
+                        await resp.edit(embed=embed)
 
                     # Add thumbnail
                     if not auction_info:
                         thumbnail = await fetch_user_thumbnail(
-                            target["post"]["author"]["uid"]
+                            target["post"]["author"]["uid"],
+                            from_cache=False,
                         )
                         if thumbnail:
-                            embed_kwargs["thumbnail_file"] = _get_thumbnail_file(
-                                thumbnail["im"]
-                            )
+                            embed_kwargs["thumbnail_im"] = thumbnail["im"]
 
                     # Images from post body
-                    im_files = []
+                    ims = []
                     print(target["post"]["img_urls"][:4])
                     ims = [
                         im
@@ -213,7 +219,7 @@ class PreviewCog(commands.Cog):
                                 resized.paste(im, (padding // 2, 0))
 
                                 im = resized
-                            embed_kwargs["im_files"].append(_get_thumbnail_file(im))
+                            embed_kwargs["ims"].append(im)
 
                     embed, to_attach = generate_thread_embed(**embed_kwargs)
                     if to_attach:
@@ -406,8 +412,8 @@ class EmbedWatcher(DWatcher):
         ek = dict(**self.embed_kwargs)
         ek["force_mini"] = self.is_mini
         if self.is_mini:
-            ek["thumbnail_file"] = None
-            ek["im_files"] = []
+            ek["thumbnail_im"] = None
+            ek["ims"] = []
 
         embed, to_attach = generate_thread_embed(**ek)
         await self.full_message.edit(embed=embed)
@@ -424,37 +430,61 @@ def generate_thread_embed(
     url: str,
     auction_info: dict | None,
     is_expanded: bool,
-    thumbnail_file,
-    im_files: list,
+    thumbnail_im,
+    ims: list,
     force_mini: bool,
 ):
-
     if auction_info:
-        thumbnail_file = None
-
-    title, description = format_thread_preview(
-        thread,
-        auction_info,
-        is_expanded,
-        pid,
-        is_miniature=force_mini or len(im_files) > 0,
-    )
-
-    embed = Embed(
-        title=title,
-        description=description,
-        url=url,
-    )
+        thumbnail_im = None
 
     to_attach = []
-    if thumbnail_file:
-        thumbnail_file.seek(0)
-        attachment = File(thumbnail_file, uuid.uuid4().hex[:5] + ".png")
-        embed.set_thumbnail(url=f"attachment://{attachment.filename}")
-        to_attach.append(attachment)
-    if im_files:
-        im_files[0].seek(0)
-        attachment = File(im_files[0], uuid.uuid4().hex[:5] + ".png")
+
+    if not ims or force_mini:
+        parts, meta = format_thread_preview(
+            thread,
+            is_expanded=is_expanded,
+            target_pid=pid,
+            auction_info=auction_info if not force_mini else None,
+            is_miniature=force_mini,
+        )
+
+        embed = Embed(
+            title=parts["title"],
+            description=(
+                parts["sub_title"]
+                + f"\n```fix\n{parts['body']}\n```"
+                + parts["auction_body"]
+                + "\n"
+                + parts["footer"]
+            ),
+            url=url,
+        )
+
+        if thumbnail_im:
+            buf = _get_thumbnail_file(thumbnail_im)
+            buf.seek(0)
+            attachment = File(buf, uuid.uuid4().hex[:5] + ".png")
+            embed.set_thumbnail(url=f"attachment://{attachment.filename}")
+            to_attach.append(attachment)
+    else:
+        title, render_im, footer = generate_thread_render(
+            thread=thread,
+            is_expanded=is_expanded,
+            target_pid=pid,
+            is_miniature=False,  # force_mini,
+            thumbnail=thumbnail_im,
+            bg=ims[0],
+        )
+
+        embed = Embed(
+            title=title,
+            url=url,
+        )
+        embed.set_footer(text=footer)
+
+        buf = _get_thumbnail_file(render_im)
+        buf.seek(0)
+        attachment = File(buf, uuid.uuid4().hex[:5] + ".png")
         embed.set_image(url=f"attachment://{attachment.filename}")
         to_attach.append(attachment)
 

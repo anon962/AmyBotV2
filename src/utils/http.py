@@ -73,7 +73,6 @@ def init_driver(
     try:
         if not _DRIVER._browser.tabs:
             _DRIVER.get("https://google.com")
-        _DRIVER._browser.tabs[0].evaluate("return 1")
     except Exception:
         logger.exception("Rebooting driver")
         _init_driver(**kwargs)

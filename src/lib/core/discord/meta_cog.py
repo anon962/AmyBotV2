@@ -1,3 +1,5 @@
+import re
+import traceback
 import asyncio
 from dataclasses import dataclass
 from typing import Optional
@@ -63,6 +65,68 @@ class MetaCog(commands.Cog):
 
         resp = await ch.send(msg)
         await ctx.channel.send(resp.jump_url)
+
+    @commands.command(name="aper", hidden=True)
+    @commands.check(check_perms("ape", explicit=True))
+    async def aper(self, ctx: Context):
+        content = ctx.message.content
+
+        cmd, gid, cid, mid, eids = content.split()
+        gid = int(gid)
+        cid = int(cid)
+        mid = int(mid)
+
+        guild = self.bot.get_guild(gid)
+        if not guild:
+            raise Exception()
+
+        ch = guild.get_channel(cid)
+        if not isinstance(ch, discord.TextChannel):
+            raise Exception()
+
+        m = ch.get_partial_message(mid)
+
+        try:
+            await ctx.message.delete()
+        except Exception:
+            pass
+
+        for eid_raw in eids.split():
+            emoji = None
+            try:
+                eid = int(eid_raw)
+                emoji = self.bot.get_emoji(eid)
+            except Exception:
+                pass
+
+            if not emoji:
+                emoji = eid_raw
+
+            try:
+                await m.add_reaction(emoji)
+            except Exception:
+                traceback.print_exc()
+
+    @commands.command(name="pin", hidden=True)
+    @commands.check(check_perms("ape", explicit=True))
+    async def pin(self, ctx: Context):
+        content = ctx.message.content
+
+        cmd, url = content.split(maxsplit=1)
+        m = re.search(r"discord.com/channels/(\d+)/(\d+)/(\d+)", url)
+        if not m:
+            raise Exception()
+
+        guild = self.bot.get_guild(int(m.group(1)))
+        if not guild:
+            raise Exception()
+
+        ch = guild.get_channel(int(m.group(2)))
+        if not isinstance(ch, discord.TextChannel):
+            raise Exception()
+
+        msg = ch.get_partial_message(int(m.group(3)))
+        await msg.pin()
 
     @commands.command(name="react", hidden=True)
     @commands.check(check_perms("react", explicit=True))
