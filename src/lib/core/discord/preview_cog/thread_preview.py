@@ -229,7 +229,12 @@ async def fetch_user_thumbnail(
             url = "https://forums.e-hentai.org/uploads/" + filename
             fp = PFP_DIR / filename
             if fp.exists():
-                return dict(im=Image.open(fp), url=url)
+                im = Image.open(fp)
+                return dict(
+                    im=im,
+                    url=url,
+                    color=_get_highlight_color(im),
+                )
         else:
             if from_cache == True:
                 return None
@@ -241,11 +246,40 @@ async def fetch_user_thumbnail(
             print("Fetching thumbnail", url)
             im = await download_image(url)
             im.save(PFP_DIR / filename)
-            return dict(im=im, url=url)
+            return dict(
+                im=im,
+                url=url,
+                color=_get_highlight_color(im),
+            )
         except (ValueError, FileNotFoundError):
             continue
 
     return None
+
+
+# slop
+def _get_highlight_color(im: Image.Image) -> tuple[int, int, int]:
+    import colorsys
+    import numpy as np
+
+    n_colors = 16
+    q = im.convert("RGB").quantize(colors=n_colors, kmeans=4)
+    palette = q.getpalette()[: n_colors * 3]
+    colors = [tuple(palette[i * 3 : i * 3 + 3]) for i in range(n_colors)]
+
+    counts = np.bincount(np.array(q).flatten(), minlength=n_colors)[:n_colors]
+
+    def score(i):
+        _, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in colors[i]))
+        return s * counts[i]
+
+    return colors[max(range(n_colors), key=score)]
+
+    def saturation(rgb):
+        _, s, _ = colorsys.rgb_to_hsv(*(x / 255 for x in rgb))
+        return s
+
+    return max(colors, key=saturation)
 
 
 def parse_thread(soup: BeautifulSoup) -> dict:

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 import tomli
-from discord import Embed, File, Message
+from discord import Embed, File, Message, Colour
 from discord.ext import commands
 from PIL import Image, ImageStat
 import uuid
@@ -163,6 +163,7 @@ class PreviewCog(commands.Cog):
                         ),
                         ims=[],
                         force_mini=False,
+                        color=thumbnail_cached["color"] if thumbnail_cached else None,
                     )
                     embed, to_attach = generate_thread_embed(**embed_kwargs)
                     resp = await msg.channel.send(embed=embed)  # type: ignore
@@ -178,6 +179,7 @@ class PreviewCog(commands.Cog):
                         )
                         if thumbnail:
                             embed_kwargs["thumbnail_im"] = thumbnail["im"]
+                            embed_kwargs["color"] = thumbnail["color"]
 
                     # Images from post body
                     ims = []
@@ -433,11 +435,14 @@ def generate_thread_embed(
     thumbnail_im,
     ims: list,
     force_mini: bool,
+    color: tuple | None = None,
 ):
     if auction_info:
         thumbnail_im = None
 
     to_attach = []
+
+    discord_color = Colour.from_rgb(*color) if color else None
 
     if not ims or force_mini:
         parts, meta = format_thread_preview(
@@ -458,6 +463,7 @@ def generate_thread_embed(
                 + parts["footer"]
             ),
             url=url,
+            color=discord_color,
         )
 
         if thumbnail_im:
@@ -479,6 +485,7 @@ def generate_thread_embed(
         embed = Embed(
             title=title,
             url=url,
+            color=discord_color,
         )
         embed.set_footer(text=footer)
 

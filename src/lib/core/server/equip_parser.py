@@ -105,16 +105,16 @@ def _parse_name_el(el: Tag, is_isekai: bool):
         return name, alt_name
     else:
         children = get_children(el)
-        if len(children) in [1, 2]:
-            name = get_stripped_text(children[0])
-            alt_name = None
-            if len(children) == 2:
-                alt_name = get_stripped_text(children[0])
-
-            return name, alt_name
-        else:
+        if len(children) == 0:
             name = get_stripped_text(el)
-            return name, None
+            alt_name = None
+            return name, alt_name
+        elif len(children) == 2:
+            name = get_stripped_text(children[1]).strip("()")
+            alt_name = get_stripped_text(children[0])
+            return name, alt_name
+
+        raise Exception(str(el))
 
 
 def _parse_equip_category(soup: BeautifulSoup) -> tuple[str, int | str, bool]:
