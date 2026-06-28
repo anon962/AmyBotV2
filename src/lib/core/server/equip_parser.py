@@ -54,13 +54,11 @@ def parse_equip_html(html: str, is_isekai: bool) -> dict:
     except Exception:
         LOGGER.exception(name)
         name_parts = None
-    category, level, is_tradeable = _parse_equip_category(soup)
+    category, level, is_tradeable, tiers = _parse_equip_category(soup)
     status = _parse_status(soup)
     weapon_damage = _parse_weapon_damage(soup)
     misc_stats = _parse_misc_stats(soup)
     cat_stats = _parse_category_stats(soup)
-    upgrades = _parse_upgrades(soup)
-    enchants = _parse_enchants(soup)
     owner = _parse_owner(soup)
 
     result = dict(
@@ -75,8 +73,7 @@ def parse_equip_html(html: str, is_isekai: bool) -> dict:
             misc=misc_stats,
             **cat_stats,
         ),
-        upgrades=upgrades,
-        enchants=enchants,
+        upgrade_tiers=tiers,
         owner=owner,
         **status,
     )
@@ -117,30 +114,28 @@ def _parse_name_el(el: Tag, is_isekai: bool):
         raise Exception(str(el))
 
 
-def _parse_equip_category(soup: BeautifulSoup) -> tuple[str, int | str, bool]:
+def _parse_equip_category(
+    soup: BeautifulSoup,
+) -> tuple[str, int | str, bool, tuple[int, int, int]]:
     category_el = select_one_or_raise(soup, ".eq > div")
 
-    text = get_self_text(category_el)
+    text = get_self_text(category_el).replace("\xa0", " ").strip()
 
-    parts = text.replace("\xa0", " ").split("Level")
-    if len(parts) == 2:
-        category = parts[0].strip()
-
-        raw_level = parts[1].strip()
-        if raw_level == "Unassigned":
-            level = "Unassigned"
-        else:
-            level = int(raw_level)
-    elif len(parts) == 1:
-        category = parts[0].strip()
+    if m := re.search(r"(.*?)\s+Level (\d+)", text):
+        category, level_raw, tr_raw = m.groups()
+        level = int(level_raw)
+        tiers = None
+    elif m := re.search(r"(.*?)\s+Tier (\d+) / (\d+) / (\d+)", text):
+        category, *tiers_raw = m.groups()
+        tiers = [int(x) for x in tiers_raw]
         level = "Soulbound"
     else:
-        raise ValueError(text)
+        raise Exception(f"Unparseable category {text} {soup.getText()}")
 
     tradability_el = select_one_or_raise(category_el, "span")
     is_tradable = get_stripped_text(tradability_el) == "Tradeable"
 
-    return category, level, is_tradable
+    return category, level, is_tradable, tiers
 
 
 def _parse_status(soup: BeautifulSoup) -> dict:
@@ -300,36 +295,6 @@ def _parse_single_cat_stat(el: Tag):
         value=value,
         base=base_value,
     )
-
-
-def _parse_upgrades(soup: BeautifulSoup):
-    els = soup.select("#eu > span")
-
-    upgrades = dict()
-    for el in els:
-        m = search_or_raise(r"(.*) Lv\.(\d+)", get_stripped_text(el))
-        name = m.group(1)
-        level = int(m.group(2))
-        upgrades[name] = level
-
-    return upgrades
-
-
-def _parse_enchants(soup: BeautifulSoup):
-    els = soup.select("#ep > span")
-
-    enchants = dict()
-    for el in els:
-        t = get_stripped_text(el)
-        m = re.search(r"(.*) Lv\.(\d+)", t)
-        if m:
-            name = m.group(1)
-            level = int(m.group(2))
-            enchants[name] = level
-        else:
-            enchants[t] = 1
-
-    return enchants
 
 
 def _parse_owner(soup: BeautifulSoup):

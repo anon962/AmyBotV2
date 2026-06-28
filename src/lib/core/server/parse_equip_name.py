@@ -41,6 +41,7 @@ TIERS = [
     "Magnificent",
     "Legendary",
     "Peerless",
+    "Ultimate",
 ]
 
 

@@ -454,7 +454,9 @@ async def get_equip(
                 raise HTTPException(404)
 
             data = equip_parser.parse_equip_html(resp.text, is_isekai=is_isekai)
-            data["calculations"] = infer_equip_stats.infer_equip_stats(data)
+            data["calculations"] = dict(
+                **infer_equip_stats.infer_equip_stats(data),
+            )
             # LOGGER.info(json.dumps(data, indent=2))
 
             db.execute(

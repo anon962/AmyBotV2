@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 
 import tomli
 from discord import Embed, File, Message, Colour
+from discord.channel import DMChannel
 from discord.ext import commands
 from PIL import Image, ImageStat
 import uuid
@@ -72,7 +73,21 @@ class PreviewCog(commands.Cog):
             return
 
         async with msg.channel.typing():
-            equip_previews, has_fail = generate_equip_preview(links)
+            prefer_percentiles = False
+            print(
+                msg.author.id,
+                isinstance(msg.channel, DMChannel),
+                msg.author.id in self.bot.config.get("prefer_percent_users", []),
+            )
+            if isinstance(
+                msg.channel, DMChannel
+            ) and msg.author.id in self.bot.config.get("prefer_percent_users", []):
+                prefer_percentiles = True
+
+            equip_previews, has_fail = generate_equip_preview(
+                links,
+                prefer_percentiles=prefer_percentiles,
+            )
             if has_fail:
                 await msg.add_reaction("❌")
 
@@ -166,10 +181,10 @@ class PreviewCog(commands.Cog):
                         color=thumbnail_cached["color"] if thumbnail_cached else None,
                     )
                     embed, to_attach = generate_thread_embed(**embed_kwargs)
-                    resp = await msg.channel.send(embed=embed)  # type: ignore
-                    if to_attach:
-                        await resp.add_files(*to_attach)
-                        await resp.edit(embed=embed)
+                    resp = await msg.channel.send(embed=embed, files=to_attach)  # type: ignore
+                    # if to_attach:
+                    #     await resp.add_files(*to_attach)
+                    #     await resp.edit(embed=embed)
 
                     # Add thumbnail
                     if not auction_info:
@@ -201,6 +216,8 @@ class PreviewCog(commands.Cog):
                             return_exceptions=True,
                         )
                     ]
+
+                    has_im_update = False
                     for im in ims:
                         if isinstance(im, Image.Image):
                             if im.size[0] < im.size[1]:
@@ -222,9 +239,10 @@ class PreviewCog(commands.Cog):
 
                                 im = resized
                             embed_kwargs["ims"].append(im)
+                            has_im_update = True
 
                     embed, to_attach = generate_thread_embed(**embed_kwargs)
-                    if to_attach:
+                    if to_attach and has_im_update:
                         await resp.add_files(*to_attach)
                         await resp.edit(embed=embed)
 

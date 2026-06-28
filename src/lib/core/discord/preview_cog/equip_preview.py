@@ -22,7 +22,10 @@ def extract_equip_links(text: str):
     return _extract_links(text) + _extract_legacy_links(text)
 
 
-def generate_equip_preview(links: list[EquipLink]) -> tuple[list[str], bool]:
+def generate_equip_preview(
+    links: list[EquipLink],
+    prefer_percentiles=False,
+) -> tuple[list[str], bool]:
     config = tomli.loads((CONFIG_DIR / "preview_config.toml").read_text())
 
     with_info = []
@@ -38,13 +41,18 @@ def generate_equip_preview(links: list[EquipLink]) -> tuple[list[str], bool]:
         for d in with_info:
             if d["link"].is_expanded:
                 previews.append(
-                    _format_expanded_equip_preview(config, d["info"]),
+                    _format_expanded_equip_preview(
+                        config,
+                        d["info"],
+                        prefer_percentiles=prefer_percentiles,
+                    ),
                 )
             else:
                 previews.append(
                     _format_terse_equip_preview(
                         config,
                         d["info"],
+                        prefer_percentiles=prefer_percentiles,
                     )
                 )
     except Exception:
@@ -122,7 +130,11 @@ def _fetch_equip_info(api_url: str, eid: int, key: str, is_isekai: bool):
         return None
 
 
-def _format_terse_equip_preview(config: dict, info: dict):
+def _format_terse_equip_preview(
+    config: dict,
+    info: dict,
+    prefer_percentiles: bool,
+):
     cfg = config["equip"]["terse"]
     use_legendary_ranges = config["equip"]["use_legendary_ranges"]
 
@@ -138,15 +150,15 @@ def _format_terse_equip_preview(config: dict, info: dict):
         if is_match:
             stats_to_show.extend(stat_paths)
 
-    total = 0
-    count = 0
-    for cat, stats in percentiles.items():
-        for name, p in stats.items():
+    for cat, by_cat in percentiles.items():
+        for name, p in by_cat.items():
             if p is None:
                 continue
 
-            total += p
-            count += 1
+            if cat == "weapon_damage" and info["weapon_damage"]["Attack Damage"]:
+                base = info["weapon_damage"]["Attack Damage"]["base"]
+            else:
+                base = info["stats"][cat][name]["base"]
 
             path = [cat, name]
             if path in stats_to_show:
@@ -160,14 +172,20 @@ def _format_terse_equip_preview(config: dict, info: dict):
                 stats_to_show.append(path)
 
     stat_strs = []
-
-    stat_strs.append(f"Avg {(total / count):.0%}")
+    stat_strs.append(f"Avg {info['calculations']['upgrade']['average_stat']:.0f}")
 
     for path in stats_to_show:
         name = _find_abbrv(config, path) or path[-1]
         p = _get_percentile(percentiles, path[0], path[1])
 
-        if p is not None:
+        if path[0] == "weapon_damage" and info["weapon_damage"]["Attack Damage"]:
+            base = info["weapon_damage"]["Attack Damage"]["base"]
+        else:
+            base = info["stats"].get(path[0], dict()).get(path[1], dict()).get("base")
+
+        if base is not None and not prefer_percentiles:
+            stat_strs.append(f"{name} {base:.0f}")
+        elif p and prefer_percentiles:
             stat_strs.append(f"{name} {round(p*100)}%")
 
     msg = _get_header(info)
@@ -177,15 +195,22 @@ def _format_terse_equip_preview(config: dict, info: dict):
     return msg
 
 
-def _format_expanded_equip_preview(config: dict, info: dict):
+def _format_expanded_equip_preview(
+    config: dict,
+    info: dict,
+    prefer_percentiles: bool,
+):
     cfg = config["equip"]["expanded"]
     use_legendary_ranges = config["equip"]["use_legendary_ranges"]
 
     percentiles = info["calculations"]["percentiles"]
+    stats = info["stats"]
 
     # Bin stats-to-show
     cols = []
     seen = set()
+    total = 0
+    count = 0
     for col_cfg in cfg["categories"]:
         c = dict(header=col_cfg["name"], vals=[], cells=[])
         for path in col_cfg["stat_paths"]:
@@ -193,11 +218,23 @@ def _format_expanded_equip_preview(config: dict, info: dict):
             if not p:
                 continue
 
+            if path[0] == "weapon_damage" and info["weapon_damage"]["Attack Damage"]:
+                base = info["weapon_damage"]["Attack Damage"]["base"]
+            else:
+                base = stats.get(path[0], dict()).get(path[1], dict()).get("base")
+            if not base:
+                continue
+
+            if base > 0:
+                total += base
+                count += 1
+
             name = _find_abbrv(config, path) or path[-1]
             c["vals"].append(
                 dict(
                     name=name,
                     p=p,
+                    base=base,
                 )
             )
 
@@ -206,24 +243,26 @@ def _format_expanded_equip_preview(config: dict, info: dict):
         cols.append(c)
 
     other_col: dict = dict(header="Other", vals=[], cells=[])
-    total = 0
-    count = 0
-    for cat, stats in percentiles.items():
-        for st, p in stats.items():
+    for cat, by_cat in percentiles.items():
+        for st, p in by_cat.items():
             # if p is None:
             #     continue
 
-            total += p
-            count += 1
-
             if (cat, st) in seen:
                 continue
+
+            base = stats[cat][st]["base"]
+
+            if base > 0:
+                total += base
+                count += 1
 
             name = _find_abbrv(config, [cat, st]) or st
             other_col["vals"].append(
                 dict(
                     name=name,
                     p=p,
+                    base=base,
                 )
             )
     avg = total / count
@@ -236,13 +275,17 @@ def _format_expanded_equip_preview(config: dict, info: dict):
     #   56% INT
     #   62% WIS
     for col in cols:
-        p_strs = [
-            f'{round(c["p"]*100)}%' if c["p"] is not None else "???"
-            for c in col["vals"]
-        ]
-        max_width = max(len(x) for x in p_strs)
+        xs = []
+
+        for c in col["vals"]:
+            if not prefer_percentiles and c["base"]:
+                xs.append(f'{round(c["base"])}' if c["base"] is not None else "???")
+            elif prefer_percentiles and c["p"]:
+                xs.append(f'{round(c["p"]*100)}%' if c["p"] is not None else "???")
+
+        max_width = max(len(x) for x in xs)
         col["cells"] = [
-            f"{p_str:>{max_width}} {c['name']}" for p_str, c in zip(p_strs, col["vals"])
+            f"{x:>{max_width}} {c['name']}" for x, c in zip(xs, col["vals"])
         ]
 
     # Format table
@@ -296,7 +339,7 @@ def _format_expanded_equip_preview(config: dict, info: dict):
 
     rows.append(hr)
 
-    avg_str = f"{avg:.0%} Average"
+    avg_str = f"{avg:.0f} Average"
     rows.append(f"{vr_char} {avg_str}{' ' * (width-len(avg_str)-4)} {vr_char}")
     rows.append(hr)
 
@@ -348,16 +391,6 @@ def _get_header(info: dict):
     else:
         # @ Legendary Cobalt Power Gauntlets of Slaughter
         lines.append(f"@ {name}")
-
-    # # Forge 20 • Juggernaut 5
-    bonuses = []
-    if info["upgrades"]:
-        bonuses.append(f"Forge {max(info['upgrades'].values())}")
-    for enchant, enchant_lvl in info["enchants"].items():
-        bonuses.append(f"{enchant} {enchant_lvl}")
-
-    if bonuses:
-        lines.append("# " + " • ".join(bonuses))
 
     # Level 196 • Tradeable
     if info["level"] == "Soulbound":

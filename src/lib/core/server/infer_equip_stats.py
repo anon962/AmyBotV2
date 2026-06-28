@@ -11,6 +11,7 @@ _TIER_RANGES = dict(
     Magnificent=(150, 180),
     Legendary=(170, 200),
     Peerless=(200, 200),
+    Ultimate=(200, 250),
 )
 
 
@@ -19,8 +20,10 @@ def infer_equip_stats(
 ):
     percentiles = _calc_all_percentiles(equip)
     legendary_percentiles = _calc_all_percentiles(equip, as_legendary=True)
+    upgrade = _calc_upgrade_stats(equip)
 
     return dict(
+        upgrade=upgrade,
         percentiles=percentiles,
         legendary_percentiles=legendary_percentiles,
     )
@@ -59,3 +62,30 @@ def _calc_all_percentiles(
                 percentiles[cat][st] = 1
 
     return percentiles
+
+
+@LOGGER.catch(reraise=True)
+def _calc_upgrade_stats(equip: dict):
+    bases = []
+
+    for cat, stats in equip["stats"].items():
+        for st, d in stats.items():
+            if d["base"] == 0:
+                continue
+
+            bases.append(d["base"])
+
+    if equip["weapon_damage"] and equip["weapon_damage"]["Attack Damage"]:
+        bases.append(equip["weapon_damage"]["Attack Damage"]["base"])
+
+    avg = sum(bases) / len(bases)
+
+    max_stat = 250 if equip["name_parts"] == "Peerless" else 200
+    rem = max_stat * len(bases) - sum(bases)
+
+    return dict(
+        average_stat=avg,
+        max_stat=max_stat,
+        total_rem=rem,
+        num_stats=len(bases),
+    )
