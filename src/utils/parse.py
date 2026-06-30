@@ -8,7 +8,10 @@ from yarl import URL
 
 
 def int_to_price(
-    price: int | Any, infer_int=False, precision: int | tuple[int, int, int] = 1
+    price: int | Any,
+    infer_int=False,
+    force_int=False,
+    precision: int | tuple[int, int, int] = 1,
 ) -> str:
     """Converts a number (50,000) to a value with units (50k)
 
@@ -17,7 +20,7 @@ def int_to_price(
         infer_int: Return ints where possible (eg return 3m instead of 3.0m)
         precision: Number of decimal places. To use different precisions for different magnitudes (c, m, k), provide a sequence. Defaults to 1.
     """
-    digits = re.sub(r"[^\d]", "", str(price))
+    digits = re.sub(r"[^\d]", "", str(int(price)))
     value = int(digits)
     UNITS = "ckm"
 
@@ -31,7 +34,7 @@ def int_to_price(
         unit_value = value / 1.0
         unit = UNITS[0]
 
-    if infer_int and unit_value.is_integer():
+    if (infer_int and unit_value.is_integer()) or force_int:
         unit_value = int(unit_value)
     elif isinstance(precision, int):
         unit_value = int(unit_value * 10**precision) / 10**precision

@@ -1,3 +1,4 @@
+from math import ceil
 import loguru
 
 LOGGER = loguru.logger.bind(tags=["equip_parser"])
@@ -20,10 +21,10 @@ def infer_equip_stats(
 ):
     percentiles = _calc_all_percentiles(equip)
     legendary_percentiles = _calc_all_percentiles(equip, as_legendary=True)
-    upgrade = _calc_upgrade_stats(equip)
+    fusion = _calc_fusion_stats(equip)
 
     return dict(
-        upgrade=upgrade,
+        fusion=fusion,
         percentiles=percentiles,
         legendary_percentiles=legendary_percentiles,
     )
@@ -65,7 +66,7 @@ def _calc_all_percentiles(
 
 
 @LOGGER.catch(reraise=True)
-def _calc_upgrade_stats(equip: dict):
+def _calc_fusion_stats(equip: dict):
     bases = []
 
     for cat, stats in equip["stats"].items():
@@ -83,9 +84,62 @@ def _calc_upgrade_stats(equip: dict):
     max_stat = 250 if equip["name_parts"] == "Peerless" else 200
     rem = max_stat * len(bases) - sum(bases)
 
+    min_cost = None
+    max_cost = None
+    if equip["name_parts"]["tier"] == "Legendary":
+        base_mult = None
+        stat_mult = None
+        if equip["category"] in [
+            "One-handed Weapon",
+            "Two-handed Weapon",
+            "Staff",
+        ]:
+            base_mult = 5_000
+            stat_mult = 20_000
+        elif any(
+            x in equip["name_parts"]["type"]
+            for x in [
+                "Phase",
+                "Shade",
+                "Power",
+            ]
+        ):
+            base_mult = 15_000
+            stat_mult = 100_000
+        elif any(
+            x in equip["name_parts"]["type"]
+            for x in [
+                "Cotton",
+                "Leather",
+                "Plate",
+            ]
+        ):
+            base_mult = 15_000
+            stat_mult = 20_000
+
+        if base_mult and stat_mult:
+            binding_price = 2000
+            binding_cost = rem * 10 * binding_price
+
+            min_state = dict(cost=binding_cost, base=avg)
+            while min_state["base"] < 200:
+                min_state["cost"] += min_state["base"] * base_mult
+                min_state["base"] += 2
+
+            max_state = dict(cost=1.5 * binding_cost, base=avg)
+            while max_state["base"] < 200:
+                max_state["cost"] += max_state["base"] * base_mult
+                max_state["cost"] += len(bases) * stat_mult
+                max_state["base"] += 1
+
+            min_cost = min_state["cost"]
+            max_cost = max_state["cost"]
+
     return dict(
         average_stat=avg,
         max_stat=max_stat,
         total_rem=rem,
         num_stats=len(bases),
+        min_cost=min_cost,
+        max_cost=max_cost,
     )

@@ -102,7 +102,7 @@ def _parse_name_el(el: Tag, is_isekai: bool):
         return name, alt_name
     else:
         children = get_children(el)
-        if len(children) == 0:
+        if len(children) < 2:
             name = get_stripped_text(el)
             alt_name = None
             return name, alt_name
@@ -122,7 +122,7 @@ def _parse_equip_category(
     text = get_self_text(category_el).replace("\xa0", " ").strip()
 
     if m := re.search(r"(.*?)\s+Level (\d+)", text):
-        category, level_raw, tr_raw = m.groups()
+        category, level_raw = m.groups()
         level = int(level_raw)
         tiers = None
     elif m := re.search(r"(.*?)\s+Tier (\d+) / (\d+) / (\d+)", text):

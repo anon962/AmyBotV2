@@ -1,3 +1,5 @@
+from utils.parse import price_to_int, int_to_price
+from math import ceil
 import re
 import traceback
 from dataclasses import dataclass
@@ -136,8 +138,8 @@ def _format_terse_equip_preview(
     prefer_percentiles: bool,
 ):
     cfg = config["equip"]["terse"]
-    use_legendary_ranges = config["equip"]["use_legendary_ranges"]
 
+    # use_legendary_ranges = config["equip"]["use_legendary_ranges"]
     # if use_legendary_ranges and not info["is_beta"]:
     #     percentiles = info["calculations"]["legendary_percentiles"]
     # else:
@@ -172,7 +174,7 @@ def _format_terse_equip_preview(
                 stats_to_show.append(path)
 
     stat_strs = []
-    stat_strs.append(f"Avg {info['calculations']['upgrade']['average_stat']:.0f}")
+    # stat_strs.append(f"Avg {info['calculations']['upgrade']['average_stat']:.0f}")
 
     for path in stats_to_show:
         name = _find_abbrv(config, path) or path[-1]
@@ -339,9 +341,9 @@ def _format_expanded_equip_preview(
 
     rows.append(hr)
 
-    avg_str = f"{avg:.0f} Average"
-    rows.append(f"{vr_char} {avg_str}{' ' * (width-len(avg_str)-4)} {vr_char}")
-    rows.append(hr)
+    # avg_str = f"{avg:.0f} Average"
+    # rows.append(f"{vr_char} {avg_str}{' ' * (width-len(avg_str)-4)} {vr_char}")
+    # rows.append(hr)
 
     # Add header and codeblock wrapping
     msg = _get_header(info)
@@ -413,6 +415,28 @@ def _get_header(info: dict):
             status2 += f" • {info['owner']['source_mob']}"
         status2 += f" • {info['owner']['date']}"
         lines.append(f"# {status2}")
+
+    # Avg 189 • 6~12 Fusions Left (15~30m)
+    f = info["calculations"]["fusion"]
+    stat_summary = f"# {f['average_stat']:.0f} Avg"
+    is_legendary = info["name_parts"]["tier"] == "Legendary"
+    is_super_peerless = (
+        info["name_parts"]["tier"] == "Peerless" and f["average_stat"] > 200
+    )
+    if is_legendary or is_super_peerless:
+        rem_fusions_min = ceil(f["total_rem"] / (2 * f["num_stats"]))
+        rem_fusions_max = ceil(f["total_rem"] / (f["num_stats"]))
+        stat_summary += f" • {rem_fusions_min}~{rem_fusions_max} Fusions Left"
+        if f["min_cost"] and f["max_cost"]:
+            min_cost_rounded = round(
+                f["min_cost"] / 10**6, None if f["min_cost"] > 1 else 1
+            )
+            max_cost_rounded = round(
+                f["max_cost"] / 10**6, None if f["max_cost"] > 1 else 1
+            )
+            stat_summary += f" ({min_cost_rounded}~{max_cost_rounded}m)"
+
+    lines.append(stat_summary)
 
     return "\n".join(lines)
 
