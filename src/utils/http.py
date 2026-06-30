@@ -41,7 +41,7 @@ async def do_get(
             result = await resp.text(encoding="utf-8")
             result = BeautifulSoup(result, "lxml")
         case "text":
-            result = await resp.text(encoding="utf-8")
+            result = await resp.text(encoding="utf-8", errors="ignore")
         case "json":
             result = await resp.json(encoding="utf-8")
         case default:

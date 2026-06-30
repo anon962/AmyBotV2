@@ -171,3 +171,31 @@ def parse_post_date(text: str) -> float:
         pass
 
     raise Exception(f"Invalid date: {text}")
+
+
+def match_and_subtract(
+    text: str,
+    patt: re.Pattern,
+) -> tuple[tuple[str], str] | None:
+    m = patt.search(text)
+    if m is None:
+        return None
+
+    rem = text[: m.start()] + text[m.end() :]
+    return (m.groups(), rem)
+
+
+def get_parenthesized(text: str) -> tuple[list[str], str]:
+    """Find substrings surrounded by parentheses. Does not handle nested parentheses."""
+
+    rem = text
+    matches = []
+    while True:
+        m = match_and_subtract(rem, re.compile(r"\(([^\)]*)\)"))
+        if m is None:
+            break
+
+        matches.append(m[0][0])
+        rem = m[1]
+
+    return matches, rem

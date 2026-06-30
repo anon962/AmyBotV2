@@ -10,6 +10,7 @@ def init_db() -> Db:
     db = sqlite3.connect(paths.DB_FILE)
 
     # db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA foreign_keys = ON")
 
     db.row_factory = sqlite3.Row
 
@@ -167,6 +168,76 @@ def init_db() -> Db:
 
                 PRIMARY KEY (id, id_auction),
                 FOREIGN KEY (id_auction) REFERENCES kedama_auctions (id)
+            ) STRICT;
+            """
+        )
+
+        # sirius
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sirius_auctions (
+                id                          TEXT,
+
+                title_short                 TEXT    NOT NULL,
+                title                       TEXT    NOT NULL,
+                start_time                  REAL    NOT NULL,
+                is_complete                 REAL,
+                last_fetch_time             REAL,
+
+                PRIMARY KEY (id)
+            ) STRICT;
+            """
+        )
+
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sirius_equips (
+                id                  TEXT,
+                id_auction          TEXT,
+
+                name                TEXT        NOT NULL,
+                eid                 INTEGER     NOT NULL,
+                key                 TEXT        NOT NULL,
+                is_isekai           INTEGER     NOT NULL,
+                level               INTEGER,
+                stats               TEXT        NOT NULL,       --json
+
+                price               INTEGER,
+                start_bid           INTEGER,
+                buyer               TEXT,
+
+                PRIMARY KEY (id, id_auction),
+                FOREIGN KEY (id_auction) REFERENCES sirius_auctions (id) ON DELETE CASCADE
+            ) STRICT;
+            """
+        )
+
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sirius_equips_seller (
+                id              TEXT,
+                id_auction      TEXT,
+
+                name            TEXT        NOT NULL,
+                uid             INTEGER     NOT NULL,
+                post_index      INTEGER,
+
+                PRIMARY KEY (id, id_auction),
+                FOREIGN KEY (id, id_auction) REFERENCES sirius_equips (id, id_auction) ON DELETE CASCADE
+            ) STRICT;
+            """
+        )
+
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sirius_fails (
+                id              TEXT,
+                id_auction      TEXT,
+
+                summary         TEXT,
+
+                PRIMARY KEY (id, id_auction),
+                FOREIGN KEY (id, id_auction) REFERENCES sirius_equips (id, id_auction)
             ) STRICT;
             """
         )

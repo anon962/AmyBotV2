@@ -621,6 +621,7 @@ async def fetch_equips(
 
     ep_super = api_url / "super" / "search_equips"
     ep_kedama = api_url / "kedama" / "search_equips"
+    ep_sirius = api_url / "sirius" / "search_equips"
 
     # Search for equip that contains all words
     # so order doesn't matter and partial words are okay
@@ -628,6 +629,7 @@ async def fetch_equips(
     name_fragments = re.sub(r"\s", ",", params.get("name", "").strip())
     ep_super %= dict(name=name_fragments)
     ep_kedama %= dict(name=name_fragments)
+    ep_sirius %= dict(name=name_fragments)
 
     keys: list[str] = [
         "min_date",
@@ -643,13 +645,16 @@ async def fetch_equips(
         if (v := params.get(k)) is not None:
             ep_super %= {k: str(v).strip()}
             ep_kedama %= {k: str(v).strip()}
+            ep_sirius %= {k: str(v).strip()}
 
     if not params.get("is_incomplete"):
         # Ignore on-going auctions
         ep_super %= dict(complete="true")
+        ep_sirius %= dict(complete="true")
 
     super_data = await do_get(ep_super, content_type="json")
     kedama_data = await do_get(ep_kedama, content_type="json")
+    sirius_data = await do_get(ep_sirius, content_type="json")
 
     # Normalize
     for x in super_data:
@@ -664,8 +669,14 @@ async def fetch_equips(
         del x["auction"]["start_time"]
         x["min_bid"] = x["start_bid"]
         del x["start_bid"]
+    for x in sirius_data:
+        x["auction"]["title_short"] = "DIY" + x["auction"]["title_short"].zfill(2)
+        x["auction"]["time"] = x["auction"]["start_time"]
+        del x["auction"]["start_time"]
+        x["min_bid"] = x["start_bid"]
+        del x["start_bid"]
 
-    resp = super_data + kedama_data
+    resp = super_data + kedama_data + sirius_data
     return resp
 
 
@@ -706,7 +717,7 @@ def _fmt_stats(stats: list[str]) -> str:
 
 
 def _fmt_date(ts, title):
-    title_str = "#" + title[:4]
+    title_str = "#" + title[:5]
     ts_str = datetime.fromtimestamp(ts).strftime("%m-%Y")
     return f"{title_str} / {ts_str}"
 

@@ -1,3 +1,4 @@
+from lib.scrapers.sirius_scraper import SiriusScraper
 import traceback
 import base64
 import io
