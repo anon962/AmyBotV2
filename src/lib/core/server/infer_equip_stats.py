@@ -94,7 +94,7 @@ def _calc_fusion_stats(equip: dict):
             "Two-handed Weapon",
             "Staff",
         ]:
-            base_mult = 5_000
+            base_mult = 15_000
             stat_mult = 20_000
         elif any(
             x in equip["name_parts"]["type"]
@@ -114,7 +114,7 @@ def _calc_fusion_stats(equip: dict):
                 "Plate",
             ]
         ):
-            base_mult = 15_000
+            base_mult = 5_000
             stat_mult = 20_000
 
         if base_mult and stat_mult:

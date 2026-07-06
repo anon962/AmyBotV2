@@ -28,6 +28,7 @@ from utils.sql import WhereBuilder
 
 HV_FETCH_DELAY_SECONDS = 0.5
 RANGE_FETCH_DELAY_SECONDS = 86400 * 3
+AUCTION_FETCH_DELAY_SECONDS = 86400 * 3
 NAME_UPDATE_DELAY = 86400 * 1
 
 server = FastAPI()
@@ -538,69 +539,94 @@ async def get_equip(
     eid: int,
     key: str,
     is_isekai: bool = False,
+    prefer_cache: bool = False,
 ):
     async with db_lock:
         db = init_db()
-        with db:
-            last_fetch = select_metadata(db, "last_hv_fetch")
-            now = datetime.datetime.now()
 
-            if last_fetch:
-                last_fetch = datetime.datetime.fromisoformat(last_fetch)
-                next_fetch = last_fetch + datetime.timedelta(
-                    seconds=HV_FETCH_DELAY_SECONDS
-                )
+        data = None
+        if prefer_cache:
+            r = db.execute(
+                """
+                SELECT data FROM equips
+                WHERE
+                    1
+                    AND id = ?
+                    AND key = ?
+                    AND is_isekai = ?
+                    AND updated_at > ?
+                """,
+                [
+                    eid,
+                    key,
+                    int(is_isekai),
+                    (datetime.datetime.now() - datetime.timedelta(days=7)).isoformat(),
+                ],
+            ).fetchone()
+            if r:
+                data = json.loads(r["data"])
 
-                if now < next_fetch:
-                    insert_metadata(db, "last_hv_fetch", next_fetch.isoformat())
+        if not data:
+            with db:
+                last_fetch = select_metadata(db, "last_hv_fetch")
+                now = datetime.datetime.now()
 
-                    delay = (next_fetch - now).seconds
-                    await asyncio.sleep(delay)
+                if last_fetch:
+                    last_fetch = datetime.datetime.fromisoformat(last_fetch)
+                    next_fetch = last_fetch + datetime.timedelta(
+                        seconds=HV_FETCH_DELAY_SECONDS
+                    )
+
+                    if now < next_fetch:
+                        insert_metadata(db, "last_hv_fetch", next_fetch.isoformat())
+
+                        delay = (next_fetch - now).seconds
+                        await asyncio.sleep(delay)
+                    else:
+                        insert_metadata(db, "last_hv_fetch", now.isoformat())
                 else:
                     insert_metadata(db, "last_hv_fetch", now.isoformat())
-            else:
-                insert_metadata(db, "last_hv_fetch", now.isoformat())
 
-            resp = fetch_equip_html(eid, key, is_isekai)
-            if resp.status_code != 200:
-                raise HTTPException(resp.status_code)
-            elif "No such equip" in resp.text:
-                raise HTTPException(404)
-            elif "Nope" in resp.text:
-                raise HTTPException(404)
+                resp = fetch_equip_html(eid, key, is_isekai)
+                if resp.status_code != 200:
+                    raise HTTPException(resp.status_code)
+                elif "No such equip" in resp.text:
+                    raise HTTPException(404)
+                elif "Nope" in resp.text:
+                    raise HTTPException(404)
 
-            db.execute(
-                """
-                INSERT INTO equips_html (
-                    id, key, is_isekai, created_at, html
-                ) VALUES (
-                    ?, ?, ? ,?, ?
+                db.execute(
+                    """
+                    INSERT INTO equips_html (
+                        id, key, is_isekai, created_at, html
+                    ) VALUES (
+                        ?, ?, ? ,?, ?
+                    )
+                    """,
+                    [eid, key, int(is_isekai), now.isoformat(), resp.text],
                 )
-                """,
-                [eid, key, int(is_isekai), now.isoformat(), resp.text],
-            )
 
-            if resp.text in ["Nope", "No such item"]:
-                raise HTTPException(404)
+                if resp.text in ["Nope", "No such item"]:
+                    raise HTTPException(404)
 
-            data = equip_parser.parse_equip_html(resp.text, is_isekai=is_isekai)
-            data["calculations"] = dict(
-                **infer_equip_stats.infer_equip_stats(data),
-            )
-            # LOGGER.info(json.dumps(data, indent=2))
-
-            db.execute(
-                """
-                INSERT OR REPLACE INTO equips (
-                    id, key, is_isekai, updated_at, data
-                ) VALUES (
-                    ?, ?, ?, ?, ?
+                data = equip_parser.parse_equip_html(resp.text, is_isekai=is_isekai)
+                data["calculations"] = dict(
+                    **infer_equip_stats.infer_equip_stats(data),
                 )
-                """,
-                [eid, key, int(is_isekai), now.isoformat(), json.dumps(data)],
-            )
+                # LOGGER.info(json.dumps(data, indent=2))
 
-            return data
+                db.execute(
+                    """
+                    INSERT OR REPLACE INTO equips (
+                        id, key, is_isekai, updated_at, data
+                    ) VALUES (
+                        ?, ?, ?, ?, ?
+                    )
+                    """,
+                    [eid, key, int(is_isekai), now.isoformat(), json.dumps(data)],
+                )
+
+        return data
 
 
 @server.get("/spellcheck_equip")
@@ -682,7 +708,7 @@ def create_scan_auction_task():
             if last_fetch:
                 last_fetch = datetime.datetime.fromisoformat(last_fetch)
                 next_fetch = last_fetch + datetime.timedelta(
-                    seconds=RANGE_FETCH_DELAY_SECONDS
+                    seconds=AUCTION_FETCH_DELAY_SECONDS
                 )
                 now = datetime.datetime.now()
 

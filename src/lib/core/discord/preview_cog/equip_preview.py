@@ -157,11 +157,6 @@ def _format_terse_equip_preview(
             if p is None:
                 continue
 
-            if cat == "weapon_damage" and info["weapon_damage"]["Attack Damage"]:
-                base = info["weapon_damage"]["Attack Damage"]["base"]
-            else:
-                base = info["stats"][cat][name]["base"]
-
             path = [cat, name]
             if path in stats_to_show:
                 continue
@@ -176,6 +171,7 @@ def _format_terse_equip_preview(
     stat_strs = []
     # stat_strs.append(f"Avg {info['calculations']['upgrade']['average_stat']:.0f}")
 
+    avg = info["calculations"]["fusion"]["average_stat"]
     for path in stats_to_show:
         name = _find_abbrv(config, path) or path[-1]
         p = _get_percentile(percentiles, path[0], path[1])
@@ -186,7 +182,7 @@ def _format_terse_equip_preview(
             base = info["stats"].get(path[0], dict()).get(path[1], dict()).get("base")
 
         if base is not None and not prefer_percentiles:
-            stat_strs.append(f"{name} {base:.0f}")
+            stat_strs.append(f"{name} {base or round(avg):.0f}")
         elif p and prefer_percentiles:
             stat_strs.append(f"{name} {round(p*100)}%")
 
@@ -224,7 +220,8 @@ def _format_expanded_equip_preview(
                 base = info["weapon_damage"]["Attack Damage"]["base"]
             else:
                 base = stats.get(path[0], dict()).get(path[1], dict()).get("base")
-            if not base:
+
+            if base is None:
                 continue
 
             if base > 0:
@@ -253,22 +250,19 @@ def _format_expanded_equip_preview(
             if (cat, st) in seen:
                 continue
 
-            base = stats[cat][st]["base"]
-
-            if base > 0:
-                total += base
-                count += 1
+            if cat == "weapon_damage" and info["weapon_damage"]["Attack Damage"]:
+                base = info["weapon_damage"]["Attack Damage"]["base"]
+            else:
+                base = stats[cat][st]["base"]
 
             name = _find_abbrv(config, [cat, st]) or st
             other_col["vals"].append(
                 dict(
                     name=name,
                     p=p,
-                    base=base,
+                    base=base or info["calculations"]["fusion"]["average_stat"],
                 )
             )
-    avg = total / count
-
     cols.append(other_col)
     cols = [c for c in cols if len(c["vals"])]
 

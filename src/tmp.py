@@ -1,3 +1,4 @@
+import statistics
 from utils.html import search_or_raise
 from utils.json_cache import JsonCache
 from config.paths import DATA_DIR
@@ -13,17 +14,143 @@ TMP_UPGRADE_DIR = DATA_DIR / "tmp_upgrade"
 
 def main():
     cache = scrape()
-    search(cache)
-    scrape_statfuse(cache)
+    # search(cache)
+    # scrape_statfuse(cache)
+    wts(cache)
+
+
+def wts(cache):
+    groups: list[dict] = [
+        dict(
+            name="1H",
+            patt=r"one-handed",
+            exclude=[r"ethereal.*slaughter"],
+        ),
+        dict(
+            name="2H",
+            patt=r"two-handed",
+            exclude=[r"ethereal.*slaughter"],
+        ),
+        # dict(
+        #     name="Shield",
+        #     patt=r"shield",
+        #     exclude=[],
+        # ),
+        dict(
+            name="Staff",
+            patt=r"staff",
+            exclude=[
+                r"(hallowed|demonic|fiery|arctic|shocking|tempestuous) (willow|oak).*(focus|destr)",
+                r"hallowed katalox staff of heimd",
+                r"demonic katalox staff of fenr",
+                r"(fiery|arctic|shocking|tempestuous) (redwood).*(elemental)",
+            ],
+        ),
+        dict(
+            name="Cloth",
+            patt=r"cotton",
+            exclude=[
+                r"charged.*(demon|heaven|elemental)",
+            ],
+        ),
+        dict(
+            name="Phase",
+            patt=r"phase",
+            exclude=[
+                r"(charged|mystic|radiant).*(fenr|heimd|surtr|nifl|freyr|mjol)",
+            ],
+        ),
+        dict(
+            name="Leather",
+            patt=r"leather",
+            exclude=[],
+        ),
+        dict(
+            name="Shade",
+            patt=r"shade",
+            exclude=[
+                "(savage|agile).*(fleet|shadow|arcanist)",
+            ],
+        ),
+        dict(
+            name="Plate",
+            patt=r" plate",
+            exclude=[],
+        ),
+        dict(
+            name="Power",
+            patt=r"power",
+            exclude=[
+                "(savage|mithril).*(balance|slaughter)",
+            ],
+        ),
+    ]
+
+    for g in groups:
+        matched = []
+        for eq in cache.values():
+            try:
+                if eq["d"]["name_parts"]["tier"] != "Legendary":
+                    continue
+
+                if not any(
+                    re.search(ex, eq["d"]["name"], flags=re.IGNORECASE)
+                    for ex in g["exclude"]
+                ):
+                    continue
+
+                by_name = re.search(g["patt"], eq["d"]["name"], flags=re.IGNORECASE)
+                by_cat = re.search(g["patt"], eq["d"]["category"], flags=re.IGNORECASE)
+                if by_name or by_cat:
+                    matched.append(eq)
+            except Exception:
+                pass
+
+        def agg(eq):
+            return [
+                x["base"]
+                for stats in eq["d"]["stats"].values()
+                for x in stats.values()
+                if x["base"] > 0
+            ]
+
+        matched.sort(
+            key=lambda eq: statistics.median(agg(eq)) + statistics.mean(agg(eq)),
+            reverse=True,
+        )
+        # matched = [
+        #     x
+        #     for x in matched
+        #     if statistics.median(agg(x)) > 186 and statistics.median(agg(x)) > 193
+        # ]
+        matched = [x for x in matched if x or statistics.median(agg(x)) > 193]
+
+        print("### " + g["name"] + f" ({len(matched):,})")
+        for eq in matched:
+            bases = agg(eq)
+            median = statistics.median(bases)
+            mean = statistics.mean(bases)
+
+            print(
+                "`" + "med=" + format(median, ".0f"),
+                "avg=" + format(mean, ".1f"),
+                "min=" + format(min(bases), ".0f") + "`",
+                # to_data_link(eq),
+                f"""[{eq["d"]["name"]}](https://hentaiverse.org/equip/{eq['eid']}/{eq['key']})""",
+                "  ",
+            )
+        # print(",".join(str(eq["eid"]) for eq in matched))
+
+        print()
 
 
 def search(cache):
-    patt = r"Legendary.*Staff"
+    patt = r"Legendary.*Leather"
 
     matched = []
     for eq in cache.values():
-        # if "owner" not in eq["d"] or not eq["d"]["owner"]["source_name"]:
-        #     continue
+        if eq["d"]["level"] == "Soulbound":
+            continue
 
         try:
             if re.search(patt, eq["d"]["name"]):
@@ -36,19 +163,32 @@ def search(cache):
 
     matched.sort(key=lambda eq: eq["d"]["calculations"]["upgrade"]["average_stat"])
     for eq in matched:
-        # print(
-        #     format(eq["d"]["calculations"]["upgrade"]["average_stat"], ".1f"),
-        #     format(eq["d"]["calculations"]["upgrade"]["num_stats"]),
-        #     eq["d"]["name"],
-        #     # to_data_link(eq),
-        #     f"https://hentaiverse.org/equip/{eq['eid']}/{eq['key']}",
-        #     eq["d"]["level"] == "Soulbound",
-        # )
+        bases = [
+            x["base"]
+            for stats in eq["d"]["stats"].values()
+            for x in stats.values()
+            if x["base"] > 0
+        ]
+        median = statistics.median(bases)
+        mean = statistics.mean(bases)
+
         print(
-            "\n" + format(eq["d"]["calculations"]["upgrade"]["average_stat"], ".1f"),
-            f"""=HYPERLINK("https://hentaiverse.org/equip/{eq['eid']}/{eq['key']}", "{eq['d']['name']}")""",
-            f"""dict(eid="{eq['eid']}", key="{eq['key']}")""",
+            format(mean, ".1f"),
+            format(median, ".0f"),
+            # format(eq["d"]["calculations"]["upgrade"]["average_stat"], ".1f"),
+            format(eq["d"]["calculations"]["upgrade"]["num_stats"]),
+            eq["d"]["name"],
+            # to_data_link(eq),
+            # f"https://hentaiverse.org/equip/{eq['eid']}/{eq['key']}",
+            eq["eid"],
+            # eq["d"]["level"] == "Soulbound",
         )
+
+        # print(
+        #     "\n" + format(eq["d"]["calculations"]["upgrade"]["average_stat"], ".1f"),
+        #     f"""=HYPERLINK("https://hentaiverse.org/equip/{eq['eid']}/{eq['key']}", "{eq['d']['name']}")""",
+        #     f"""dict(eid="{eq['eid']}", key="{eq['key']}")""",
+        # )
 
 
 def scrape_statfuse(cache):
