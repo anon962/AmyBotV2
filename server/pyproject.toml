@@ -1,0 +1,25 @@
+[project]
+name = "server"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.14.1",
+    # "botasaurus>=4.0.97",
+    "bs4>=0.0.2",
+    "config",
+    "fastapi>=0.139.0",
+    "levenshtein>=0.27.3",
+    "loguru>=0.7.3",
+    # "pillow>=12.2.0",
+    "requests>=2.34.2",
+    # "tomlkit>=0.15.0",
+    "tqdm>=4.68.3",
+    "uvicorn>=0.50.2",
+    # "yarl>=1.24.2",
+]
+
+
+[tool.uv.sources]
+config = { workspace = true }
