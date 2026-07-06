@@ -56,5 +56,18 @@ export async function fetchEquips(query: string) {
         })
     )
 
+    const sirius_url = new URL(import.meta.env.VITE_API_URL)
+    sirius_url.pathname = 'sirius/search_equips'
+    sirius_url.search = query
+
+    const diy_resp = await fetch(sirius_url)
+    const diy_data = (await diy_resp.json()) as Equip[]
+    diy_data.forEach((eq) =>
+        data.push({
+            ...eq,
+            auction: { ...eq.auction, type: 'DIY' }
+        })
+    )
+
     return data
 }

@@ -98,7 +98,7 @@
                 </div>
             {:else if $isEmpty}
                 <div class="text-center">
-                    No idea what to search?
+                    Lost?
                     <br />
                     <a href={getRandomQuery()} class="link">Try a random search!</a>
                 </div>
