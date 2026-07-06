@@ -93,6 +93,34 @@ def init_db() -> Db:
             """
         )
 
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS battle_logs (
+                id              TEXT        NOT NULL,
+                id_user         TEXT,
+
+                submitted_at    TEXT        NOT NULL,
+                published_at    TEXT,
+                log             TEXT,
+                log_c           BLOB,
+                password        TEXT,
+
+                PRIMARY KEY (id),
+                FOREIGN KEY (id_user) REFERENCES users (id)
+            ) STRICT;
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id      TEXT        NOT NULL,
+                key     TEXT        NOT NULL,
+
+                PRIMARY KEY (id)
+            ) STRICT;
+            """
+        )
+
     # Kedama
     with db:
         db.execute(
