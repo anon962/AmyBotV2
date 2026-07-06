@@ -16,3 +16,11 @@ screen -S amy_server -X quit
 screen -dmS "amy_server"
 send "uv run $ROOT_DIR/server/src/main.py" "amy_server"
 
+
+name=amy_web
+screen -S $name -X quit
+screen -dmS $name
+send "cd $ROOT_DIR/web" $name
+send "pnpm run build" $name
+send "cd build" $name
+send "node index.js" $name
