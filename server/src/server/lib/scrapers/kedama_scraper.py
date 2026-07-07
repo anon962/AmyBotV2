@@ -9,7 +9,7 @@ from aiohttp import ClientSession
 from bs4 import BeautifulSoup, Tag
 from yarl import URL
 
-from config import logger, paths
+from config import SERVER_LOGGER, paths
 from server.lib.db import init_db
 from server.utils.http import create_session, do_get, do_post
 from server.utils.json_cache import JsonCache
@@ -17,7 +17,7 @@ from server.utils.misc import load_toml, split_lst
 from server.utils.parse import parse_equip_link, parse_post_date, price_to_int
 from server.utils.rate_limit import rate_limit
 
-logger = logger.bind(tags=["kedama"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["kedama"])
 
 _limit = rate_limit(calls=1, period=5, scope="forums")
 do_get = _limit(do_get)
@@ -233,7 +233,7 @@ class KedamaScraper:
         # fmt: on
 
         def main():
-            logger.info(f"Parsing auction {auction_id}")
+            SERVER_LOGGER.info(f"Parsing auction {auction_id}")
 
             # Find the first N post(s) with auction items
             item_posts: list[_Post] = []
@@ -269,7 +269,7 @@ class KedamaScraper:
                         type = "mats" if is_mat else "equips"
                         item_data[type].append(result)
                     except:
-                        logger.exception(f"Failed to parse line: {text}")
+                        SERVER_LOGGER.exception(f"Failed to parse line: {text}")
                         item_data["fails"].append(
                             dict(
                                 id="".join(m.groups()),
@@ -361,7 +361,7 @@ class KedamaScraper:
                     result["stats"] = "[]"
                 case [stats, *rest]:
                     result["stats"] = json.dumps([x.strip() for x in stats.split(",")])
-                    logger.debug(f"Discarding parenthesized text: {rest}")
+                    SERVER_LOGGER.debug(f"Discarding parenthesized text: {rest}")
 
             # Extract start_bid
             match match_and_subtract(rem, START_BID_PATT):
@@ -385,9 +385,9 @@ class KedamaScraper:
 
             rem = rem.strip()
             if len(rem) >= 10:
-                logger.warning(f"Remainder is [{rem}] from [{text}]")
+                SERVER_LOGGER.warning(f"Remainder is [{rem}] from [{text}]")
             elif rem:
-                logger.trace(f"Remainder is [{rem}] from [{text}]")
+                SERVER_LOGGER.trace(f"Remainder is [{rem}] from [{text}]")
 
             return result
 
@@ -414,12 +414,16 @@ class KedamaScraper:
                         case None:
                             result["seller"] = None
                             if rest:
-                                logger.debug(f"Discarding parenthesized text: {rest}")
+                                SERVER_LOGGER.debug(
+                                    f"Discarding parenthesized text: {rest}"
+                                )
                         case ((seller,), rem_):
                             assert rem_.strip() == "", rem_
                             result["seller"] = seller.strip()
                             if rest:
-                                logger.debug(f"Discarding parenthesized text: {rest}")
+                                SERVER_LOGGER.debug(
+                                    f"Discarding parenthesized text: {rest}"
+                                )
                         case _:
                             raise AssertionError(text)
 
@@ -447,9 +451,9 @@ class KedamaScraper:
 
             rem = rem.strip()
             if len(rem) >= 10:
-                logger.warning(f"Remainder is [{rem}] from [{text}]")
+                SERVER_LOGGER.warning(f"Remainder is [{rem}] from [{text}]")
             elif rem:
-                logger.trace(f"Remainder is [{rem}] from [{text}]")
+                SERVER_LOGGER.trace(f"Remainder is [{rem}] from [{text}]")
 
             return result
 
@@ -467,39 +471,39 @@ class KedamaScraper:
             match auction_id:
                 case "232564":
                     if text.startswith("[One02]"):
-                        logger.debug(f'Fixing "lseller": {text}')
+                        SERVER_LOGGER.debug(f'Fixing "lseller": {text}')
                         line[2].text = line[2].text.replace("lseller", "seller")
                         return parse_row(auction_id, line)
                 case "223227":
                     if text.startswith("[Clo05]"):
-                        logger.debug(f'Fixing "200k50k": {text}')
+                        SERVER_LOGGER.debug(f'Fixing "200k50k": {text}')
                         line[2].text = line[2].text.replace("200k50k", "200k 50k")
                         return parse_row(auction_id, line)
                 case "210470":
                     if text.startswith("[One11]"):
-                        logger.debug(f"Fixing bid value: {text}")
+                        SERVER_LOGGER.debug(f"Fixing bid value: {text}")
                         line[2].text = line[2].text.replace("2604629", "2604.629k")
                         return parse_row(auction_id, line)
                 case "209937":
                     if text.startswith("[Clo02]"):
-                        logger.debug(f"Fixing bid value: {text}")
+                        SERVER_LOGGER.debug(f"Fixing bid value: {text}")
                         line[2].text = line[2].text.replace("4888888", "4888.888k")
                         return parse_row(auction_id, line)
                 case "208398":
                     if text.startswith("[Clo01]"):
-                        logger.debug(f"Fixing bid value: {text}")
+                        SERVER_LOGGER.debug(f"Fixing bid value: {text}")
                         line[2].text = line[2].text.replace("1923033", "1923.033k")
                         return parse_row(auction_id, line)
                 case "203451":
                     if text.startswith("[Hea41]"):
-                        logger.debug(f"Fixing spacing: {text}")
+                        SERVER_LOGGER.debug(f"Fixing spacing: {text}")
                         line[2].text = line[2].text.replace(
                             "Maozi。300k", "Maozi。 300k "
                         )
                         return parse_row(auction_id, line)
                 case "199165":
                     if text.startswith("[Clo22]"):
-                        logger.debug(f"Fixing post number: {text}")
+                        SERVER_LOGGER.debug(f"Fixing post number: {text}")
                         line[2].text = line[2].text.replace("22m", "22m #64")
                         return parse_row(auction_id, line)
 
@@ -510,23 +514,23 @@ class KedamaScraper:
                         text.startswith(f"[{x}]")
                         for x in "One08 One10 One13 Shd01 Clo35".split(" ")
                     ):
-                        logger.debug(f'Fixing auction #1": {text}')
+                        SERVER_LOGGER.debug(f'Fixing auction #1": {text}')
                         line[2].text = re.sub(r" (\d+)#", r" #\1", line[2].text)
                         return parse_row(auction_id, line)
 
                     # Fix extraneous line break
                     if text.startswith("[One10]"):
-                        logger.debug(f'Fixing auction #1": {text}')
+                        SERVER_LOGGER.debug(f'Fixing auction #1": {text}')
                         line[0].text += "200k #94"
                         return parse_row(auction_id, line)
 
                     # Fix missing post number
                     if text.startswith("[Clo33]"):
-                        logger.debug(f'Fixing auction #1": {text}')
+                        SERVER_LOGGER.debug(f'Fixing auction #1": {text}')
                         line[2].text += " #77"
                         return parse_row(auction_id, line)
                     if text.startswith("[M03]"):
-                        logger.debug(f'Fixing auction #1": {text}')
+                        SERVER_LOGGER.debug(f'Fixing auction #1": {text}')
                         line[0].text = (
                             line[0]
                             .text.replace("M03", "Mat03")
@@ -536,7 +540,7 @@ class KedamaScraper:
 
                     # Fix missing post number
                     if text.startswith("[Lig10]"):
-                        logger.debug(f'Fixing auction #1": {text}')
+                        SERVER_LOGGER.debug(f'Fixing auction #1": {text}')
                         line[2].text = line[2].text.replace(
                             "EvertonBNU 100k 76", "EvertonBNU 100k #76"
                         )
@@ -544,28 +548,28 @@ class KedamaScraper:
 
             # Ignore lines like "[Mat01] canceled"
             if re.search(r"\[.+\]\s*(?:delete|cancel)", text, re.IGNORECASE):
-                logger.info(f"Skipping cancelled lot: {text}")
+                SERVER_LOGGER.info(f"Skipping cancelled lot: {text}")
                 return "SKIP"
 
             # Noramlize prefixes for material lots
             # [M##] -> [Mat9##]
             if re.search(r"\[M(\d+)\]", text):
-                logger.debug(f"Renaming M-lot: {text}")
+                SERVER_LOGGER.debug(f"Renaming M-lot: {text}")
                 line[0].text = re.sub(r"\[M(\d+)\]", r"[Mat\1]", line[0].text)
                 return parse_row(auction_id, line)
             # [sp##] -> [Mat9##]
             if re.search(r"\[sp\d+\]", text):
-                logger.debug(f"Renaming sp-lot: {text}")
+                SERVER_LOGGER.debug(f"Renaming sp-lot: {text}")
                 line[0].text = re.sub(r"\[sp(\d+)\]", r"[Mat9\1]", line[0].text)
                 return parse_row(auction_id, line)
             # [V##] -> SKIP -- buyer data is on different line
             if re.search(r"\[V\d+\]", text):
-                logger.debug(f"Skipping V-lot: {text}")
+                SERVER_LOGGER.debug(f"Skipping V-lot: {text}")
                 return "SKIP"
 
             # Skip packs
             if re.search(r"\bpack\b", text, re.IGNORECASE):
-                logger.info(f"Skipping pack: {text}")
+                SERVER_LOGGER.info(f"Skipping pack: {text}")
                 return "SKIP"
 
         def match_and_subtract(

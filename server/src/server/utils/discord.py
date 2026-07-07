@@ -1,8 +1,8 @@
 import re
 from typing import Optional
-from config import logger
+from config import SERVER_LOGGER
 
-logger = logger.bind(tags=["discord_bot"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["discord_bot"])
 
 
 def alias_by_prefix(
@@ -120,7 +120,7 @@ def paginate(*texts: str, page_size=1950) -> list[str]:
 
             # Handle edge case of insanely long line
             if len(line) > page_size - CODEBLOCK_SIZE:
-                logger.warning(f"Truncating long line: {line}")
+                SERVER_LOGGER.warning(f"Truncating long line: {line}")
                 line = line[: page_size - CODEBLOCK_SIZE]
 
             # Check if new page needed
@@ -196,7 +196,7 @@ def paginate(*texts: str, page_size=1950) -> list[str]:
                     start = idx
             elif len(ms) > 2:
                 # Ignore the crazy, output is probably wrong from here on
-                logger.warning(f">6 backticks on line: {l}")
+                SERVER_LOGGER.warning(f">6 backticks on line: {l}")
 
         return blocks
 

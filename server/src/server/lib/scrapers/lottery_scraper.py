@@ -7,14 +7,14 @@ from aiohttp import ClientSession
 from bs4 import BeautifulSoup
 from yarl import URL
 
-from config import logger, paths
+from config import SERVER_LOGGER, paths
 from server.lib.db import init_db
 from server.utils.http import create_session, do_get
 from server.utils.json_cache import JsonCache
 from server.utils.misc import load_toml
 from server.utils.rate_limit import rate_limit
 
-logger = logger.bind(tags=["lottery"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["lottery"])
 
 _limit = rate_limit(calls=1, period=5, scope="hv")
 do_get = _limit(do_get)
@@ -65,7 +65,9 @@ class LotteryScraper:
                         try:
                             page = await fetch_page(index, type, session)
                         except ValueError:
-                            logger.exception(f"Unable to fetch lottery {type} {index}")
+                            SERVER_LOGGER.exception(
+                                f"Unable to fetch lottery {type} {index}"
+                            )
                             return
 
                         data = parse_page(page)

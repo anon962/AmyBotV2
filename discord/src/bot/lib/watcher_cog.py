@@ -9,7 +9,7 @@ from discord import (
 )
 from discord.ext import commands
 
-from config import logger
+from config import SERVER_LOGGER
 from bot.lib import discord_watchers
 
 from typing import TYPE_CHECKING
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from bot.lib.amy_bot import AmyBot
 
 
-logger = logger.bind(tags=["discord_bot"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["discord_bot"])
 
 
 @dataclass
@@ -40,7 +40,7 @@ class WatcherCog(commands.Cog):
             self.watchers.remove(w)
         except ValueError:
             # @todo: why is the remove failing?
-            logger.warning(f"Tried to remove unregistered watcher: {w}")
+            SERVER_LOGGER.warning(f"Tried to remove unregistered watcher: {w}")
 
     def purge(
         self,
@@ -66,7 +66,9 @@ class WatcherCog(commands.Cog):
                 continue
 
         if len(tgts) == 0:
-            logger.warning(f"Purge failed for args {message} {user} {channel} {guild}")
+            SERVER_LOGGER.warning(
+                f"Purge failed for args {message} {user} {channel} {guild}"
+            )
         else:
             for w in tgts:
                 self.unregister(w)

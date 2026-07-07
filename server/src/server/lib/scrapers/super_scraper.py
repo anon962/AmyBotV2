@@ -8,14 +8,14 @@ import bs4
 from bs4 import BeautifulSoup, Tag
 from yarl import URL
 
-from config import logger, paths
+from config import SERVER_LOGGER, paths
 from server.lib.db import Db, init_db
 from server.utils.http import do_get
 from server.utils.json_cache import JsonCache
 from server.utils.parse import parse_equip_link, price_to_int
 from server.utils.rate_limit import rate_limit
 
-logger = logger.bind(tags=["super"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["super"])
 
 _limit = rate_limit(calls=1, period=5, scope="super")
 do_get = _limit(do_get)
@@ -51,7 +51,7 @@ class SuperScraper:
                 ).fetchall()
 
             for r in rows:
-                logger.info(f"Scanning {json.dumps(dict(r), indent=2)}")
+                SERVER_LOGGER.info(f"Scanning {json.dumps(dict(r), indent=2)}")
 
                 if r["is_complete"] is None:
                     await cls.scan_auction(r["id"], allow_cached=True)
@@ -189,7 +189,7 @@ class SuperScraper:
                     data["id_auction"] = auction_id
                     item_data.append(data)
                 except:
-                    logger.exception(f"Failed to parse {cells}")
+                    SERVER_LOGGER.exception(f"Failed to parse {cells}")
                     with db:
                         item_code = cells[0].text
                         item_name = cells[1].text
@@ -271,7 +271,7 @@ class SuperScraper:
             if auction_id == "194041" and "Bid" in nextBidCell.text:
                 nextBidCell.text = nextBidCell.td.text.replace("Bid", "")
             if infoCell.text.startswith("seller: "):
-                logger.info(
+                SERVER_LOGGER.info(
                     f'Discarding info "{infoCell.text}" for "{nameCell.text}" in auction {auction_id}'
                 )
                 infoCell.text = ""

@@ -13,7 +13,7 @@ from discord.ext import commands
 from discord.ext.commands import Context
 from yarl import URL
 
-from config import logger
+from config import SERVER_LOGGER
 from config.paths import CONFIG_DIR
 from bot.lib import types as types
 from bot.lib.checks import app_check_perms, check_perms
@@ -34,7 +34,7 @@ from server.utils.http import do_get
 from server.utils.misc import compose_1arg_fns
 from server.utils.parse import create_equip_link, int_to_price
 
-logger = logger.bind(tags=["discord_bot"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["discord_bot"])
 
 from typing import TYPE_CHECKING
 
@@ -94,7 +94,7 @@ class EquipCog(commands.Cog):
         if show_buyer or buyer:
             opts.show_buyer = True
 
-        logger.debug(f"Invoking app command equip with: {params} {opts}")
+        SERVER_LOGGER.debug(f"Invoking app command equip with: {params} {opts}")
 
         # for pg in await self._equip(params, opts):
         pages = await self._equip(params, opts)

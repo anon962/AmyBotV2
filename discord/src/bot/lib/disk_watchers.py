@@ -1,6 +1,6 @@
 from pathlib import Path
 from typing import Callable, Optional
-from config import logger
+from config import SERVER_LOGGER
 from hachiko.hachiko import AIOEventHandler, AIOWatchdog
 from watchdog.events import FileCreatedEvent, FileModifiedEvent
 import asyncio
@@ -31,14 +31,14 @@ class DirectoryWatcher(AIOEventHandler):
         if not self._filter(event.src_path):
             return
 
-        logger.debug(f"File created: {event.src_path}")
+        SERVER_LOGGER.debug(f"File created: {event.src_path}")
         self.load_file(Path(event.src_path))
 
     async def on_modified(self, event: FileModifiedEvent):
         if not self._filter(event.src_path):
             return
 
-        logger.debug(f"File updated: {event.src_path}")
+        SERVER_LOGGER.debug(f"File updated: {event.src_path}")
         self.load_file(Path(event.src_path))
 
     def _filter(self, src_path: str):
@@ -72,5 +72,5 @@ class FileWatcher(AIOEventHandler):
 
     async def on_modified(self, event: FileModifiedEvent):
         if not event.is_directory:
-            logger.debug(f"File updated: {event.src_path}")
+            SERVER_LOGGER.debug(f"File updated: {event.src_path}")
             self.load_file(Path(event.src_path))

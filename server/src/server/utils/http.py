@@ -1,3 +1,5 @@
+from fastapi import HTTPException
+import sqlite3
 import asyncio
 import contextlib
 import time
@@ -9,7 +11,7 @@ from botasaurus.browser import Driver, browser
 from bs4 import BeautifulSoup
 from yarl import URL
 
-from config import logger
+from config import SERVER_LOGGER
 from config.paths import TMP_DIR
 
 
@@ -31,7 +33,7 @@ async def do_get(
     """
     session_ = session or create_session()
 
-    logger.info(f"GET {url}")
+    SERVER_LOGGER.info(f"GET {url}")
     resp = await session_.get(url)
     if resp.status != 200:
         raise Exception(resp.status)
@@ -74,7 +76,7 @@ def init_driver(
         if not _DRIVER._browser.tabs:
             _DRIVER.get("https://google.com")
     except Exception:
-        logger.exception("Rebooting driver")
+        SERVER_LOGGER.exception("Rebooting driver")
         _init_driver(**kwargs)
 
     yield _DRIVER
@@ -83,7 +85,7 @@ def init_driver(
 async def emulate_browser_request(url: str):
     fp = TMP_DIR / "browser.html"
     with init_driver() as driver:
-        logger.info(f"Emulating browser GET for {url}")
+        SERVER_LOGGER.info(f"Emulating browser GET for {url}")
         tab = driver.get(url, bypass_cloudflare=True)
         fp.write_text(driver.page_html)
         return driver.page_html
@@ -92,7 +94,7 @@ async def emulate_browser_request(url: str):
 async def emulate_browser_download(url: str):
     filename = uuid4().hex
     with init_driver() as driver:
-        logger.info(f"Emulating browser download for {url}")
+        SERVER_LOGGER.info(f"Emulating browser download for {url}")
         tab = driver.get(url, bypass_cloudflare=True)
         tab.set_download_path(str(TMP_DIR))
 
@@ -126,7 +128,7 @@ async def do_post(
 ) -> Any:
     session_ = session or create_session()
 
-    logger.info(f"POST {url}")
+    SERVER_LOGGER.info(f"POST {url}")
     resp = await session_.post(url, data=data)
     if resp.status != 200:
         raise Exception(resp.status)
@@ -156,3 +158,25 @@ def create_session():
         }
     )
     return session
+
+
+def validate_user(
+    db: sqlite3.Connection,
+    id_user: str | None,
+    key_user: str | None,
+):
+    if not id_user:
+        raise HTTPException(400, "Missing user id")
+
+    if not key_user:
+        raise HTTPException(400, "Missing user key")
+
+    is_valid = bool(
+        db.execute(
+            "SELECT 1 FROM users WHERE id =? AND key = ?",
+            [id_user, key_user],
+        ).fetchone()
+    )
+
+    if not is_valid:
+        raise HTTPException(400, "Invalid user id or key")

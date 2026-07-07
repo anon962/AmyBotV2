@@ -12,6 +12,7 @@ TMP_DIR = DATA_DIR / "tmp"
 
 DB_FILE = DATA_DIR / "db.sqlite"
 RANGES_FILE = DATA_DIR / "ranges.json"
+PRICES_FILE = DATA_DIR / "prices.json"
 SECRETS_FILE = CONFIG_DIR / "secrets.toml"
 DISCORD_CONFIG = CONFIG_DIR / "discord_config.toml"
 PFP_DIR = CACHE_DIR / "pfps"

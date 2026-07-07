@@ -4,11 +4,11 @@ from typing import Optional, TypedDict
 
 from tomlkit.toml_document import TOMLDocument
 
-from config import logger, paths
+from config import SERVER_LOGGER, paths
 from bot.lib.disk_watchers import DirectoryWatcher
 from server.utils.misc import dump_toml, load_toml
 
-logger = logger.bind(tags=["discord_bot"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["discord_bot"])
 
 
 class _PermissionException(TypedDict):
@@ -41,7 +41,7 @@ class PermissionsService:
                 paths.CONFIG_DIR / "default_perms.toml"
             )
         except:
-            logger.exception("Unable to load default perms file")
+            SERVER_LOGGER.exception("Unable to load default perms file")
             raise
 
         # Load guild perms
@@ -114,7 +114,9 @@ class PermissionsService:
     def load_file(self, fp: Path, invalidate=True):
         def rename():
             new_fp = fp.parent / (fp.name + ".invalid")
-            logger.exception(f"Invalid perms file. Renaming {fp} to {new_fp.name}")
+            SERVER_LOGGER.exception(
+                f"Invalid perms file. Renaming {fp} to {new_fp.name}"
+            )
             fp.replace(new_fp)
 
         try:
@@ -130,7 +132,9 @@ class PermissionsService:
             if invalidate:
                 rename()
                 if guild_id in self.perms:
-                    logger.exception(f"Reverting perms file to previous state: {fp}")
+                    SERVER_LOGGER.exception(
+                        f"Reverting perms file to previous state: {fp}"
+                    )
                     dump_toml(self.perms[guild_id], fp)
 
     def register_guild(self, id: int) -> None:

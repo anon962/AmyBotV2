@@ -1,0 +1,57 @@
+// ==UserScript==
+// @name     Log Uploader (HvData)
+// @version  1.0
+// @match    https://hentaiverse.org/*
+// @match    http://alt.hentaiverse.org/*
+// @match    https://alt.hentaiverse.org/*
+// @grant    GM_addStyle
+// @grant    unsafeWindow
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  const DEFAULT_CONFIG = () => ({
+    url: "https://hvdata.gisadan.dev/battle_logs",
+    publish_at_dawn: false,
+    hide_user: false
+  });
+  const config = DEFAULT_CONFIG();
+  let didUpload = false;
+  new MutationObserver(async () => {
+    var _a;
+    if (didUpload) {
+      return;
+    }
+    const logHref = (_a = qa(document, "a[download]").filter(
+      (el) => !!/log/i.test(el.textContent)
+    )[0]) == null ? void 0 : _a.href;
+    if (!logHref) {
+      return;
+    }
+    didUpload = true;
+    const logResp = await fetch(logHref);
+    const logText = await logResp.text();
+    await fetch(config.url, {
+      method: "POST",
+      body: JSON.stringify(
+        {
+          log: logText,
+          id_user: "test",
+          key_user: "123",
+          publish_at_dawn: config.publish_at_dawn,
+          hide_user: config.hide_user
+        },
+        null,
+        2
+      )
+    });
+  }).observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+  function qa(el, selector) {
+    return [...el.querySelectorAll(selector)];
+  }
+
+})();

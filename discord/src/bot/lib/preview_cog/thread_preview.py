@@ -544,9 +544,13 @@ def generate_thread_render(
             """
         )
         # Need to patch botasaurus' DictPos.to_viewport() with
-        # return cdp.page.Viewport(
-        #     x=self.x, y=self.y, width=self.width, height=self.height, scale=scale
-        # )
+        # def to_viewport(self, scale=1):
+        #     if isinstance(self._position, list):
+        #         pos =  _Position(self._position)
+        #         return pos.to_viewport(scale)
+        #     else:
+        #         return self._position.to_viewport(scale)
+
         tab.query_selector(".card").save_screenshot(str(preview_file))
 
     im = _round_corners(Image.open(preview_file), 16)

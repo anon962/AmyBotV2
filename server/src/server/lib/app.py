@@ -1,3 +1,5 @@
+from server.lib.scrapers.market_scraper import MarketScraper
+from server.lib.routes.battle_log import log_router
 from server.lib.routes.auction import auction_router
 from server.lib.scrapers.sirius_scraper import SiriusScraper
 from server.lib.scrapers.super_scraper import SuperScraper
@@ -16,7 +18,7 @@ from fastapi.responses import PlainTextResponse
 
 from config.paths import RANGES_FILE
 from server.lib import (
-    logger,
+    SERVER_LOGGER,
 )
 from server.lib.equip_parser import LOGGER
 from server.lib.middleware import ErrorLog, GZipWrapper, PerformanceLog, RequestLog
@@ -28,9 +30,11 @@ HV_FETCH_DELAY_SECONDS = 0.5
 RANGE_FETCH_DELAY_SECONDS = 86400 * 3
 AUCTION_FETCH_DELAY_SECONDS = 86400 * 3
 NAME_UPDATE_DELAY = 86400 * 1
+PRICE_UPDATE_DELAY = 86400 * 1
 
 app = FastAPI()
 app.include_router(auction_router)
+app.include_router(log_router)
 
 # Enable CORS
 app.add_middleware(
@@ -110,7 +114,7 @@ def get_lottery(
                 SELECT * FROM lottery_{type}
                 {where}
                 """
-            logger.trace(f"Search lottery {query} {query_data}")
+            SERVER_LOGGER.trace(f"Search lottery {query} {query_data}")
             rs = db.execute(query, query_data).fetchall()
             for r in rs:
                 data = dict(r)
@@ -311,3 +315,29 @@ def create_name_dictionary_task():
         return all_words
 
     return poll_ranges()
+
+
+def create_price_update_task():
+    async def poll():
+        while True:
+            db = init_db()
+
+            last_fetch = select_metadata(db, "last_price_update")
+
+            if last_fetch:
+                last_fetch = datetime.datetime.fromisoformat(last_fetch)
+                next_fetch = last_fetch + datetime.timedelta(seconds=PRICE_UPDATE_DELAY)
+                now = datetime.datetime.now()
+
+                if now < next_fetch:
+                    delay = (next_fetch - now).seconds
+                    LOGGER.info(f"Sleeping for {delay}s before price_update...")
+                    await asyncio.sleep(delay)
+
+            now = datetime.datetime.now()
+            insert_metadata(db, "last_price_update", now.isoformat())
+            db.commit()
+
+            await MarketScraper.update()
+
+    return poll()

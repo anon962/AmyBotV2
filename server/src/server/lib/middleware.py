@@ -8,9 +8,9 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import StreamingResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from config import logger
+from config import SERVER_LOGGER
 
-logger = logger.bind(tags=["server"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["server"])
 
 _CallNext = Callable[[Request], Awaitable[StreamingResponse]]
 
@@ -22,7 +22,7 @@ class RequestLog(BaseHTTPMiddleware):
         super().__init__(app, dispatch)
 
     async def dispatch(self, request: Request, call_next: _CallNext):
-        logger.debug(f"{request.method} {request.url}")
+        SERVER_LOGGER.debug(f"{request.method} {request.url}")
         resp = await call_next(request)
 
         resp_body = [section async for section in resp.body_iterator]
@@ -31,10 +31,10 @@ class RequestLog(BaseHTTPMiddleware):
         if resp_body:
             try:
                 resp_data = resp_body[0].decode()  # type: ignore
-                logger.trace(resp_data)
+                SERVER_LOGGER.trace(resp_data)
             except UnicodeDecodeError:
                 size = sum(len(x) for x in resp_body)
-                logger.trace(f"gzip'd response of size {size}")
+                SERVER_LOGGER.trace(f"gzip'd response of size {size}")
 
         return resp
 
@@ -50,7 +50,7 @@ class ErrorLog(BaseHTTPMiddleware):
             resp = await call_next(request)
             return resp
         except:
-            logger.exception("")
+            SERVER_LOGGER.exception("")
             raise
 
 
@@ -66,7 +66,7 @@ class PerformanceLog(BaseHTTPMiddleware):
         end = time.time()
 
         elapsed_ms = (end - start) * 1000
-        logger.debug(f"Response took {elapsed_ms:.0f}ms")
+        SERVER_LOGGER.debug(f"Response took {elapsed_ms:.0f}ms")
         return resp
 
 

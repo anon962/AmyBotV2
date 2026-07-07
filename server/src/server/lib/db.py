@@ -99,8 +99,10 @@ def init_db() -> Db:
                 id              TEXT        NOT NULL,
                 id_user         TEXT,
 
+                generated_at    TEXT,
                 submitted_at    TEXT        NOT NULL,
                 published_at    TEXT,
+                hide_user       INTEGER     NOT NULL,
                 log             TEXT,
                 log_c           BLOB,
                 password        TEXT,

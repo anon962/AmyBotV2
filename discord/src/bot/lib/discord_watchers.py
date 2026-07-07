@@ -11,13 +11,13 @@ from discord import (
 )
 from discord.ext.commands import Context
 
-from config import logger
+from config import SERVER_LOGGER
 from bot.lib.watcher_cog import WatcherCog
 
 if TYPE_CHECKING:
     from bot.lib.amy_bot import AmyBot
 
-logger = logger.bind(tags=["discord_bot"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["discord_bot"])
 
 
 @dataclass
@@ -45,7 +45,7 @@ class DWatcher:
 
     async def __ainit__(self):
         if self._is_initd:
-            logger.warning(f"Already init'd watcher: {self}")
+            SERVER_LOGGER.warning(f"Already init'd watcher: {self}")
             return self
         self._is_initd = True
 
@@ -157,7 +157,7 @@ class DeleteWatcher(DWatcher):
         self.responses = responses
 
     async def on_delete(self, ctx: RawMessageDeleteEvent) -> None:
-        logger.debug(
+        SERVER_LOGGER.debug(
             f"Message {self.message} with {len(self.responses)} responses deleted"
         )
 
@@ -167,7 +167,9 @@ class DeleteWatcher(DWatcher):
                 msg = await self.channel_obj.fetch_message(id)  # type: ignore
                 await msg.delete()
             except discord.errors.NotFound:
-                logger.info(f"Could not delete message {id} for trigger {self.message}")
+                SERVER_LOGGER.info(
+                    f"Could not delete message {id} for trigger {self.message}"
+                )
 
 
 class EditWatcher(DWatcher):
@@ -185,7 +187,7 @@ class EditWatcher(DWatcher):
         self.responses = responses
 
     async def on_update(self, ctx: RawMessageUpdateEvent) -> None:
-        logger.debug(
+        SERVER_LOGGER.debug(
             f"Message {self.message} with {len(self.responses)} responses edited"
         )
 
@@ -196,7 +198,9 @@ class EditWatcher(DWatcher):
                 msg = await self.channel_obj.fetch_message(id)  # type: ignore
                 await msg.delete()
             except discord.errors.NotFound:
-                logger.info(f"Could not delete message {id} for trigger {self.message}")
+                SERVER_LOGGER.info(
+                    f"Could not delete message {id} for trigger {self.message}"
+                )
 
         # Let a new watcher take over
         self.cog.unregister(self)
@@ -228,7 +232,7 @@ class MoreWatcher(DWatcher):
         is_channel = ctx.channel.id == self.channel
         is_trigger = ctx.content.lower().startswith(f"{self.bot.config['prefix']}more")
         if is_channel and is_trigger:
-            logger.debug(
+            SERVER_LOGGER.debug(
                 f"Showing {min(self.chunk_size, len(self.remaining_pages))} more pages in {self.channel}"
             )
 

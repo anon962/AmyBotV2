@@ -10,7 +10,7 @@ from aiohttp import ClientSession
 from bs4 import BeautifulSoup, Tag
 from yarl import URL
 
-from config import logger, paths
+from config import SERVER_LOGGER, paths
 from server.lib.db import init_db
 from server.utils.http import create_session, do_get, do_post
 from server.utils.json_cache import JsonCache
@@ -24,7 +24,7 @@ from server.utils.parse import (
 )
 from server.utils.rate_limit import rate_limit
 
-logger = logger.bind(tags=["kedama"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["kedama"])
 
 _limit = rate_limit(calls=1, period=5, scope="forums")
 do_get = _limit(do_get)
@@ -295,7 +295,7 @@ class SiriusScraper:
         # fmt: on
 
         def main():
-            logger.info(f"Parsing auction {auction_id}")
+            SERVER_LOGGER.info(f"Parsing auction {auction_id}")
 
             # Find the first N post(s) with auction items
             item_posts: list[_Post] = []
@@ -330,7 +330,7 @@ class SiriusScraper:
                         result = parse_row(auction_id, r)
                         equips.append(result)
                     except Exception:
-                        logger.exception(f"Failed to parse line: {text}")
+                        SERVER_LOGGER.exception(f"Failed to parse line: {text}")
                         fails.append(
                             dict(
                                 id="".join(m.groups()),
@@ -404,9 +404,9 @@ class SiriusScraper:
 
             rem = rem.strip()
             if len(rem) >= 10:
-                logger.warning(f"Remainder is [{rem}] from [{text}]")
+                SERVER_LOGGER.warning(f"Remainder is [{rem}] from [{text}]")
             elif rem:
-                logger.trace(f"Remainder is [{rem}] from [{text}]")
+                SERVER_LOGGER.trace(f"Remainder is [{rem}] from [{text}]")
 
             return result
 

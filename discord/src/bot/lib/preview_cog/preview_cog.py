@@ -13,7 +13,7 @@ from discord.ext import commands
 from PIL import Image, ImageStat
 import uuid
 
-from config import logger
+from config import SERVER_LOGGER
 from config.paths import CONFIG_DIR
 from bot.lib import types as types
 from bot.lib.discord_watchers import DeleteWatcher, EditWatcher, DWatcher
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
     from bot.lib.amy_bot import AmyBot
 
 
-LOGGER = logger.bind(tags=["discord_bot"])
+LOGGER = SERVER_LOGGER.bind(tags=["discord_bot"])
 
 
 @dataclass
@@ -264,7 +264,7 @@ class PreviewCog(commands.Cog):
                 if has_fail:
                     await msg.add_reaction("❌")
             except:
-                logger.exception("")
+                SERVER_LOGGER.exception("")
                 await msg.add_reaction("❌")
 
     async def scan_bounty_previews(self, msg: Message):
@@ -374,7 +374,7 @@ class MoreWatcher(DWatcher):
         is_channel = ctx.channel.id == self.channel
         is_trigger = ctx.content.lower().startswith(f"{self.bot.config['prefix']}more")
         if is_channel and is_trigger:
-            logger.debug(
+            SERVER_LOGGER.debug(
                 f"Showing {min(self.chunk_size, len(self.remaining_pages))} more pages in {self.channel}"
             )
 

@@ -1,3 +1,3 @@
-from config import logger
+from config import SERVER_LOGGER
 
-logger = logger.bind(tags=["server"])
+SERVER_LOGGER = SERVER_LOGGER.bind(tags=["server"])
