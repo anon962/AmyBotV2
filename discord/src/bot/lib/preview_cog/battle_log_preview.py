@@ -1,3 +1,4 @@
+from PIL.Image import Resampling
 from bot.lib.preview_cog.thread_preview import _round_corners
 from server.utils.http import init_driver
 from datetime import datetime
@@ -90,11 +91,14 @@ async def format_battle_log_preview(url: str):
         #     else:
         #         return self._position.to_viewport(scale)
 
-        tab.query_selector(".card").save_screenshot(str(preview_file), scale=1)
+        tab.query_selector(".card").save_screenshot(str(preview_file))
 
     im = Image.open(preview_file)
-    im = im.resize((round(im.size[0] / 8), round(im.size[1] / 8)))
-    im = _round_corners(im, 16)
+    im = im.resize(
+        (round(im.size[0] / 4), round(im.size[1] / 4)),
+        resample=Resampling.BOX,
+    )
+    # im = _round_corners(im, 16)
     preview_file.unlink()
 
     return im

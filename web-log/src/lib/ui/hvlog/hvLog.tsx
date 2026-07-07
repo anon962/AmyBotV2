@@ -19,12 +19,12 @@ export const HvLog: RootComponent = ({}) => {
 
 function HvLogInner() {
     return (
-        <div className="w-full h-full flex flex-col">
-            <a className="p-4" href="/logs">
+        <div className="w-full h-full flex flex-col overflow-auto gap-4 p-4 pb-8">
+            <a href="/logs" className="max-w-1/4">
                 Back
             </a>
 
-            <div className="w-full max-w-[60rem] mx-auto">
+            <div className="w-full max-w-[60rem] h-full mx-auto">
                 <LogDetailsPane log={window.web_log} />
             </div>
         </div>

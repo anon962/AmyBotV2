@@ -296,6 +296,11 @@ def view_all_logs(
         full=True,
     )
 
+    logs.sort(
+        key=lambda l: l["created_at"],
+        reverse=True,
+    )
+
     html_rows = []
     for l in logs:
         parsed = parse_log(l["log"])
@@ -303,17 +308,19 @@ def view_all_logs(
         meta = parsed["meta"]
         name = f"{meta['type_alias'] or meta['type']}"
         if meta["did_flee"]:
-            name += f"({meta['current_round']} / {meta['max_round']})"
+            name += f" ({meta['current_round']} / {meta['max_round']})"
 
         html_rows.append(
             f"""
             <tr>
                 <td><a href="/logs/{l['id']}">{name}</a></td>
-                <td>{l['id_user'] or '(anonymous)'}</td>
-                <td>{l['created_at']}</td>
+                <td>{parsed['num_turns']:,}</td>
+                <td>{datetime.fromisoformat(l['created_at']).strftime("%Y-%m-%d %H:%M")}</td>
             </tr>
             """.strip()
         )
+
+        # <td>{l['id_user'] or '(anonymous)'}</td>
 
     template = (DATA_DIR / "log_list_template.html").read_text()
     template = template.replace("%ROWS%", "\n".join(html_rows))

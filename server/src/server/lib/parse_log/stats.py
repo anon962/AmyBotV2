@@ -108,8 +108,9 @@ def _summarize_money(evs: list[dict], drops: dict, stamina_usage: int):
                 total += count
                 continue
 
-            if name not in prices and count > 0:
-                SERVER_LOGGER.warning(f"No market info for {name} ({count})")
+            if name not in prices:
+                if count > 1:
+                    SERVER_LOGGER.warning(f"No market info for {name} ({count})")
                 continue
 
             total += prices[name] * count

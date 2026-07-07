@@ -253,11 +253,12 @@ PARSERS: dict[str, EventParser] = {
     "ENEMY_BASIC": EventParser(
         "ENEMY_BASIC",
         # Myth Android glances you, causing 466 points of Slashing damage.
-        rf"{monster()} {mult('hits', 'crits', 'glances')} you(?:,(?: causing)?|{group('parry', '; you partially parry the attack, and take')}) {num('value')} points of {word('damage_type')} damage\.",
+        rf"{monster()} {mult('hits', 'crits', 'glances')} you(?:,(?: causing)?|{group('parry', '; you partially parry the attack, and take')}|{group('block', '; you partially block the attack, and take')}) {num('value')} points of {word('damage_type')} damage\.",
         {
             "monster": t("string"),
             "multiplier_type": t("string"),
             "parry": t("boolean").optional(),
+            "block": t("boolean").optional(),
             "value": t("number"),
             "damage_type": t("string"),
         },
@@ -291,6 +292,14 @@ PARSERS: dict[str, EventParser] = {
         "ENEMY_MISS_4",
         rf"You parry the attack.",
         {},
+    ),
+    # You partially block and parry the attack from Let Madvvv Eat More.
+    "ENEMY_MISS_5": EventParser(
+        "ENEMY_MISS_4",
+        rf"You partially block and parry the attack from {monster()}.",
+        {
+            "monster": t("string"),
+        },
     ),
     "ENEMY_SKILL_ABSORB": EventParser(
         "ENEMY_SKILL_ABSORB",

@@ -490,7 +490,11 @@ const CAST_GRAMMAR = {
         ...[...range(10)].map(() => 
             ({ keys: [
                 "EFFECT_RESTORE" as const,
+                "ENEMY_MISS_5" as const,
+                "ENEMY_MISS_4" as const,
+                "ENEMY_MISS_3" as const,
                 "ENEMY_MISS_2" as const,
+                "ENEMY_MISS" as const,
                 "MONSTER_DEATH" as const,
                 "DEBUFF" as const,
                 "PLAYER_SPELL_ABSORBED" as const,

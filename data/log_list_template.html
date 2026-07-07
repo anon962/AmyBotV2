@@ -3,10 +3,26 @@
         <style>
             %CSS%
         </style>
+
         <style>
+            body {
+                padding: 2rem;
+            }
+
             th:not(:last-child),
             td:not(:last-child) {
                 padding-right: 2rem;
+            }
+
+            thead th {
+                padding-bottom: 0.5rem;
+            }
+
+            tr :nth-child(1) {
+                text-align: left;
+            }
+            tr :nth-child(2) {
+                text-align: right;
             }
         </style>
     </head>
@@ -15,7 +31,8 @@
             <thead>
                 <tr>
                     <th>Battle Type</th>
-                    <th>User</th>
+                    <!-- <th>User</th> -->
+                    <th>Turns</th>
                     <th>Date</th>
                 </tr>
             </thead>
