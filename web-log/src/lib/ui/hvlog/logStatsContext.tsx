@@ -131,6 +131,11 @@ function useCache<T>(
     cache: Map<LogId, T>
     get: (log: CompleteLog) => T
 } {
+    return {
+        cache: new Map(),
+        get: generate,
+    }
+
     const cache: Map<LogId, T> = storage
         ? (load(storage) ?? new Map())
         : new Map()

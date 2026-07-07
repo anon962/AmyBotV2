@@ -2,15 +2,10 @@ import { range, sum } from "radash"
 import { EventGrammar, takeEvents } from "../eventGrammar"
 import { CompleteLog, LogEntry } from "../logDb/schema"
 import { HvEvent, HvEventMap } from "../parsers"
-import {
-    EventSummary,
-    EventSummaryData,
-} from "../ui/hvlog/eventSummary"
+import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
 import { enumerate, setDefault } from "../utils/miscUtils"
 
-export function summarizeCombatUsage(
-    log: CompleteLog
-): CombatSummary {
+export function summarizeCombatUsage(log: CompleteLog): CombatSummary {
     const data: CombatSummary["data"] = {}
 
     const offenseKeys = new Set<string>()
@@ -30,12 +25,7 @@ export function summarizeCombatUsage(
         const ev = entry.event
 
         // Offense
-        const offenseData = takeEntriesWithRoot(
-            xs,
-            idx,
-            "cast",
-            "offense"
-        )
+        const offenseData = takeEntriesWithRoot(xs, idx, "cast", "offense")
         if (offenseData) {
             const { cast, effects } = offenseData as {
                 cast: HvEventMap["PLAYER_SKILL"]
@@ -46,21 +36,17 @@ export function summarizeCombatUsage(
 
             for (const grp of effects) {
                 const attack = grp.find(
-                    (ev) => ev.event_type === "PLAYER_ATTACK"
+                    (ev) => ev.event_type === "PLAYER_ATTACK",
                 )
-                const resist = grp.find(
-                    (ev) => ev.event_type === "RESIST"
-                )
-                const miss = grp.find(
-                    (ev) => ev.event_type === "ENEMY_PARRY"
-                )
+                const resist = grp.find((ev) => ev.event_type === "RESIST")
+                const miss = grp.find((ev) => ev.event_type === "ENEMY_PARRY")
                 const death = grp.find(
-                    (ev) => ev.event_type === "MONSTER_DEATH"
+                    (ev) => ev.event_type === "MONSTER_DEATH",
                 )
                 effectSummary.push({
                     value: attack?.value ?? 0,
                     miss: !!miss,
-                    resist: resist ? 100 : attack?.resist ?? 0,
+                    resist: 0,
                     kill: !!death,
                     crit:
                         attack?.multiplier_type === "crits" ||
@@ -81,12 +67,7 @@ export function summarizeCombatUsage(
         }
 
         // Debuffs
-        const debuffData = takeEntriesWithRoot(
-            xs,
-            idx,
-            "cast",
-            "debuff"
-        )
+        const debuffData = takeEntriesWithRoot(xs, idx, "cast", "debuff")
         if (debuffData) {
             const { cast, effects } = debuffData as {
                 cast: HvEventMap["PLAYER_SKILL"]
@@ -96,9 +77,7 @@ export function summarizeCombatUsage(
             const effectSummary: CombatSummaryData["debuff"] = []
 
             for (const grp of effects) {
-                const resist = grp.find(
-                    (ev) => ev.event_type === "RESIST"
-                )
+                const resist = grp.find((ev) => ev.event_type === "RESIST")
                 effectSummary.push(!!resist)
             }
 
@@ -119,7 +98,7 @@ export function summarizeCombatUsage(
             xs,
             idx,
             "supportiveCast",
-            "supportive"
+            "supportive",
         )
         if (supportiveData) {
             const { cast, effects } = supportiveData as {
@@ -128,9 +107,7 @@ export function summarizeCombatUsage(
             }
 
             const key =
-                cast.event_type === "PLAYER_SKILL"
-                    ? cast.spell
-                    : cast.item
+                cast.event_type === "PLAYER_SKILL" ? cast.spell : cast.item
 
             const isBuff = effects[0][0].event_type === "PLAYER_BUFF"
             if (isBuff) {
@@ -173,7 +150,7 @@ export function summarizeCombatUsage(
                             acc[type] += value
                             return acc
                         },
-                        { health: 0, magic: 0, spirit: 0 } as any
+                        { health: 0, magic: 0, spirit: 0 } as any,
                     )
 
                 setDefault(data, key, []).push({
@@ -191,8 +168,7 @@ export function summarizeCombatUsage(
 
         // Melee attacks
         const isStaffBonk =
-            ev.event_type === "PLAYER_ATTACK" &&
-            ev.spell === "Arcane Blow"
+            ev.event_type === "PLAYER_ATTACK_2" && ev.spell === "Arcane Blow"
         if (ev.event_type === "PLAYER_MELEE" || isStaffBonk) {
             const effects = takeEntries(xs, idx, "offense")
 
@@ -210,18 +186,20 @@ export function summarizeCombatUsage(
             }
             for (const [idx, grp] of enumerate(effects)) {
                 const attack = grp.find(
-                    (ev) => ev.event_type === "PLAYER_ATTACK"
+                    (ev) =>
+                        ev.event_type === "PLAYER_ATTACK" ||
+                        ev.event_type === "PLAYER_ATTACK_2",
                 )
                 const offhand = grp.find(
-                    (ev) => ev.event_type === "PLAYER_OFFHAND"
+                    (ev) => ev.event_type === "PLAYER_OFFHAND",
                 )
                 const miss = grp.find(
                     (ev) =>
                         ev.event_type === "ENEMY_EVADE" ||
-                        ev.event_type === "ENEMY_DODGE"
+                        ev.event_type === "ENEMY_DODGE",
                 )
                 const death = grp.find(
-                    (ev) => ev.event_type === "MONSTER_DEATH"
+                    (ev) => ev.event_type === "MONSTER_DEATH",
                 )
 
                 if (idx === 0 && !attack && !offhand) {
@@ -231,7 +209,7 @@ export function summarizeCombatUsage(
                     effectSummary.secondary.push({
                         name: // prettier-ignore
                             offhand ? "Offhand" :
-                            attack ? attack.spell :
+                            attack  && "spell" in attack ? attack.spell :
                             "Unknown",
                         value: attack?.value ?? 0,
                         miss: !!miss,
@@ -255,7 +233,7 @@ export function summarizeCombatUsage(
             xs,
             idx,
             "meleeCast",
-            "offense"
+            "offense",
         )
         if (meleeSkillData) {
             const { cast, effects } = meleeSkillData as {
@@ -267,21 +245,19 @@ export function summarizeCombatUsage(
 
             for (const [idx, grp] of enumerate(effects)) {
                 const attack = grp.find(
-                    (ev) => ev.event_type === "PLAYER_ATTACK"
+                    (ev) => ev.event_type === "PLAYER_ATTACK",
                 )
                 if (!attack) {
                     console.error(
                         "Expected melee skill to have attack but got nothing",
-                        effects
+                        effects,
                     )
                     continue
                 }
 
-                const parry = grp.find(
-                    (ev) => ev.event_type === "ENEMY_PARRY"
-                )
+                const parry = grp.find((ev) => ev.event_type === "ENEMY_PARRY")
                 const death = grp.find(
-                    (ev) => ev.event_type === "MONSTER_DEATH"
+                    (ev) => ev.event_type === "MONSTER_DEATH",
                 )
 
                 effectSummary.push({
@@ -312,7 +288,7 @@ export function summarizeCombatUsage(
             ev.event_type === "EXPLOSION"
         ) {
             let key
-            if (ev.event_type === "PLAYER_ATTACK") {
+            if (ev.event_type === "PLAYER_ATTACK_2") {
                 key = `${ev.spell} (passive)`
             } else if (ev.event_type === "EXPLOSION") {
                 key = `${ev.explosion} (explosion)`
@@ -353,11 +329,7 @@ export function summarizeCombatUsage(
         const ev = entry.event
 
         // Draughts / Regen / Riddlemaster
-        const healTypes = new Set([
-            "health",
-            "magic",
-            "spirit",
-        ] as const)
+        const healTypes = new Set(["health", "magic", "spirit"] as const)
         if (ev.event_type === "EFFECT_RESTORE") {
             if (healTypes.has(ev.type as any)) {
                 setDefault(data, ev.effect, []).push({
@@ -373,10 +345,7 @@ export function summarizeCombatUsage(
 
                 passiveHealKeys.add(ev.effect)
             } else {
-                console.error(
-                    "Unknown heal effect from EFFECT_RESTORE",
-                    ev
-                )
+                console.error("Unknown heal effect from EFFECT_RESTORE", ev)
             }
         } else if (ev.event_type === "RIDDLE_RESTORE") {
             setDefault(data, "RIDDLE_RESTORE", []).push({
@@ -449,13 +418,13 @@ function takeEntriesWithRoot(
     entries: LogEntry[],
     startIdx: number,
     rootRef: keyof typeof CAST_GRAMMAR,
-    effectRef: keyof typeof CAST_GRAMMAR
+    effectRef: keyof typeof CAST_GRAMMAR,
 ): { cast: HvEvent; effects: HvEvent[][] } | null {
     const evs = takeEvents(
         entries,
         startIdx,
         [{ refs: [rootRef] }, { refs: [effectRef] }],
-        CAST_GRAMMAR
+        CAST_GRAMMAR,
     )
     if (!evs) {
         return null
@@ -468,11 +437,7 @@ function takeEntriesWithRoot(
 
     const effects = firstEffects.length ? [firstEffects] : []
     effects.push(
-        ...takeEntries(
-            entries,
-            startIdx + 1 + firstEffects.length,
-            effectRef
-        )
+        ...takeEntries(entries, startIdx + 1 + firstEffects.length, effectRef),
     )
 
     return {
@@ -484,7 +449,7 @@ function takeEntriesWithRoot(
 function takeEntries(
     entries: LogEntry[],
     startIdx: number,
-    effectRef: keyof typeof CAST_GRAMMAR
+    effectRef: keyof typeof CAST_GRAMMAR,
 ): HvEvent[][] {
     const effects = []
     let offset = 0
@@ -494,7 +459,7 @@ function takeEntries(
             entries,
             startIdx + offset,
             [{ refs: [effectRef] }],
-            CAST_GRAMMAR
+            CAST_GRAMMAR,
         )
 
         if (nextEffects) {
@@ -518,7 +483,7 @@ const CAST_GRAMMAR = {
         { keys: ["ENEMY_PARRY", "ENEMY_EVADE", "ENEMY_DODGE"] },
     ],
     offenseHit: [
-        { keys: ["PLAYER_ATTACK", "PLAYER_OFFHAND"] },
+        { keys: ["PLAYER_ATTACK", "PLAYER_ATTACK_2", "PLAYER_OFFHAND"] },
         // Debuffs can occur an indefinite number of times
         // but currently no way to express that in the grammar
         // so just add it a bunch times as optional

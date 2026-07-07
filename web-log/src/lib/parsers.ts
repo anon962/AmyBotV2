@@ -595,7 +595,10 @@ export const ALL_PARSERS = Object.values(PARSERS)
 const parserFrequency = {
     DEBUFF: 13619,
     ENEMY_MISS: 11264,
+    ENEMY_MISS_2: 11264,
+    ENEMY_MISS_3: 11264,
     PLAYER_ATTACK: 10311,
+    PLAYER_ATTACK_2: 10311,
     SPAWN: 8383,
     MONSTER_DEATH: 8383,
     PLAYER_MELEE: 6326,
@@ -610,6 +613,7 @@ const parserFrequency = {
     EXPERIENCE: 1000,
     CURE_RESTORE: 958,
     ENEMY_SKILL_MISS: 851,
+    ENEMY_SKILL_MISS_2: 851,
     PLAYER_BUFF: 640,
     RESIST: 558,
     PLAYER_ITEM: 465,
@@ -625,6 +629,8 @@ const parserFrequency = {
     RIDDLE_RESTORE: 14,
     GEM: 1,
     CREDITS: 1,
+    PLAYER_SPIKE_SHIELD: 1,
+    EXPLOSION: 1,
 } as Record<string, number>
 
 ALL_PARSERS.sort(

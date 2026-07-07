@@ -7,7 +7,7 @@ export function takeEvents(
     entries: CompleteLog["entries"],
     startIdx: number,
     root: GrammarRule,
-    grammar: EventGrammar
+    grammar: EventGrammar,
 ): HvEvent[] | null {
     let toCheck = [{ rule: root, result: [] as HvEvent[] }]
 
@@ -20,6 +20,10 @@ export function takeEvents(
             }
 
             const entry = entries[startIdx + result.length]
+            if (!entry) {
+                console.error("wtf")
+                return result
+            }
             if (entry.type === "error") {
                 return null
             }

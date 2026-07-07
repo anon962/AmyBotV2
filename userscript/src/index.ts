@@ -22,9 +22,12 @@ new MutationObserver(async () => {
 
     didUpload = true
     const logResp = await fetch(logHref)
-    const logText = await logResp.text()
+    const logText = (await logResp.json()).join("\n")
     await fetch(config.url, {
         method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
         body: JSON.stringify(
             {
                 log: logText,

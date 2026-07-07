@@ -30,7 +30,7 @@ def parse_log(log: str):
     stats = extract_stats(evs)
 
     return dict(
-        stats=stats,
+        **stats,
         events=evs,
     )
 
@@ -102,6 +102,7 @@ def parse_line(
     line: str,
     parsers: Optional[list[EventParser]] = None,
 ) -> tuple[HvEvent, None] | tuple[None, list[str]]:
+    line = line.strip()
     parsers = ALL_PARSERS if parsers is None else parsers
     errors: list[str] = []
 
@@ -529,6 +530,7 @@ PARSER_FREQUENCY: dict[str, int] = {
     "DEBUFF": 13619,
     "ENEMY_MISS": 11264,
     "PLAYER_ATTACK": 10311,
+    "PLAYER_ATTACK_2": 10311,
     "SPAWN": 8383,
     "MONSTER_DEATH": 8383,
     "PLAYER_MELEE": 6326,
@@ -542,7 +544,11 @@ PARSER_FREQUENCY: dict[str, int] = {
     "ROUND_END": 1000,
     "EXPERIENCE": 1000,
     "CURE_RESTORE": 958,
+    "ENEMY_MISS": 851,
+    "ENEMY_MISS_2": 851,
+    "ENEMY_MISS_3": 851,
     "ENEMY_SKILL_MISS": 851,
+    "ENEMY_SKILL_MISS_2": 851,
     "PLAYER_BUFF": 640,
     "RESIST": 558,
     "PLAYER_ITEM": 465,
@@ -558,6 +564,8 @@ PARSER_FREQUENCY: dict[str, int] = {
     "RIDDLE_RESTORE": 14,
     "GEM": 1,
     "CREDITS": 1,
+    "PLAYER_SPIKE_SHIELD": 1,
+    "EXPLOSION": 1,
 }
 
 ALL_PARSERS.sort(key=lambda p: PARSER_FREQUENCY.get(p.name, 0))

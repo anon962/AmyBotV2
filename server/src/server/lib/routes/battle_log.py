@@ -1,3 +1,5 @@
+from server.lib import SERVER_LOGGER
+from config.paths import DATA_DIR
 from server.lib.parse_log.stats import load_prices
 import json
 from fastapi.responses import HTMLResponse
@@ -18,6 +20,18 @@ log_router = APIRouter()
 def list_logs(
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
+):
+    return _select_all_logs(
+        id_user=id_user,
+        key_user=key_user,
+    )
+
+
+@log_router.get("/battle_logs")
+def _select_all_logs(
+    id_user: str | None = None,
+    key_user: str | None = None,
+    full=False,
 ):
     db = init_db()
 
@@ -45,16 +59,19 @@ def list_logs(
                 ELSE NULL END
                 id_user,
             COALESCE(bl.published_at, bl.submitted_at) added_at,
-            COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at
+            COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at,
+            {"log" if full else "NULL as log"}
         FROM battle_logs bl
 
-        {wb.print()}
+        {wb.print()[0]}
         """,
         dict(id_user=id_user),
     ).fetchall()
 
     logs = []
     for r in rs:
+        if not r["log"]:
+            del r["log"]
         logs.append(dict(r))
 
     return logs
@@ -233,7 +250,11 @@ def view_log(
             world="persistent",
         ),
         compressed=False,
-        entries=[dict(type="event", event=ev) for ev in log["parsed"]["events"]],
+        entries=[
+            dict(type="event", event=ev)
+            for ev in log["parsed"]["events"]
+            if ev["event_type"] not in ["JPX_TURN_DIVIDER", "JPX_ROUND_DIVIDER"]
+        ],
     )
 
     prices = load_prices()
@@ -259,6 +280,45 @@ def view_log(
 
         var prices = ({json.dumps(prices)})
         """,
+    )
+
+    return template
+
+
+@log_router.get("/logs/", response_class=HTMLResponse)
+def view_all_logs(
+    id_user: str | None = Body(None),
+    key_user: str | None = Body(None),
+):
+    logs = _select_all_logs(
+        id_user=id_user,
+        key_user=key_user,
+        full=True,
+    )
+
+    html_rows = []
+    for l in logs:
+        parsed = parse_log(l["log"])
+
+        meta = parsed["meta"]
+        name = f"{meta['type_alias'] or meta['type']}"
+        if meta["did_flee"]:
+            name += f"({meta['current_round']} / {meta['max_round']})"
+
+        html_rows.append(
+            f"""
+            <tr>
+                <td><a href="/logs/{l['id']}">{name}</a></td>
+                <td>{l['id_user'] or '(anonymous)'}</td>
+                <td>{l['created_at']}</td>
+            </tr>
+            """.strip()
+        )
+
+    template = (DATA_DIR / "log_list_template.html").read_text()
+    template = template.replace("%ROWS%", "\n".join(html_rows))
+    template = template.replace(
+        "%CSS%", (paths.SRC_DIR / "web-log" / "dist" / "web-log.css").read_text()
     )
 
     return template
