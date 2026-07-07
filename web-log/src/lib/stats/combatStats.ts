@@ -483,12 +483,14 @@ const CAST_GRAMMAR = {
         { keys: ["ENEMY_PARRY", "ENEMY_EVADE", "ENEMY_DODGE"] },
     ],
     offenseHit: [
-        { keys: ["PLAYER_ATTACK", "PLAYER_ATTACK_2", "PLAYER_OFFHAND"] },
+        { keys: ["PLAYER_ATTACK", "PLAYER_ATTACK_2", "PLAYER_ATTACK_3", "PLAYER_OFFHAND"] },
         // Debuffs can occur an indefinite number of times
         // but currently no way to express that in the grammar
         // so just add it a bunch times as optional
         ...[...range(10)].map(() => 
             ({ keys: [
+                "EFFECT_RESTORE" as const,
+                "ENEMY_MISS_2" as const,
                 "MONSTER_DEATH" as const,
                 "DEBUFF" as const,
                 "PLAYER_SPELL_ABSORBED" as const,

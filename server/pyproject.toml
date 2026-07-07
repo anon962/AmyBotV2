@@ -10,6 +10,7 @@ dependencies = [
     "bs4>=0.0.2",
     "config",
     "fastapi>=0.139.0",
+    "httpx>=0.28.1",
     "levenshtein>=0.27.3",
     "loguru>=0.7.3",
     "pillow>=12.3.0",

@@ -144,6 +144,11 @@ export const PARSERS = {
             damage_type: t("string").optional(),
         }
     ),
+    "PLAYER_ATTACK_3": new EventParser(
+        "PLAYER_ATTACK_3",
+        "",
+        {},
+    ),
     PLAYER_ITEM: new EventParser(
         "PLAYER_ITEM",
         `You use ${Words("item")}\\.`,
@@ -212,7 +217,7 @@ export const PARSERS = {
     // Myth Android glances you, causing 466 points of Slashing damage.
     ENEMY_BASIC: new EventParser(
         "ENEMY_BASIC",
-        `${Monster()} ${Mult("hits", "glances")} you, causing ${Num("value")} points of ${Word("damage_type")} damage\\.`,
+        `${Monster()} ${Mult("hits", "glances", "crits")} you, causing ${Num("value")} points of ${Word("damage_type")} damage\\.`,
         {
             monster: t("string"),
             multiplier_type: t("string"),
@@ -251,7 +256,7 @@ export const PARSERS = {
     ),
     ENEMY_SKILL_ABSORB: new EventParser(
         "ENEMY_SKILL_ABSORB",
-        `${EnemySpell}, but is ${Mult("absorb")}ed\\. You gain ${Word("mp")} Magic Points.`,
+        `${EnemySpell}, but it is ${Mult("absorb")}ed\\. You gain ${Word("mp")} points of mana.`,
         {
             monster: t("string"),
             spell_verb: t("string"),
@@ -599,6 +604,7 @@ const parserFrequency = {
     ENEMY_MISS_3: 11264,
     PLAYER_ATTACK: 10311,
     PLAYER_ATTACK_2: 10311,
+    PLAYER_ATTACK_3: 10311,
     SPAWN: 8383,
     MONSTER_DEATH: 8383,
     PLAYER_MELEE: 6326,

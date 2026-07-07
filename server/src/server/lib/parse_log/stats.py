@@ -14,9 +14,11 @@ def extract_stats(evs: list[dict]):
     turn_idxs = _extract_turn_indices(evs)
     drops = _extract_drops(evs)
     casts = _extract_casts(evs)
+    items = _extract_items(evs)
     equips = _summarize_equips(drops)
-    income = _summarize_income(evs, drops, stamina_usage)
+    money = _summarize_money(evs, drops, stamina_usage)
     style = _summarize_style(casts)
+    num_sparks = len([ev for ev in evs if ev["event_type"] == "SPARK_TRIGGER"])
 
     stats = dict(
         meta=meta,
@@ -25,9 +27,11 @@ def extract_stats(evs: list[dict]):
         turn_indices=turn_idxs,
         drops=drops,
         casts=casts,
+        items=items,
         equips=equips,
-        income=income,
+        money=money,
         style=style,
+        num_sparks=num_sparks,
     )
     return stats
 
@@ -94,7 +98,7 @@ def _summarize_equips(drops: dict):
     return equips
 
 
-def _summarize_income(evs: list[dict], drops: dict, stamina_usage: int):
+def _summarize_money(evs: list[dict], drops: dict, stamina_usage: int):
     prices = load_prices()
 
     def _summarize_prices(prices: dict, data: dict):
@@ -146,6 +150,19 @@ def _extract_casts(evs: list[dict]):
     return casts
 
 
+def _extract_items(evs: list[dict]):
+    items = dict()
+
+    for ev in evs:
+        if ev["event_type"] != "PLAYER_ITEM":
+            continue
+
+        items.setdefault(ev["item"], 0)
+        items[ev["item"]] += 1
+
+    return items
+
+
 def _summarize_style(casts: dict):
     casts_sorted = sorted(
         casts.items(),
@@ -155,22 +172,22 @@ def _summarize_style(casts: dict):
     for name, count in casts_sorted:
         match name:
             case "Ragnarok" | "Disintegrate" | "Corruption":
-                style = "Dark"
+                style = "Dark Mage"
                 break
             case "Paradise Lost" | "Banishment" | "Smite":
-                style = "Holy"
+                style = "Holy Mage"
                 break
             case "Storms of Njord" | "Downburst" | "Gale":
-                style = "Wind"
+                style = "Wind Mage"
                 break
             case "Wrath of Thor" | "Chained Lightning" | "Shockblast":
-                style = "Elec"
+                style = "Elec Mage"
                 break
             case "Fimbulvetr" | "Blizzard" | "Freeze":
-                style = "Cold"
+                style = "Cold Mage"
                 break
             case "Flames of Loki" | "Inferno" | "Fiery Blast":
-                style = "Fire"
+                style = "Fire Mage"
                 break
             case "Merciful Blow" | "Vital Strike" | "Shield Bash":
                 style = "1H"

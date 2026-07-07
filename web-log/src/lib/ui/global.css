@@ -234,6 +234,9 @@ figure {
 }
 
 a {
-    color: blue;
+    color: hsl(216 80% 60% / 1);
     text-decoration: underline;
+}
+a:hover {
+    color: hsl(216 80% 80% / 1);
 }

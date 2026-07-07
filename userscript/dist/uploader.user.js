@@ -34,7 +34,21 @@
     }
     didUpload = true;
     const logResp = await fetch(logHref);
-    const logText = (await logResp.json()).join("\n");
+    const lines = await logResp.json();
+    const sorted = [];
+    let buffer = [];
+    const flushBuffer = () => {
+      sorted.push(...buffer.reverse());
+      buffer = [];
+    };
+    for (const ln of lines) {
+      if (ln.startsWith("-----") || ln.startsWith("+++++")) {
+        flushBuffer();
+      } else {
+        buffer.push(ln);
+      }
+    }
+    flushBuffer();
     await fetch(config.url, {
       method: "POST",
       headers: {
@@ -42,7 +56,7 @@
       },
       body: JSON.stringify(
         {
-          log: logText,
+          log: sorted.join("\n"),
           id_user: "test",
           key_user: "123",
           publish_at_dawn: config.publish_at_dawn,

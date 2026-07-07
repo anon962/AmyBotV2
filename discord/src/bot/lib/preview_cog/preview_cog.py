@@ -1,3 +1,5 @@
+import traceback
+from bot.lib.preview_cog.battle_log_preview import format_battle_log_preview
 from server.utils.discord import paginate
 import asyncio
 import io
@@ -71,6 +73,7 @@ class PreviewCog(commands.Cog):
         await self.scan_equip_previews(msg)
         await self.scan_thread_previews(msg)
         await self.scan_bounty_previews(msg)
+        await self.scan_battle_log_previews(msg)
 
     async def scan_equip_previews(self, msg: Message):
         links = extract_equip_links(msg.content)
@@ -329,6 +332,80 @@ class PreviewCog(commands.Cog):
             # Notify error
             if has_fail:
                 await msg.add_reaction("❌")
+
+    # async def scan_battle_log_previews(self, msg: Message):
+    #     try:
+    #         ids = re.findall(r"hvdata.gisadan.dev/logs/([^\s]+)", msg.content)
+    #         if not ids:
+    #             return
+
+    #         async with msg.channel.typing():
+    #             previews = []
+    #             for id in ids:
+    #                 previews.append(
+    #                     await format_battle_log_preview(
+    #                         "https://hvdata.gisadan.dev/battle_logs/" + id
+    #                     )
+    #                 )
+
+    #             pages = paginate("".join(previews))
+    #             resps = []
+    #             for pg in pages:
+    #                 resp = await msg.channel.send(pg)
+    #                 resps.append(resp)
+
+    #             self.bot.watcher_cog.register(
+    #                 await EditWatcher(
+    #                     msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
+    #                 ).__ainit__()
+    #             )
+    #             self.bot.watcher_cog.register(
+    #                 await DeleteWatcher(
+    #                     msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
+    #                 ).__ainit__()
+    #             )
+    #     except Exception:
+    #         traceback.print_exc()
+    #         await msg.add_reaction("❌")
+
+    async def scan_battle_log_previews(self, msg: Message):
+        try:
+            ids = re.findall(r"hvdata.gisadan.dev/logs/([^\s]+)", msg.content)
+            if not ids:
+                return
+
+            async with msg.channel.typing():
+                previews = []
+                for id in ids:
+                    buf = _get_thumbnail_file(
+                        await format_battle_log_preview(
+                            "https://hvdata.gisadan.dev/battle_logs/" + id
+                        )
+                    )
+                    buf.seek(0)
+                    file = File(buf, uuid.uuid4().hex[:5] + ".png")
+                    previews.append(file)
+                resp = await msg.channel.send(files=previews)
+
+                self.bot.watcher_cog.register(
+                    await EditWatcher(
+                        msg.id,
+                        [resp.id],
+                        msg.channel.id,
+                        self.bot,
+                    ).__ainit__()
+                )
+                self.bot.watcher_cog.register(
+                    await DeleteWatcher(
+                        msg.id,
+                        [resp.id],
+                        msg.channel.id,
+                        self.bot,
+                    ).__ainit__()
+                )
+        except Exception:
+            traceback.print_exc()
+            await msg.add_reaction("❌")
 
     def __hash__(self) -> int:
         return self.__class__.__name__.__hash__()

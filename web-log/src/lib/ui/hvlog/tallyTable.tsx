@@ -225,7 +225,9 @@ function Row({
         } else if (value >= 1000) {
             valueStr = formatNumber(value)
         } else {
-            valueStr = String(Math.trunc(value * 10) / 10)
+            valueStr = Number.isInteger(value)
+                ? value.toFixed(0)
+                : value.toFixed(1)
         }
 
         return <div className="cell">{valueStr}</div>
@@ -274,7 +276,11 @@ function SubTable({ subValues, subColumns, span }: SubRowProps) {
             } else if (typeof value === "number" && value >= 1000) {
                 valueStr = formatNumber(value)
             } else {
-                valueStr = String(value)
+                valueStr = Number.isInteger(value)
+                    ? Number(value).toFixed(0)
+                    : Number.isNaN(Number(value))
+                      ? String(value)
+                      : Number(value).toFixed(1)
             }
 
             const cls = `subcell ${alignClass[idx]}`

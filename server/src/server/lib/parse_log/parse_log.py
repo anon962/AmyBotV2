@@ -167,9 +167,11 @@ PARSERS: dict[str, EventParser] = {
         },
     ),
     # Arcane Blow glances Ikuta Minami, which partially parries, causing 1246 points of Crushing damage
+    # Arcane Blow glances Tryuu, causing 2879 points of Crushing damage.
+    # Dark Strike hits Tryuu, causing 822 additional points of Dark damage.
     "PLAYER_ATTACK_2": EventParser(
         "PLAYER_ATTACK_2",
-        rf"{words('spell')} {mult('hits', 'glances')} {monster()}, {group("parry", "which partially parries, ")}?causing {num('value')} points of (?:{word('damage_type')} )?damage",
+        rf"{words('spell')} {mult('hits', 'glances')} {monster()}, (?:{group("parry", "which partially parries, ")})?causing {num('value')} (?:additional )?points of (?:{word('damage_type')} )?damage\.",
         {
             "spell": t("string"),
             "multiplier_type": t("string"),
@@ -177,6 +179,15 @@ PARSERS: dict[str, EventParser] = {
             "parry": t("boolean").optional(),
             "value": t("number"),
             "damage_type": t("string").optional(),
+        },
+    ),
+    "PLAYER_ATTACK_3": EventParser(
+        "PLAYER_ATTACK_3",
+        rf"{words('spell')} hits {monster()} for {num('value')} damage.",
+        {
+            "spell": t("string"),
+            "monster": t("string"),
+            "value": t("number"),
         },
     ),
     "PLAYER_ITEM": EventParser(
@@ -242,10 +253,11 @@ PARSERS: dict[str, EventParser] = {
     "ENEMY_BASIC": EventParser(
         "ENEMY_BASIC",
         # Myth Android glances you, causing 466 points of Slashing damage.
-        rf"{monster()} {mult('hits', 'glances')} you, causing {num('value')} points of {word('damage_type')} damage\.",
+        rf"{monster()} {mult('hits', 'crits', 'glances')} you(?:,(?: causing)?|{group('parry', '; you partially parry the attack, and take')}) {num('value')} points of {word('damage_type')} damage\.",
         {
             "monster": t("string"),
             "multiplier_type": t("string"),
+            "parry": t("boolean").optional(),
             "value": t("number"),
             "damage_type": t("string"),
         },
@@ -275,9 +287,14 @@ PARSERS: dict[str, EventParser] = {
             "monster": t("string"),
         },
     ),
+    "ENEMY_MISS_4": EventParser(
+        "ENEMY_MISS_4",
+        rf"You parry the attack.",
+        {},
+    ),
     "ENEMY_SKILL_ABSORB": EventParser(
         "ENEMY_SKILL_ABSORB",
-        rf"{ENEMY_SPELL}, but is {mult('absorb')}ed\. You gain {word('mp')} Magic Points.",
+        rf"{ENEMY_SPELL}, but it is {mult('absorb')}ed\. You gain {word('mp')} points of mana.",
         {
             "monster": t("string"),
             "spell_verb": t("string"),
@@ -288,12 +305,11 @@ PARSERS: dict[str, EventParser] = {
     ),
     "ENEMY_SKILL_MISS": EventParser(
         "ENEMY_SKILL_MISS",
-        rf"{ENEMY_SPELL}\. You {mult('evade', 'parry')} the attack\.",
+        rf"{ENEMY_SPELL} in the general direction of a shadow, missing you completely.",
         {
             "monster": t("string"),
             "spell_verb": t("string"),
             "spell": t("string"),
-            "multiplier_type": t("string"),
         },
     ),
     "ENEMY_SKILL_MISS_2": EventParser(
@@ -305,14 +321,17 @@ PARSERS: dict[str, EventParser] = {
             "spell": t("string"),
         },
     ),
-    "ENEMY_SKILL_SUCCESS": EventParser(
-        "ENEMY_SKILL_SUCCESS",
-        rf"{ENEMY_SPELL}, and {mult('hits', 'crits')} you for {num('value')} {word('damage_type')} damage\.?",
+    # P-killer casts kore ha bokuno oinarisanda, which glances! You resist the attack, and take 1062 Holy damage.
+    "ENEMY_SKILL_GLANCE": EventParser(
+        "ENEMY_SKILL_GLANCE",
+        rf"{ENEMY_SPELL}, which {mult('glances', 'crits', 'hits')}! You (?:{group('resist', 'resist the attack, and ')})?(?:{group('parry', 'partially parry the attack, and ')})?take {num('value')} {word('damage_type')} damage.",
         {
             "monster": t("string"),
             "spell_verb": t("string"),
             "spell": t("string"),
             "multiplier_type": t("string"),
+            "resist": t("boolean").optional(),
+            "parry": t("boolean").optional(),
             "value": t("number"),
             "damage_type": t("string"),
         },
@@ -372,7 +391,7 @@ PARSERS: dict[str, EventParser] = {
     ),
     "BUFF_EXPIRE": EventParser(
         "DEBUFF_EXPIRE",
-        rf"The effect {words('effect')} has expired\.",
+        rf"The effect {words('effect')} has worn off\.",
         {"effect": t("string")},
     ),
     "RESIST": EventParser(
@@ -387,7 +406,7 @@ PARSERS: dict[str, EventParser] = {
     ),
     "DEBUFF_EXPIRE": EventParser(
         "DEBUFF_EXPIRE",
-        rf"The effect {words('effect')} on {monster()} has expired\.",
+        rf"The effect {words('effect')} on {monster()} has worn off\.",
         {"effect": t("string"), "monster": t("string")},
     ),
     "EXPLOSION": EventParser(
@@ -465,13 +484,11 @@ PARSERS: dict[str, EventParser] = {
     ),
     "AUTO_SALVAGE": EventParser(
         "AUTO_SALVAGE",
-        rf"A traveling salesmoogle salvages it into {num('value')}x \[{words('item')}\]"
-        rf"(?: and {num('value2')}x \[{words('item2')}\])?",
+        rf"A traveling salesmoogle salvages it into {num('value')}x \[{words('item')}\], plus \[{num('credits')} Credits\] for the remains\.",
         {
             "value": t("number"),
             "item": t("string"),
-            "value2": t("number").optional(),
-            "item2": t("string").optional(),
+            "credits": t("number"),
         },
     ),
     "AUTO_SELL": EventParser(
@@ -522,6 +539,7 @@ PARSERS: dict[str, EventParser] = {
     "JPX_TURN_DIVIDER": EventParser("JPX_TURN_DIVIDER", rf"-+", dict()),
     "JPX_ROUND_DIVIDER": EventParser("JPX_ROUND_DIVIDER", rf"\++", dict()),
 }
+print(PARSERS["PLAYER_ATTACK_2"].patt)
 
 ALL_PARSERS: list[EventParser] = list(PARSERS.values())
 
@@ -553,7 +571,7 @@ PARSER_FREQUENCY: dict[str, int] = {
     "RESIST": 558,
     "PLAYER_ITEM": 465,
     "ITEM_RESTORE": 413,
-    "ENEMY_SKILL_SUCCESS": 374,
+    # "ENEMY_SKILL_SUCCESS": 374,
     "DEBUFF_EXPIRE": 125,
     "AUTO_SELL": 117,
     "DISPEL": 96,

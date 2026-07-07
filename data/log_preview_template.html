@@ -1,0 +1,113 @@
+<head>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,100..700;1,100..700&display=swap"
+        rel="stylesheet"
+    />
+
+    <style>
+        html {
+            font-size: 128px;
+        }
+
+        body {
+            font-family: "Roboto Mono", sans-serif;
+            background: #252525;
+            color: #fff;
+        }
+
+        .card {
+            /* width: max-content; */
+            width: 2400px;
+            height: 1600px;
+            background: #000;
+            padding: 1rem;
+            border-radius: 1rem;
+            border: 16px solid #303030;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 4px solid #3c3c3c;
+            padding-bottom: 0.5rem;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+
+        .body {
+            display: grid;
+            grid-template-columns: max-content 1fr;
+            gap: 0.5rem 4rem;
+            font-size: 0.85rem;
+        }
+
+        .card *:nth-child(2n + 1) {
+            text-align: left;
+        }
+        .card *:nth-child(2n + 2) {
+            text-align: right;
+        }
+        .list {
+            display: flex;
+            flex-flow: column;
+            justify-content: start;
+            align-items: end;
+            gap: 0.25rem;
+        }
+
+        .style {
+            color: hsl(50 50% 66%);
+        }
+
+        .turns {
+            color: hsl(50 50% 66%);
+        }
+
+        .money {
+            color: hsl(200 80% 66%);
+        }
+
+        .hp {
+            color: hsl(140 50% 75%);
+        }
+
+        .sp {
+            color: hsl(0 50% 75%);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="card">
+        <div class="header">
+            <span>%TYPE%</span>
+            <span>%DATE%</span>
+        </div>
+
+        <div class="body">
+            <span>Style</span>
+            <span class="style">%STYLE%</span>
+
+            <span>Turns</span>
+            <span class="turns">%TURNS%</span>
+
+            <span>Heals</span>
+            <div class="list">
+                <!-- <div class="hp">100 Full-Cures</div>
+        <div class="hp">931 Cures</div>
+        <div class="hp">123 HP Elixirs</div>
+        <div class="hp">39 HP Potions</div>
+        <div class="sp">123 SP Elixirs</div>
+        <div class="sp">39 SP Potions</div>
+        <div>129 Last Elixirs</div> -->
+                %HEALS%
+            </div>
+
+            <span>Profit</span>
+            <span class="money">%PROFIT%</span>
+
+            <span>Gross</span>
+            <span class="money">%GROSS%</span>
+        </div>
+    </div>
+</body>
