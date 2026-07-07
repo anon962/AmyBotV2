@@ -95,28 +95,20 @@ def _summarize_equips(drops: dict):
 
 
 def _summarize_income(evs: list[dict], drops: dict, stamina_usage: int):
-    prices = json.loads(PRICES_FILE.read_text())
-    prices_by_name = {x["name"]: x for x in prices}
+    prices = load_prices()
 
-    def _summarize_prices(prices_by_name: dict, data: dict):
+    def _summarize_prices(prices: dict, data: dict):
         total = 0
         for name, count in data.items():
             if name == "Credits":
                 total += count
                 continue
 
-            if name not in prices_by_name and count > 0:
+            if name not in prices and count > 0:
                 SERVER_LOGGER.warning(f"No market info for {name} ({count})")
                 continue
 
-            info = prices_by_name[name]
-
-            if not info["sparkline"]:
-                SERVER_LOGGER.error(f"No average for {name}: {info}")
-                continue
-            unit_price = info["sparkline"][0] / info["batch_size"]
-
-            total += unit_price * count
+            total += prices[name] * count
 
         return total
 
@@ -126,11 +118,10 @@ def _summarize_income(evs: list[dict], drops: dict, stamina_usage: int):
             item_usage.setdefault(ev["item"], 0)
             item_usage[ev["item"]] += 1
 
-    income = _summarize_prices(prices_by_name, drops)
-    item_costs = _summarize_prices(prices_by_name, item_usage)
+    income = _summarize_prices(prices, drops)
+    item_costs = _summarize_prices(prices, item_usage)
 
-    ed = prices_by_name["Energy Drink"]
-    stamina_cost = stamina_usage * (ed["sparkline"][0] / ed["batch_size"]) / 20
+    stamina_cost = stamina_usage * prices["Energy Drink"] / 20
     costs = item_costs + stamina_cost
 
     net = income - costs
@@ -209,6 +200,7 @@ def _extract_battle_meta(evs: list[dict]):
     max_round = None
     current_round = None
     start_count = 0
+    did_flee = False
 
     for ev in evs:
         if ev["event_type"] == "ROUND_START":
@@ -220,6 +212,8 @@ def _extract_battle_meta(evs: list[dict]):
             current_round = ev["current"]
             max_round = ev["max"]
             start_count += 1
+        if ev["event_type"] == "FLEE":
+            did_flee = True
 
     if (
         not min_round
@@ -258,4 +252,21 @@ def _extract_battle_meta(evs: list[dict]):
         type_alias=type_alias,
         max_round=max_round or 1,
         current_round=current_round or 1,
+        did_flee=did_flee,
     )
+
+
+def load_prices():
+    prices = json.loads(PRICES_FILE.read_text())
+
+    by_name = dict()
+    for info in prices:
+        if not info["sparkline"] or not info["sparkline"][0]:
+            # SERVER_LOGGER.error(f"No price average in {info}")
+            continue
+
+        unit_price = info["sparkline"][0] / info["batch_size"]
+
+        by_name[info["name"]] = unit_price
+
+    return by_name

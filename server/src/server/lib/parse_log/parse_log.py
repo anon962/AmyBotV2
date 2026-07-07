@@ -519,7 +519,7 @@ PARSERS: dict[str, EventParser] = {
         {"value": t("string")},
     ),
     "JPX_TURN_DIVIDER": EventParser("JPX_TURN_DIVIDER", rf"-+", dict()),
-    "JPX_ROUND_DIVIDER": EventParser("JPX_TURN_DIVIDER", rf"\++", dict()),
+    "JPX_ROUND_DIVIDER": EventParser("JPX_ROUND_DIVIDER", rf"\++", dict()),
 }
 
 ALL_PARSERS: list[EventParser] = list(PARSERS.values())

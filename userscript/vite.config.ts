@@ -22,6 +22,11 @@ export default defineConfig((config) => {
                         "http://alt.hentaiverse.org/*",
                         "https://alt.hentaiverse.org/*",
                     ],
+                    exclude: [
+                        "https://hentaiverse.org/isekai/*",
+                        "http://alt.hentaiverse.org/isekai/*",
+                        "https://alt.hentaiverse.org/isekai/*",
+                    ],
                     grant: ["unsafeWindow", "GM_addStyle"],
                     version: "1.0",
                 },

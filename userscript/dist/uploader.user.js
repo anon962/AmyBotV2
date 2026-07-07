@@ -4,6 +4,9 @@
 // @match    https://hentaiverse.org/*
 // @match    http://alt.hentaiverse.org/*
 // @match    https://alt.hentaiverse.org/*
+// @exclude  https://hentaiverse.org/isekai/*
+// @exclude  http://alt.hentaiverse.org/isekai/*
+// @exclude  https://alt.hentaiverse.org/isekai/*
 // @grant    GM_addStyle
 // @grant    unsafeWindow
 // ==/UserScript==

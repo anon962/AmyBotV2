@@ -1,3 +1,7 @@
+from server.lib.parse_log.stats import load_prices
+import json
+from fastapi.responses import HTMLResponse
+from config import paths
 from server.lib.parse_log.parse_log import parse_log
 from server.utils.sql import WhereBuilder
 from server.utils.http import validate_user
@@ -7,10 +11,10 @@ from server.lib.db import init_db
 from fastapi import APIRouter, HTTPException, Body
 from compression import zstd
 
-log_router = APIRouter(prefix="/battle_logs")
+log_router = APIRouter()
 
 
-@log_router.get("/")
+@log_router.get("/battle_logs")
 def list_logs(
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
@@ -56,12 +60,26 @@ def list_logs(
     return logs
 
 
-@log_router.get("/{id:str}")
+@log_router.get("/battle_logs/{id:str}")
 def read_log(
     id: str,
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
     password: str | None = Body(None),
+):
+    return _select_log(
+        id=id,
+        id_user=id_user,
+        key_user=key_user,
+        password=password,
+    )
+
+
+def _select_log(
+    id: str,
+    id_user: str | None = None,
+    key_user: str | None = None,
+    password: str | None = None,
 ):
     db = init_db()
 
@@ -117,7 +135,7 @@ def read_log(
 
     del r["log_c"]
 
-    r["parsed"] = parse_log(r["log"])
+    r["parsed"] = parse_log(r["log"])  # type: ignore
 
     log = r["log"]
     del r["log"]
@@ -126,7 +144,7 @@ def read_log(
     return r
 
 
-@log_router.post("/")
+@log_router.post("/battle_logs")
 def create_log(
     log: str = Body(...),
     id_user: str | None = Body(None),
@@ -190,3 +208,57 @@ def create_log(
     db.commit()
 
     return r
+
+
+@log_router.get("/logs/{id:str}", response_class=HTMLResponse)
+def view_log(
+    id: str,
+    id_user: str | None = Body(None),
+    key_user: str | None = Body(None),
+    password: str | None = Body(None),
+):
+    log = _select_log(
+        id=id,
+        id_user=id_user,
+        key_user=key_user,
+        password=password,
+    )
+
+    web_log = dict(
+        id="",
+        meta=dict(
+            start="",
+            lastUpdate="",
+            version=0,
+            world="persistent",
+        ),
+        compressed=False,
+        entries=[dict(type="event", event=ev) for ev in log["parsed"]["events"]],
+    )
+
+    prices = load_prices()
+
+    template = (paths.SRC_DIR / "web-log" / "src" / "index.html").read_text()
+
+    template = template.replace(
+        "%JS%", (paths.SRC_DIR / "web-log" / "dist" / "web-log.js").read_text()
+    )
+    template = template.replace(
+        "%CSS%", (paths.SRC_DIR / "web-log" / "dist" / "web-log.css").read_text()
+    )
+    template = template.replace(
+        "%DATA%",
+        f"""
+        var process = {{
+            env: {{
+                NODE_ENV: "production"
+            }}
+        }}
+
+        var web_log = ({json.dumps(web_log)})
+
+        var prices = ({json.dumps(prices)})
+        """,
+    )
+
+    return template
