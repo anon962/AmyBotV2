@@ -3,6 +3,7 @@ notes
 venv/
 .venv/
 *.egg-info/
+output/
 
 *.invalid
 *.log

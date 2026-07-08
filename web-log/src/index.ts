@@ -10,6 +10,7 @@ declare global {
     interface Window {
         web_log: CompleteLog
         prices: Record<string, number>
+        web_title: string
     }
 }
 

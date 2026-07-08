@@ -115,8 +115,9 @@ def init_db() -> Db:
         db.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
-                id      TEXT        NOT NULL,
-                key     TEXT        NOT NULL,
+                id      TEXT    NOT NULL,
+                key     TEXT    NOT NULL,
+                name    TEXT    NOT NULL    UNIQUE,
 
                 PRIMARY KEY (id)
             ) STRICT;

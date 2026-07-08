@@ -3,7 +3,7 @@
     "main": "index.ts",
     "name": "web-log",
     "scripts": {
-        "dev": "vite build --mode development --watch & python3 -m http.server --directory dist/ 5648",
+        "dev": "vite build --mode development --watch",
         "build": "vite build",
         "test": "vitest"
     },

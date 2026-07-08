@@ -1,4 +1,5 @@
-from server.lib import SERVER_LOGGER
+import random
+import re
 from config.paths import DATA_DIR
 from server.lib.parse_log.stats import load_prices
 import json
@@ -259,6 +260,9 @@ def view_log(
 
     prices = load_prices()
 
+    p = log["parsed"]
+    m = p["meta"]
+
     template = (paths.SRC_DIR / "web-log" / "src" / "index.html").read_text()
 
     template = template.replace(
@@ -278,7 +282,9 @@ def view_log(
 
         var web_log = ({json.dumps(web_log)})
 
-        var prices = ({json.dumps(prices)})
+        var prices = ({json.dumps(prices)});
+
+        var web_title = "{m['type_alias'] or m['type']} - {log['id_user'] or '(anonymous)'} - {datetime.fromisoformat(log['created_at']).strftime("%Y-%m-%d %H:%M")}";
         """,
     )
 
@@ -329,3 +335,137 @@ def view_all_logs(
     )
 
     return template
+
+
+def _validate_user_name(name: str):
+    if len(name) > 30 or len(name) <= 0:
+        raise HTTPException(400, "Invalid username")
+
+    if m := re.search(r"[^a-z]", name, re.IGNORECASE):
+        raise HTTPException(400, "Invalid username")
+
+
+# fmt: off
+name_pool_1 = [
+    "Cerulean", "PitchBlack", "Periwinkle", "SkyBlue", "Rosewood", "White", "Violet", "Peach", "JadeGreen", "Gray", "Copper", "Indigo", "Orange", "BrightRed", "Red", "Auburn", "BloodRed", "Navy", "Black", "Maroon", "Crimson", "Violet", "Amber", "Slate", "Cobalt", "Onyx", "Ivory", "Jade", "Scarlet", "Umber",
+] 
+name_pool_2 = [
+    "Gate", "Beast", "Sword", "Queen", "Knight", "Hippo", "Doe", "Hen", "Chicken", "Fox", "Dog", "Cat", "Mouse", "Spider", "Class", "Ship", "Weasel", "Badger", "Parrot", "Hawk", "Eagle", "Tiger", "Sheep", "Raccoon", "Qilin", "Rabbit", "Toad", "Dragon",
+]
+# fmt: on
+def _generate_user_name():
+    return random.choice(name_pool_1) + random.choice(name_pool_2)
+
+
+def _is_dupe_name(db, name: str):
+    return bool(
+        db.execute(
+            """
+            SELECT 1 FROM users
+            WHERE name = ?
+            """,
+            [name],
+        ).fetchone()
+    )
+
+
+@log_router.post("/users")
+def create_user(
+    name: str | None = Body(None),
+):
+    db = init_db()
+
+    id = uuid4().hex
+    key = uuid4().hex
+
+    if name:
+        _validate_user_name(name)
+    else:
+        idx = 0
+        while True:
+            idx += 1
+            if idx > 1000:
+                raise HTTPException(500, "name gen timeout")
+
+            name = _generate_user_name()
+            if not _is_dupe_name(db, name):
+                break
+
+            name = name + random.randint(1, 999)
+            if not _is_dupe_name(db, name):
+                break
+
+        _validate_user_name(name)
+
+    r = dict(
+        id=id,
+        key=key,
+        name=name,
+    )
+    db.execute(
+        """
+        INSERT INTO users (
+            id, key, name
+        ) VALUES (
+            :id, :key, :name
+        )
+        """,
+        r,
+    )
+    db.commit()
+
+    return r
+
+
+@log_router.patch("/users")
+def patch_user(
+    id: str = Body(...),
+    key: str = Body(...),
+    name: str | None = Body(None),
+):
+    db = init_db()
+    validate_user(db, id, key)
+
+    if name:
+        _validate_user_name(name)
+
+    db.execute(
+        """
+        UPDATE users
+        SET name = ?
+        WHERE id = ?
+        """,
+        [name, id],
+    )
+    db.commit()
+
+
+@log_router.delete("/users")
+def delete_user(
+    id: str = Body(...),
+    key: str = Body(...),
+    force: bool = Body(False),
+):
+    db = init_db()
+    validate_user(db, id, key)
+
+    has_logs = bool(
+        db.execute(
+            """
+            SELECT FROM battle_logs
+            WHERE id_user = ?
+            """,
+            [id],
+        ).fetchone()
+    )
+    if has_logs and not force:
+        return
+
+    db.execute(
+        """
+        DELETE FROM users
+        WHERE id = ?
+        """,
+        [id],
+    )
+    db.commit()

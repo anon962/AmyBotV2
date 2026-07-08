@@ -173,7 +173,7 @@ def validate_user(
 
     is_valid = bool(
         db.execute(
-            "SELECT 1 FROM users WHERE id =? AND key = ?",
+            "SELECT 1 FROM users WHERE id = ? AND key = ?",
             [id_user, key_user],
         ).fetchone()
     )

@@ -92,7 +92,6 @@ def _calc_fusion_stats(equip: dict):
         if equip["category"] in [
             "One-handed Weapon",
             "Two-handed Weapon",
-            "Staff",
         ]:
             base_mult = 15_000
             stat_mult = 20_000
@@ -102,6 +101,7 @@ def _calc_fusion_stats(equip: dict):
                 "Phase",
                 "Shade",
                 "Power",
+                "Force Shield",
             ]
         ):
             base_mult = 15_000
@@ -112,6 +112,7 @@ def _calc_fusion_stats(equip: dict):
                 "Cotton",
                 "Leather",
                 "Plate",
+                "Staff",
             ]
         ):
             base_mult = 5_000
