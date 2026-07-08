@@ -129,10 +129,9 @@
   }
   const settingsFormTemplate = '<form>\n    <style>\n        form {\n            font-family: monospace;\n            font-size: 0.75rem;\n            display: flex;\n            flex-flow: column;\n            height: 100%;\n        }\n\n        .form-body {\n            display: flex;\n            flex-flow: column;\n            gap: 1rem;\n            min-height: 0;\n            flex-grow: 1;\n            overflow: auto;\n            padding: 1rem;\n            padding-bottom: 0;\n        }\n        .form-footer {\n            display: flex;\n            justify-content: end;\n            align-items: center;\n            gap: 0.5rem;\n            padding: 0.5rem;\n        }\n\n        .label-container {\n            display: grid;\n            gap: 0.125rem 0.25rem;\n            align-items: center;\n            justify-items: start;\n            grid-template-areas:\n                "input label"\n                "blank desc";\n            grid-template-columns: max-content 1fr;\n            cursor: pointer;\n            text-align: left;\n        }\n        .label-container input {\n            grid-area: input;\n        }\n        .label-container label {\n            grid-area: label;\n            cursor: pointer;\n        }\n        .label-container p {\n            grid-area: desc;\n            margin: 0;\n            font-size: 0.6rem;\n            color: rgba(200, 200, 200);\n        }\n\n        button {\n            cursor: pointer;\n            font-weight: bold;\n            border-radius: 0.25rem;\n            transition: 0.075s all ease-in-out;\n        }\n\n        .users {\n            display: grid;\n            grid-template-columns: 2fr 1fr 1fr max-content max-content;\n            gap: 0.5rem;\n            align-items: center;\n        }\n        .users input {\n            min-width: 0rem;\n        }\n        .users .list {\n            display: contents;\n        }\n        .users .add-user {\n            grid-column: 1 / 6;\n            padding: 0.25rem 1.5rem;\n            width: max-content;\n            justify-self: center;\n            margin-top: 0.25rem;\n            font-size: 0.65rem;\n            background: rgba(255, 255, 255, 0.15);\n            border: 0.0625rem solid rgba(255, 255, 255, 0.5);\n            color: white;\n        }\n        .users .add-user:hover {\n            background: rgba(255, 255, 255, 0.3);\n        }\n\n        .users .delete-user {\n            background: none;\n            border: 0;\n            font-size: 1.5rem;\n            border-radius: 99rem;\n            width: 1.5rem;\n            height: 1.5rem;\n            display: flex;\n            align-items: center;\n            justify-content: center;\n            padding: 0;\n            color: hsl(0, 86%, 48%);\n        }\n        .users .delete-user:hover {\n            background: rgba(255, 255, 255, 0.1);\n        }\n        .delete-user:disabled {\n            pointer-events: none;\n            color: hsl(0, 0%, 38%);\n        }\n\n        .form-footer button {\n            width: 5rem;\n            padding: 0.5rem;\n            border: 0.0625rem solid rgba(255, 255, 255, 0.5);\n        }\n        .save {\n            background: hsl(314, 80%, 40%);\n            color: rgb(250, 250, 250);\n        }\n        .save:hover {\n            background: hsl(314, 80%, 30%);\n        }\n    </style>\n\n    <div class="form-body">\n        <div class="delay-dawn label-container">\n            <input type="checkbox" />\n            <label>Hide logs until next dawn</label>\n            <p>New logs will not be visible to others until dawn.</p>\n        </div>\n\n        <div class="hide-name label-container">\n            <input type="checkbox" />\n            <label>Hide name</label>\n            <p>\n                New logs will not include the name unless url also contains api\n                key. Does not apply to already-submitted logs.\n            </p>\n        </div>\n\n        <fieldset class="users">\n            <span>Display Name</span>\n            <span>Id</span>\n            <span>Key</span>\n            <span>Active?</span>\n            <span></span>\n\n            <div class="list">\n                <div class="user-row template" style="display: none">\n                    <input type="text" />\n                    <input type="text" disabled />\n                    <input type="text" disabled />\n                    <input type="radio" />\n                    <button class="delete-user" type="button">×</button>\n                </div>\n            </div>\n\n            <button class="add-user" type="button">Add User</button>\n        </fieldset>\n    </div>\n\n    <div class="form-footer">\n        <button type="button" class="cancel">Cancel</button>\n        <button type="button" class="save">Save</button>\n    </div>\n</form>\n';
   async function registerSettingsCommand(config, shadow) {
-    _GM_registerMenuCommand("test", () => {
+    _GM_registerMenuCommand("Settings", () => {
       open();
     });
-    open();
     function open() {
       const update = JSON.parse(JSON.stringify(config));
       const { dialog } = openDialog(shadow, (dialog2) => {
@@ -286,17 +285,39 @@
       })
     });
   }
+  function registerViewLogsCommand(config) {
+    _GM_registerMenuCommand("View My Logs", () => {
+      window.open(
+        `https://hvdata.gisadan.dev/logs?id_user=${config.activeUserId}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+    });
+    _GM_registerMenuCommand("View Public Logs", () => {
+      window.open(
+        `https://hvdata.gisadan.dev/logs/`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+    });
+  }
   function monitorJpxLog(config) {
     const abort = new AbortController();
-    const resp = new Promise((resolve) => {
-      const obs = new MutationObserver(async () => {
-        var _a;
-        const logHref = (_a = qa(
+    let didUpload = false;
+    const monitor = new Promise((resolve) => {
+      const obs = new MutationObserver(async (_, obs2) => {
+        const logDownloadEl = qa(
           document,
           "a[download]"
-        ).filter((el) => !!/log/i.test(el.textContent))[0]) == null ? void 0 : _a.href;
+        ).filter((el) => !!/log/i.test(el.textContent))[0];
+        const logHref = logDownloadEl == null ? void 0 : logDownloadEl.href;
         if (!logHref) {
           return;
+        }
+        if (didUpload) {
+          return;
+        } else {
+          didUpload = true;
         }
         const logResp = await fetch(logHref);
         const lines = await logResp.json();
@@ -314,7 +335,8 @@
           }
         }
         flushBuffer();
-        const resp2 = await fetch("https://hvdata.gisadan.dev/battle_logs", {
+        const user = config.users.find((u) => u.id === config.activeUserId);
+        const resp = await fetch("https://hvdata.gisadan.dev/battle_logs", {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
@@ -322,8 +344,8 @@
           body: JSON.stringify(
             {
               log: sorted.join("\n"),
-              id_user: "test",
-              key_user: "123",
+              id_user: user.id,
+              key_user: user.key,
               publish_at_dawn: config.publish_at_dawn,
               hide_user: config.hide_user
             },
@@ -332,7 +354,20 @@
           ),
           signal: abort.signal
         });
-        resolve(resp2);
+        if (!resp.ok) {
+          alert("Upload of log to HvData failed!");
+          resolve(null);
+        } else {
+          const data = await resp.json();
+          const viewLogEl = document.createElement("a");
+          logDownloadEl.insertAdjacentElement("afterend", viewLogEl);
+          viewLogEl.textContent = "View Uploaded Log";
+          viewLogEl.href = `https://hvdata.gisadan.dev/logs/${data["id"]}`;
+          viewLogEl.style = "font-size: 200%; display: block; text-align: left;";
+          viewLogEl.target = "_blank";
+          resolve(data);
+        }
+        obs2.disconnect();
       });
       obs.observe(document.body, {
         childList: true,
@@ -343,7 +378,7 @@
         resolve(null);
       };
     });
-    return [resp, () => abort.abort()];
+    return [monitor, () => abort.abort()];
   }
   async function main() {
     const config = loadConfig();
@@ -358,6 +393,7 @@
     document.body.appendChild(shadowContainer);
     const shadow = shadowContainer.attachShadow({ mode: "open" });
     registerSettingsCommand(config, shadow);
+    registerViewLogsCommand(config);
     monitorJpxLog(config);
   }
   main();

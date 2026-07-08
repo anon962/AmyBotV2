@@ -1,3 +1,4 @@
+from server.lib.parse_log.parse_log import parse_log_cached
 import random
 import re
 from config.paths import DATA_DIR
@@ -5,7 +6,6 @@ from server.lib.parse_log.stats import load_prices
 import json
 from fastapi.responses import HTMLResponse
 from config import paths
-from server.lib.parse_log.parse_log import parse_log
 from server.utils.sql import WhereBuilder
 from server.utils.http import validate_user
 from uuid import uuid4
@@ -41,39 +41,48 @@ def _select_all_logs(
     if key_user:
         validate_user(db, id_user, key_user)
 
-    if id_user:
+    if id_user and key_user:
         wb.add("bl.id_user = :id_user")
-
-        if not key_user:
-            wb.add("bl.password IS NULL")
-            wb.add("bl.hide_user = 0")
+    elif id_user and not key_user:
+        wb.add("bl.id_user = :id_user")
+        wb.add("bl.password IS NULL")
+        wb.add("bl.hide_user = 0")
     else:
         wb.add("bl.password IS NULL")
 
     rs = db.execute(
         f"""
-        SELECT
-            bl.id,
-            CASE
-                WHEN hide_user = 0
-                THEN id_user
-                ELSE NULL END
-                id_user,
-            COALESCE(bl.published_at, bl.submitted_at) added_at,
-            COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at,
-            {"log" if full else "NULL as log"}
-        FROM battle_logs bl
+        WITH logs AS (
+            SELECT
+                bl.id,
+                CASE
+                    WHEN hide_user = 0
+                    THEN id_user
+                    ELSE NULL END
+                    id_user,
+                COALESCE(bl.published_at, bl.submitted_at) added_at,
+                COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at,
+                {"log" if full else "NULL as log"}
 
-        {wb.print()[0]}
+            FROM battle_logs bl
+            {wb.print()[0]}
+        )
+        SELECT
+            bl.*,
+            u.name
+        FROM logs bl
+        LEFT JOIN users u
+            ON u.id = bl.id_user
         """,
         dict(id_user=id_user),
     ).fetchall()
 
     logs = []
     for r in rs:
+        r = dict(r)
         if not r["log"]:
             del r["log"]
-        logs.append(dict(r))
+        logs.append(r)
 
     return logs
 
@@ -106,25 +115,33 @@ def _select_log(
 
     r = db.execute(
         f"""
+        WITH logs AS (
+            SELECT
+                bl.id,
+                CASE
+                    WHEN hide_user = 0
+                    THEN id_user
+                    ELSE NULL END
+                    id_user,
+                COALESCE(bl.published_at, bl.submitted_at) added_at,
+                COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at,
+                bl.log,
+                bl.log_c
+            FROM battle_logs bl
+            WHERE
+                bl.id = :id
+                AND (
+                    bl.password = :password
+                    OR (bl.id_user = :id_user AND :key_user IS NOT NULL)
+                    OR password IS NULL
+                )
+        )
         SELECT
-            bl.id,
-            CASE
-                WHEN hide_user = 0
-                THEN id_user
-                ELSE NULL END
-                id_user,
-            COALESCE(bl.published_at, bl.submitted_at) added_at,
-            COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at,
-            bl.log,
-            bl.log_c
-        FROM battle_logs bl
-        WHERE
-            bl.id = :id
-            AND (
-                bl.password = :password
-                OR (bl.id_user = :id_user AND :key_user IS NOT NULL)
-                OR password IS NULL
-            )
+            bl.*,
+            u.name
+        FROM logs bl
+        LEFT JOIN users u
+            ON u.id = bl.id_user
         """,
         dict(
             id=id,
@@ -153,7 +170,7 @@ def _select_log(
 
     del r["log_c"]
 
-    r["parsed"] = parse_log(r["log"])  # type: ignore
+    r["parsed"] = parse_log_cached(db, r["log"], r["id"])  # type: ignore
 
     log = r["log"]
     del r["log"]
@@ -231,9 +248,9 @@ def create_log(
 @log_router.get("/logs/{id:str}", response_class=HTMLResponse)
 def view_log(
     id: str,
-    id_user: str | None = Body(None),
-    key_user: str | None = Body(None),
-    password: str | None = Body(None),
+    id_user: str | None = None,
+    key_user: str | None = None,
+    password: str | None = None,
 ):
     log = _select_log(
         id=id,
@@ -284,7 +301,7 @@ def view_log(
 
         var prices = ({json.dumps(prices)});
 
-        var web_title = "{m['type_alias'] or m['type']} - {log['id_user'] or '(anonymous)'} - {datetime.fromisoformat(log['created_at']).strftime("%Y-%m-%d %H:%M")}";
+        var web_title = "{m['type_alias'] or m['type']} - {log['name'] or '(anonymous)'} - {datetime.fromisoformat(log['created_at']).strftime("%Y-%m-%d %H:%M")}";
         """,
     )
 
@@ -293,8 +310,8 @@ def view_log(
 
 @log_router.get("/logs/", response_class=HTMLResponse)
 def view_all_logs(
-    id_user: str | None = Body(None),
-    key_user: str | None = Body(None),
+    id_user: str | None = None,
+    key_user: str | None = None,
 ):
     logs = _select_all_logs(
         id_user=id_user,
@@ -309,7 +326,7 @@ def view_all_logs(
 
     html_rows = []
     for l in logs:
-        parsed = parse_log(l["log"])
+        parsed = parse_log_cached(init_db(), l["log"], l["id"])
 
         meta = parsed["meta"]
         name = f"{meta['type_alias'] or meta['type']}"
@@ -321,12 +338,12 @@ def view_all_logs(
             <tr>
                 <td><a href="/logs/{l['id']}">{name}</a></td>
                 <td>{parsed['num_turns']:,}</td>
+                <td>{parsed['style'] or '???'}</td>
+                <td title="{l['id_user']}">{l['name'] or '(anonymous)'}</td>
                 <td>{datetime.fromisoformat(l['created_at']).strftime("%Y-%m-%d %H:%M")}</td>
             </tr>
             """.strip()
         )
-
-        # <td>{l['id_user'] or '(anonymous)'}</td>
 
     template = (DATA_DIR / "log_list_template.html").read_text()
     template = template.replace("%ROWS%", "\n".join(html_rows))
@@ -338,10 +355,10 @@ def view_all_logs(
 
 
 def _validate_user_name(name: str):
-    if len(name) > 30 or len(name) <= 0:
+    if len(name) > 30 or len(name) <= 0 or name.startswith(" ") or name.endswith(" "):
         raise HTTPException(400, "Invalid username")
 
-    if m := re.search(r"[^a-z]", name, re.IGNORECASE):
+    if m := re.search(r"[^a-z ]", name, re.IGNORECASE):
         raise HTTPException(400, "Invalid username")
 
 

@@ -8,11 +8,9 @@ export async function registerSettingsCommand(
     config: Config,
     shadow: ShadowRoot,
 ) {
-    GM_registerMenuCommand("test", () => {
+    GM_registerMenuCommand("Settings", () => {
         open()
     })
-
-    open()
 
     function open() {
         const update: Config = JSON.parse(JSON.stringify(config))

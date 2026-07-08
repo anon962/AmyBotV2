@@ -47,6 +47,7 @@ async def format_battle_log_preview(url: str):
 
     template = (DATA_DIR / "log_preview_template.html").read_text()
     template = template.replace("%TYPE%", p["meta"]["type_alias"] or p["meta"]["type"])
+    template = template.replace("%PLAYER%", d["name"])
     template = template.replace(
         "%DATE%", datetime.fromisoformat(d["created_at"]).strftime("%Y-%m-%d")
     )
@@ -72,6 +73,7 @@ async def format_battle_log_preview(url: str):
             continue
         heals.append(f'<div class="{cls}">{count:,} {key}s</div>')
     template = template.replace("%HEALS%", "\n".join(heals))
+    template = template.replace("%HEIGHT%", f"{round(len(heals), 2) * 0.75}rem")
 
     preview_file = DATA_DIR / ("preview_" + d["id"] + ".png")
     with init_driver() as driver:

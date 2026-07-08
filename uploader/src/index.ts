@@ -3,6 +3,7 @@ import {
     createUser,
     registerSettingsCommand,
 } from "./lib/registerSettingsCommand"
+import { registerViewLogsCommand } from "./lib/registerViewLogsCommand"
 import { monitorJpxLog } from "./lib/upload"
 
 async function main() {
@@ -20,6 +21,7 @@ async function main() {
     const shadow = shadowContainer.attachShadow({ mode: "open" })
 
     registerSettingsCommand(config, shadow)
+    registerViewLogsCommand(config)
     monitorJpxLog(config)
 }
 

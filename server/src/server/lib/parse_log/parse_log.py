@@ -1,3 +1,4 @@
+import json
 from server.lib.parse_log.stats import extract_stats
 import re
 from typing import Any, Optional
@@ -5,6 +6,35 @@ from server.lib import SERVER_LOGGER
 
 
 HvEvent = dict[str, Any]
+
+
+def parse_log_cached(db, log: str, id: str):
+    r = db.execute(
+        """
+        SELECT data
+        FROM battle_logs_cache
+        WHERE id = ?
+        """,
+        [id],
+    ).fetchone()
+
+    if not r:
+        data = parse_log(log)
+        db.execute(
+            """
+            INSERT INTO battle_logs_cache (
+                id, data
+            ) VALUES (
+                ?, ?
+            )
+            """,
+            [id, json.dumps(data)],
+        )
+        db.commit()
+    else:
+        data = json.loads(r["data"])
+
+    return data
 
 
 def parse_log(log: str):

@@ -114,10 +114,22 @@ def init_db() -> Db:
         )
         db.execute(
             """
+            CREATE TABLE IF NOT EXISTS battle_logs_cache (
+                id          TEXT        NOT NULL,
+                data        TEXT        NOT NULL,
+
+                PRIMARY KEY (id),
+                FOREIGN KEY (id) REFERENCES battle_logs (id)
+            ) STRICT;
+            """
+        )
+        db.execute(
+            """
             CREATE TABLE IF NOT EXISTS users (
-                id      TEXT    NOT NULL,
-                key     TEXT    NOT NULL,
-                name    TEXT    NOT NULL    UNIQUE,
+                id          TEXT    NOT NULL,
+                key         TEXT    NOT NULL,
+                name        TEXT    NOT NULL,
+                created_at  TEXT    NOT NULL,
 
                 PRIMARY KEY (id)
             ) STRICT;
@@ -369,33 +381,33 @@ def init_db() -> Db:
 
         db.execute(
             """
-                CREATE TABLE IF NOT EXISTS lottery_armor (
-                    id          INTEGER,
+            CREATE TABLE IF NOT EXISTS lottery_armor (
+                id          INTEGER,
 
-                    date        REAL        NOT NULL,   --start time
-                    tickets     INTEGER     NOT NULL,
-                    
-                    -- Grand prize (equip)
-                    "1_prize"     TEXT,
-                    "1_user"      TEXT        NOT NULL,
+                date        REAL        NOT NULL,   --start time
+                tickets     INTEGER     NOT NULL,
+                
+                -- Grand prize (equip)
+                "1_prize"     TEXT,
+                "1_user"      TEXT        NOT NULL,
 
-                    -- Core prize (prize column isn't important)
-                    "1b_prize"    TEXT        NOT NULL,
-                    "1b_user"     TEXT,
+                -- Core prize (prize column isn't important)
+                "1b_prize"    TEXT        NOT NULL,
+                "1b_user"     TEXT,
 
-                    -- Prize column contains json: '[quantity, "item_name"]'
-                    "2_prize"     TEXT        NOT NULL,
-                    "2_user"      TEXT        NOT NULL,
-                    "3_prize"     TEXT        NOT NULL,
-                    "3_user"      TEXT        NOT NULL,
-                    "4_prize"     TEXT        NOT NULL,
-                    "4_user"      TEXT        NOT NULL,
-                    "5_prize"     TEXT        NOT NULL,
-                    "5_user"      TEXT        NOT NULL,
+                -- Prize column contains json: '[quantity, "item_name"]'
+                "2_prize"     TEXT        NOT NULL,
+                "2_user"      TEXT        NOT NULL,
+                "3_prize"     TEXT        NOT NULL,
+                "3_user"      TEXT        NOT NULL,
+                "4_prize"     TEXT        NOT NULL,
+                "4_user"      TEXT        NOT NULL,
+                "5_prize"     TEXT        NOT NULL,
+                "5_user"      TEXT        NOT NULL,
 
-                    PRIMARY KEY (id)
-                ) STRICT;
-                """
+                PRIMARY KEY (id)
+            ) STRICT;
+            """
         )
 
         db.execute(
