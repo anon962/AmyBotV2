@@ -196,6 +196,8 @@ dependencies = [
     { name = "config" },
     { name = "discord" },
     { name = "hachiko" },
+    { name = "html2image" },
+    { name = "httpx" },
     { name = "loguru" },
     { name = "pillow" },
     { name = "requests" },
@@ -213,6 +215,8 @@ requires-dist = [
     { name = "config", editable = "config" },
     { name = "discord", specifier = ">=2.3.2" },
     { name = "hachiko", specifier = "==0.4.0" },
+    { name = "html2image", specifier = ">=2.0.7" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "pillow", specifier = ">=12.2.0" },
     { name = "requests", specifier = ">=2.34.2" },
@@ -691,6 +695,19 @@ dependencies = [
     { name = "watchdog" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/3e/88/2468e7c64b62e56635be7da419cafb83b1ebe526fd55ca7ec04972943f3e/hachiko-0.4.0.tar.gz", hash = "sha256:44bf57789cbccc6c15118a8aac663086277e855154e834c3266ee9db3070c315", size = 1488, upload-time = "2021-11-17T17:54:56.749Z" }
+
+[[package]]
+name = "html2image"
+version = "2.0.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+    { name = "websocket-client" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ac/3a/74472f59c11d0667add3cbd8abea101e9756f6ffec3dce27a8eb62415f8b/html2image-2.0.7.tar.gz", hash = "sha256:8644fd424cff2805977f4583f965b0235733f9eb08569e4c02f6befe6e7fafcc", size = 719888, upload-time = "2025-05-16T20:18:54.088Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/52/ee/967dd1f3ee63c56288ddcb6ceccecf0ce7e0a2fb0fb519c4e4013d7333e5/html2image-2.0.7-py3-none-any.whl", hash = "sha256:1806df797e8320ba3246f45149e7034314911be6a285787cbff3edf5bbe9de40", size = 31948, upload-time = "2025-05-16T20:18:52.432Z" },
+]
 
 [[package]]
 name = "httpcore"

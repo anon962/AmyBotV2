@@ -22,7 +22,7 @@ def parse_log_cached(db, log: str, id: str):
         data = parse_log(log)
         db.execute(
             """
-            INSERT INTO battle_logs_cache (
+            INSERT OR REPLACE INTO battle_logs_cache (
                 id, data
             ) VALUES (
                 ?, ?

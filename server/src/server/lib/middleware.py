@@ -1,4 +1,6 @@
+from starlette.middleware.base import RequestResponseEndpoint
 import time
+import gzip
 from typing import Awaitable, Callable, ClassVar, Optional
 
 from fastapi import Request
@@ -80,3 +82,11 @@ class GZipWrapper(GZipMiddleware):
             return await super().__call__(scope, receive, send)
         else:
             await self.app(scope, receive, send)
+
+
+class GZipRequestWare(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint):
+        if request.headers.get("content-encoding") == "gzip":
+            body = await request.body()
+            request._body = gzip.decompress(body)
+        return await call_next(request)

@@ -1,3 +1,4 @@
+from PIL import Image, ImageChops
 import re
 from typing import Optional
 from config import SERVER_LOGGER
@@ -226,3 +227,12 @@ def truncate_lines(text: str, max_lines: float, trailer="..."):
         return "\n".join(lines[: int(max_lines)]) + trailer
 
     return text
+
+
+def color_crop(im, color: tuple[int, int, int] | None = None):
+    if color is None:
+        color = im.getpixel((0, 0))
+    bg = Image.new(im.mode, im.size, color)
+    diff = ImageChops.difference(im, bg)
+    bbox = diff.getbbox()
+    return im.crop(bbox) if bbox else im

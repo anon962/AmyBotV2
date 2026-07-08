@@ -1,3 +1,4 @@
+from server.lib.middleware import GZipRequestWare
 from server.lib.scrapers.market_scraper import MarketScraper
 from server.lib.routes.battle_log import log_router
 from server.lib.routes.auction import auction_router
@@ -53,6 +54,7 @@ app.add_middleware(ErrorLog)
 app.add_middleware(GZipWrapper)
 app.add_middleware(PerformanceLog)
 app.add_middleware(RequestLog)
+app.add_middleware(GZipRequestWare)
 
 EXPORTED_TABLES = ['super_auctions', 'super_equips', 'super_mats', 'super_fails', 'kedama_auctions' ,'kedama_equips', 'kedama_mats', 'kedama_fails_item', 'lottery_weapon', 'lottery_armor', 'equips']  # fmt: skip
 

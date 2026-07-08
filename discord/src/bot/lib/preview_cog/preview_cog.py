@@ -370,7 +370,10 @@ class PreviewCog(commands.Cog):
 
     async def scan_battle_log_previews(self, msg: Message):
         try:
-            ids = re.findall(r"hvdata.gisadan.dev/logs/([^\s]+)", msg.content)
+            ms = re.findall(
+                r"(?<!\S)(?!<)\S*hvdata.gisadan.dev/logs/([^\s]+)", msg.content
+            )
+            ids = [m for m in ms]
             if not ids:
                 return
 
@@ -385,6 +388,10 @@ class PreviewCog(commands.Cog):
                     buf.seek(0)
                     file = File(buf, uuid.uuid4().hex[:5] + ".png")
                     previews.append(file)
+
+                # embed = Embed()
+                # embed.set_thumbnail(url=f"attachment://{previews[0].filename}")
+                # resp = await msg.channel.send(embed=embed, files=[previews[0]])
                 resp = await msg.channel.send(files=previews)
 
                 self.bot.watcher_cog.register(

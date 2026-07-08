@@ -45,8 +45,9 @@ def _extract_turn_indices(evs: list[dict]):
     idxs = []
     for idx, ev in enumerate(evs):
         if ev["event_type"] not in [
-            "PLAYER_ATTACK",
+            # "PLAYER_ATTACK",
             "PLAYER_ATTACK_2",
+            "PLAYER_ATTACK_3",
             "PLAYER_SKILL",
             "PLAYER_ITEM",
             "PLAYER_MELEE",
@@ -54,7 +55,10 @@ def _extract_turn_indices(evs: list[dict]):
         ]:
             continue
 
-        if ev["event_type"] == "PLAYER_ATTACK_2" and ev["spell"] != "Arcane Blow":
+        melee_attacks = ["Arcane Blow"]
+        if ev["event_type"] == "PLAYER_ATTACK_2" and ev["spell"] not in melee_attacks:
+            continue
+        if ev["event_type"] == "PLAYER_ATTACK_3" and ev["spell"] not in melee_attacks:
             continue
 
         idxs.append(idx)

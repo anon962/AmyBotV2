@@ -102,6 +102,12 @@ export async function registerSettingsCommand(
             nameEl.oninput = () => {
                 user.name = nameEl.value.trim()
             }
+            nameEl.onkeydown =
+                nameEl.onkeyup =
+                nameEl.onkeypress =
+                    (ev) => {
+                        ev.stopImmediatePropagation()
+                    }
 
             activeEl.onchange = () => {
                 update.activeUserId = user.id

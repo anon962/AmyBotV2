@@ -43,22 +43,30 @@ export function monitorJpxLog(config: Config) {
 
             const user = config.users.find((u) => u.id === config.activeUserId)!
 
+            const body = JSON.stringify(
+                {
+                    log: sorted.join("\n"),
+                    id_user: user.id,
+                    key_user: user.key,
+                    publish_at_dawn: config.publish_at_dawn,
+                    hide_user: config.hide_user,
+                },
+                null,
+                2,
+            )
+            const bodyCompressed = await new Response(
+                new Blob([body])
+                    .stream()
+                    .pipeThrough(new CompressionStream("gzip")),
+            ).blob()
+
             const resp = await fetch("https://hvdata.gisadan.dev/battle_logs", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
+                    "Content-Encoding": "gzip",
                 },
-                body: JSON.stringify(
-                    {
-                        log: sorted.join("\n"),
-                        id_user: user.id,
-                        key_user: user.key,
-                        publish_at_dawn: config.publish_at_dawn,
-                        hide_user: config.hide_user,
-                    },
-                    null,
-                    2,
-                ),
+                body: bodyCompressed,
                 signal: abort.signal,
             })
 
@@ -68,13 +76,20 @@ export function monitorJpxLog(config: Config) {
             } else {
                 const data = await resp.json()
 
-                const viewLogEl = document.createElement("a")
-                logDownloadEl.insertAdjacentElement("afterend", viewLogEl)
-                viewLogEl.textContent = "View Uploaded Log"
-                viewLogEl.href = `https://hvdata.gisadan.dev/logs/${data["id"]}`
-                viewLogEl.style =
-                    "font-size: 200%; display: block; text-align: left;"
-                viewLogEl.target = "_blank"
+                setTimeout(() => {
+                    const logDownloadEl = qa<HTMLAnchorElement>(
+                        document,
+                        "a[download]",
+                    ).filter((el) => !!/log/i.test(el.textContent))[0]
+
+                    const viewLogEl = document.createElement("a")
+                    logDownloadEl.insertAdjacentElement("afterend", viewLogEl)
+                    viewLogEl.textContent = "View Uploaded Log"
+                    viewLogEl.href = `https://hvdata.gisadan.dev/logs/${data["id"]}`
+                    viewLogEl.style =
+                        "font-size: 200%; display: block; text-align: left;"
+                    viewLogEl.target = "_blank"
+                }, 500)
 
                 resolve(data)
             }

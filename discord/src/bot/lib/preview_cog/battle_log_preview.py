@@ -1,3 +1,4 @@
+from server.utils.discord import color_crop
 from PIL.Image import Resampling
 from bot.lib.preview_cog.thread_preview import _round_corners
 from server.utils.http import init_driver
@@ -5,6 +6,7 @@ from datetime import datetime
 from config.paths import CONFIG_DIR, DATA_DIR
 import httpx
 from PIL import Image
+from html2image import Html2Image
 
 # async def format_battle_log_preview(url: str):
 #     """
@@ -55,18 +57,27 @@ async def format_battle_log_preview(url: str):
     template = template.replace("%TURNS%", format(p["num_turns"], ","))
     template = template.replace("%PROFIT%", format(round(p["money"]["net"]), ",") + "c")
     template = template.replace(
-        "%GROSS%", format(round(p["money"]["income"]), ",") + "c"
+        r"%GROSS%", format(round(p["money"]["income"]), ",") + "c"
     )
+
+    eqs = []
+    for eq in p["equips"]:
+        if eq.startswith("Magn"):
+            continue
+        tier = eq.split(" ")[0]
+        eq = eq.replace(tier, tier[0] + ".")
+        eqs.append(f'<div class="equip">{eq}</div>')
+    template = template.replace(r"%EQUIPS%", "\n".join(eqs))
 
     heals = []
     for key, cls in [
         ("Last Elixir", ""),
-        ("HP Elixir", "hp"),
-        ("HP Potion", "hp"),
+        ("Health Elixir", "hp"),
+        ("Health Potion", "hp"),
         ("Full-Cure", "hp"),
         ("Cure", "hp"),
-        ("SP Elixir", "sp"),
-        ("SP Potion", "sp"),
+        ("Spirit Elixir", "sp"),
+        ("Spirit Potion", "sp"),
     ]:
         count = p["casts"].get(key, 0) or p["items"].get(key, 0)
         if not count:
@@ -76,31 +87,17 @@ async def format_battle_log_preview(url: str):
     template = template.replace("%HEIGHT%", f"{round(len(heals), 2) * 0.75}rem")
 
     preview_file = DATA_DIR / ("preview_" + d["id"] + ".png")
-    with init_driver() as driver:
-        tab = driver.open_link_in_new_tab("https://asdf")
-        tab.evaluate(
-            f"""
-            document.querySelector('html').innerHTML = `
-                {template}
-            `
-            """
-        )
-        # Need to patch botasaurus' DictPos.to_viewport() with
-        # def to_viewport(self, scale=1):
-        #     if isinstance(self._position, list):
-        #         pos =  _Position(self._position)
-        #         return pos.to_viewport(scale)
-        #     else:
-        #         return self._position.to_viewport(scale)
-
-        tab.query_selector(".card").save_screenshot(str(preview_file))
+    hti = Html2Image(output_path=str(preview_file.parent))
+    hti.screenshot(html_str=template, save_as=preview_file.name)
 
     im = Image.open(preview_file)
+    im = color_crop(im)
+    im = _round_corners(im, 16)
     im = im.resize(
-        (round(im.size[0] / 4), round(im.size[1] / 4)),
-        resample=Resampling.BOX,
+        (round(im.size[0]), round(im.size[1])),
+        resample=Resampling.LANCZOS,
+        reducing_gap=None,
     )
-    # im = _round_corners(im, 16)
     preview_file.unlink()
 
     return im
