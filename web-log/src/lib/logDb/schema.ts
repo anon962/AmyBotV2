@@ -1,17 +1,6 @@
-import { HvEvent } from "../parsers"
+import { BaseHvEvent } from "../parserSchema"
 
 export type HvWorld = "persistent" | "isekai"
-
-export interface LogDbSchema {
-    kv: {
-        toCompress: string[]
-    }
-    live: Record<
-        number,
-        { logId: LogId; entries: LogEntry[]; isMaybeDupe: boolean }
-    >
-    complete: Record<string, DbLog>
-}
 
 export type LogId = string
 export type ISODate = string
@@ -30,17 +19,13 @@ export interface CompressedLog {
     entries: Uint8Array
 }
 
-export interface CompleteLog {
+export interface CompleteLog<T extends BaseHvEvent> {
     id: LogId
     meta: LogMeta
     compressed: false
-    entries: LogEntry[]
+    entries: Array<LogEntry<T>>
 }
 
-export type LogEntry<TEvent extends HvEvent = HvEvent> =
+export type LogEntry<TEvent extends BaseHvEvent> =
     | { type: "event"; event: TEvent }
     | { type: "error"; detail: string }
-
-export type DbLog = CompleteLog | CompressedLog
-
-export type LogDbBackup = CompleteLog[]

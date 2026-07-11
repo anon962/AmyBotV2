@@ -1,0 +1,6 @@
+[submodule "myutils.js"]
+	path = myutils.js
+	url = https://github.com/LiteralGenie/myutils.js
+[submodule "myutils.py"]
+	path = myutils.py
+	url = https://github.com/LiteralGenie/myutils.py

@@ -1,19 +1,10 @@
 import { CompleteLog, LogId } from "@/lib/logDb/schema"
-import { isPromise, sleep } from "radash"
-import {
-    createContext,
-    useContext,
-    useEffect,
-    useRef,
-    useState,
-} from "react"
+import { createContext, useContext, useEffect, useRef, useState } from "react"
 import { LogDb } from "../../logDb/logDb"
 import { ContextProviderProps } from "../../utils/typeUtils"
 import { useDbContext } from "../dbContext"
 
-export const ctx = createContext<ReturnType<typeof initContext>>(
-    null as any
-)
+export const ctx = createContext<ReturnType<typeof initContext>>(null as any)
 
 export function useLogContext() {
     return useContext(ctx)
@@ -33,8 +24,7 @@ function initContext(bothDbs = false, refreshDelay = 5000) {
         Set<{ type: "persistent" | "isekai"; id: LogId }>
     >(new Set())
 
-    const { activeDb, activeType, persistentDb, isekaiDb } =
-        useDbContext()
+    const { activeDb, activeType, persistentDb, isekaiDb } = useDbContext()
 
     const [cache, setCache] = useState({} as LogCache)
 
@@ -52,27 +42,27 @@ function initContext(bothDbs = false, refreshDelay = 5000) {
                     ...(await persistentDb.getLogIds()).map((id) => ({
                         type: "persistent" as const,
                         id,
-                    }))
+                    })),
                 )
                 update.push(
                     ...(await isekaiDb.getLogIds()).map((id) => ({
                         type: "isekai" as const,
                         id,
-                    }))
+                    })),
                 )
             } else {
                 update.push(
                     ...(await activeDb.getLogIds()).map((id) => ({
                         type: activeType,
                         id,
-                    }))
+                    })),
                 )
             }
 
             const newEntries = update.filter((x) =>
                 x.type === "persistent"
                     ? !seen.current.persistent.has(x.id)
-                    : !seen.current.isekai.has(x.id)
+                    : !seen.current.isekai.has(x.id),
             )
             if (!!newEntries.length) {
                 setLogIds(logIds.union(new Set(newEntries)))
@@ -103,13 +93,7 @@ function initContext(bothDbs = false, refreshDelay = 5000) {
                     return { type: null, id }
                 }
             })
-            return useLogFetch(
-                toFetch,
-                cache,
-                setCache,
-                persistentDb,
-                isekaiDb
-            )
+            return useLogFetch(toFetch, cache, setCache, persistentDb, isekaiDb)
         },
         getLogType: (id: LogId) => {
             return seen.current.persistent.has(id)
@@ -128,20 +112,17 @@ function useLogFetch(
     cache: LogCache,
     setCache: React.Dispatch<React.SetStateAction<LogCache>>,
     persistentDb: LogDb,
-    isekaiDb: LogDb
+    isekaiDb: LogDb,
 ) {
     const logs = toFetch.map(({ id }) =>
-        cache[id] && !isPromise(cache[id]) ? cache[id] : null
+        cache[id] && !isPromise(cache[id]) ? cache[id] : null,
     )
 
     useEffect(() => {
         async function load() {
             for (const { type, id } of toFetch) {
                 if (!(id in cache) && type) {
-                    const db =
-                        type === "persistent"
-                            ? persistentDb
-                            : isekaiDb
+                    const db = type === "persistent" ? persistentDb : isekaiDb
 
                     console.debug(`Fetching ${type} log`, id)
 
@@ -153,10 +134,7 @@ function useLogFetch(
                                 [id]: d,
                             }))
                         } else {
-                            console.warn(
-                                `Fetch for ${type} log failed`,
-                                id
-                            )
+                            console.warn(`Fetch for ${type} log failed`, id)
 
                             setCache((cache) => {
                                 const update = { ...cache }

@@ -1,17 +1,18 @@
 import { DataSeries } from "@/lib/charts/dataSeries"
-import { CombatSummary } from "@/lib/stats/combatStats"
+import { CombatSummary, CombatSummaryEventMap } from "@/lib/stats/combatStats"
 import { IndexMap } from "@/lib/stats/indexMap"
 import * as Plot from "@observablehq/plot"
+import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
 import {
     alphabetical,
-    group,
+    groupBy,
     last,
     mapEntries,
-    max,
     sort,
     sum,
-} from "radash"
-import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
+    ValueOf,
+} from "myutils"
+import { EventSummaryData } from "../eventSummary"
 
 interface PointData {
     value: number
@@ -27,41 +28,30 @@ export class HealChart {
     constructor(
         public combat: CombatSummary,
         public indexMap: IndexMap,
-        public endRound: number
+        public endRound: number,
     ) {
         const toPush: Record<string, Array<PointData>> = {}
 
-        for (const [label, castsForSpell] of Object.entries(
-            combat.data
-        )) {
-            const activePoints = castsForSpell.flatMap(
-                ({ logIdx, heal }) =>
-                    heal?.health
-                        ? [
-                              {
-                                  value: heal.health,
-                                  roundIdx: indexMap.l2r(logIdx),
-                              },
-                          ]
-                        : []
-            )
-            if (activePoints.length > 0) {
-                toPush[label] = activePoints
-            }
-
-            const passivePoints = castsForSpell.flatMap(
-                ({ logIdx, effectHeals }) =>
-                    effectHeals?.health
-                        ? [
-                              {
-                                  value: effectHeals.health,
-                                  roundIdx: indexMap.l2r(logIdx),
-                              },
-                          ]
-                        : []
-            )
-            if (passivePoints.length > 0) {
-                toPush[label] = passivePoints
+        for (const [type, key, data] of [
+            ["active", "health", combat.heal],
+            // ["active", "magic", combat.heal],
+            // ["active", "spirit", combat.heal],
+            ["passive", "health", combat.passiveHeal],
+            // ["passive", "magic", combat.passiveHeal],
+            // ["passive", "spirit", combat.passiveHeal],
+        ] as const) {
+            for (const source of [...groupBy(data, (x) => x.key).values()]) {
+                if (source.some((x) => x[key] > 0)) {
+                    const heals = source
+                        .filter((x) => x.health > 0)
+                        .map((x) => ({
+                            value: x.health,
+                            roundIdx: indexMap.l2r(x.logIdx),
+                        }))
+                    if (heals.length > 0) {
+                        toPush[source[0].key] = heals
+                    }
+                }
             }
         }
 
@@ -81,7 +71,7 @@ export class HealChart {
                         stop: this.endRound ?? undefined,
                     },
                     // { type: "average", width: 5 },
-                ]
+                ],
             ) as Series
 
         for (const [key, xs] of Object.entries(toPush)) {
@@ -89,35 +79,28 @@ export class HealChart {
             this.series[key].push(...xs)
         }
 
-        this.sparks = (combat.data["SPARK_TRIGGER"] ?? []).flatMap(
-            (cast) => (cast.spark ? [indexMap.l2r(cast.logIdx)] : [])
-        )
+        this.sparks = combat.spark.map((cast) => indexMap.l2r(cast.logIdx))
         this.sparks = sort(this.sparks, (x) => x)
     }
 
     public render() {
         const seriesEntries = sort(
             Object.entries(this.series).filter(
-                ([_, series]) => series.mappedPoints.length > 0
+                ([_, series]) => series.mappedPoints.length > 0,
             ),
-            ([_, series]) => last(series.mappedPoints)!.y
+            ([_, series]) => last(series.mappedPoints)!.y,
         )
 
-        const allPoints = seriesEntries.flatMap(
-            ([label, series], idx) =>
-                series.mappedPoints.map((pt) => ({
-                    ...pt,
-                    label: label.padStart(idx + label.length, " "),
-                }))
+        const allPoints = seriesEntries.flatMap(([label, series], idx) =>
+            series.mappedPoints.map((pt) => ({
+                ...pt,
+                label: label.padStart(idx + label.length, " "),
+            })),
         )
 
-        const percs = toPercentages(
-            allPoints,
-            this.endRound,
-            this.sparks
-        )
+        const percs = toPercentages(allPoints, this.endRound, this.sparks)
 
-        const absoluteMax = max(allPoints.map(({ y }) => y)) ?? 0
+        const absoluteMax = Math.max(...allPoints.map(({ y }) => y)) ?? 0
 
         const plotEl = Plot.plot({
             x: {
@@ -150,7 +133,7 @@ export class HealChart {
                         dx: 1,
                         stroke: "var(--foreground)",
                         strokeWidth: 2,
-                    })
+                    }),
                 ),
                 Plot.tip(
                     percs,
@@ -162,21 +145,17 @@ export class HealChart {
                         frameAnchor: "top",
                         pointerSize: 0,
                         strokeWidth: 2,
-                    })
+                    }),
                 ),
             ],
             color: {
                 legend: true,
                 range: [
                     ...TAILWIND_COLORS.slice(1)
-                        .map(
-                            (row) => row.colors[TAILWIND_SHADES[600]]
-                        )
+                        .map((row) => row.colors[TAILWIND_SHADES[600]])
                         .filter((_, idx) => idx % 3 === 2),
                     ...TAILWIND_COLORS.slice(1)
-                        .map(
-                            (row) => row.colors[TAILWIND_SHADES[400]]
-                        )
+                        .map((row) => row.colors[TAILWIND_SHADES[400]])
                         .filter((_, idx) => idx % 3 === 2),
                 ],
             },
@@ -192,7 +171,7 @@ export class HealChart {
 function toPercentages(
     points: Array<{ x: number; y: number; label: string }>,
     endRound: number,
-    sparks: number[]
+    sparks: number[],
 ) {
     const cumulativeSparks = [] as number[]
     let sparkIdx = 0
@@ -205,23 +184,27 @@ function toPercentages(
         cumulativeSparks.push(sparkCount)
     }
 
-    const byX = group(points, (pt) => pt.x)
-    const byRelativeFrac = mapEntries(byX, (x, pts) => {
-        const byLabel = group(pts!, (pt) => pt.label)
-        const summed = mapEntries(byLabel, (label, pts) => [
-            label,
-            sum(pts as typeof points, (pt) => pt.y),
-        ])
+    const byX = groupBy(points, (pt) => pt.x)
+    const byRelativeFrac: Record<
+        string,
+        { y: number; description: string; total: number }
+    > = mapEntries(byX, (x, pts) => {
+        const byLabel = groupBy(pts!, (pt) => pt.label)
+        const summed: Record<string, number> = mapEntries(
+            byLabel,
+            (label, pts) => ({
+                [label]: sum(pts.map((pt) => pt.y)),
+            }),
+        )
 
         const total = sum(Object.values(summed))
-        const relative = mapEntries(summed, (label, value) => [
-            label,
-            value / total,
-        ])
+        const relative = mapEntries(summed, (label, value) => ({
+            [label]: value / total,
+        }))
 
-        const y = max(Object.values(summed))!
+        const y = Math.max(...Object.values(summed))!
 
-        const keys = alphabetical(Object.keys(relative), (x) => x)
+        const keys = alphabetical(Object.keys(relative))
 
         let descriptionLines = [
             `Round ${x}`,
@@ -231,15 +214,15 @@ function toPercentages(
                 (k) =>
                     `${k}: ${Math.trunc(relative[k] * 100)
                         .toString()
-                        .padStart(2)}%`
+                        .padStart(2)}%`,
             ),
         ]
-        const padLength = max(descriptionLines.map((ln) => ln.length))
+        const padLength = Math.max(...descriptionLines.map((ln) => ln.length))
         const description = descriptionLines
             .map((ln) => ln.padStart(padLength ?? 1))
             .join("\n")
 
-        return [x, { y, description, total }]
+        return { [x]: { y, description, total } }
     })
 
     return Object.entries(byRelativeFrac).map(([x, d]) => ({

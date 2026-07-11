@@ -1,3 +1,4 @@
+from server.lib.parse_equip_name import TIERS
 from config.paths import PRICES_FILE
 import json
 import re
@@ -108,12 +109,8 @@ def _summarize_money(evs: list[dict], drops: dict, stamina_usage: int):
     def _summarize_prices(prices: dict, data: dict):
         total = 0
         for name, count in data.items():
-            if name == "Credits":
-                total += count
-                continue
-
             if name not in prices:
-                if count > 1:
+                if count > 1 and all(not name.startswith(x) for x in TIERS):
                     SERVER_LOGGER.warning(f"No market info for {name} ({count})")
                 continue
 
@@ -130,7 +127,7 @@ def _summarize_money(evs: list[dict], drops: dict, stamina_usage: int):
     income = _summarize_prices(prices, drops)
     item_costs = _summarize_prices(prices, item_usage)
 
-    stamina_cost = stamina_usage * prices["Energy Drink"] / 20
+    stamina_cost = stamina_usage * prices["Energy Drink"] / 10
     costs = item_costs + stamina_cost
 
     net = income - costs
@@ -178,30 +175,42 @@ def _summarize_style(casts: dict):
         match name:
             case "Ragnarok" | "Disintegrate" | "Corruption":
                 style = "Dark Mage"
+                if casts.get("Imperil", 0) <= count / 4:
+                    style += " (non imp)"
                 break
             case "Paradise Lost" | "Banishment" | "Smite":
                 style = "Holy Mage"
+                if casts.get("Imperil", 0) <= count / 4:
+                    style += " (non imp)"
                 break
             case "Storms of Njord" | "Downburst" | "Gale":
                 style = "Wind Mage"
+                if casts.get("Imperil", 0) <= count / 4:
+                    style += " (non imp)"
                 break
             case "Wrath of Thor" | "Chained Lightning" | "Shockblast":
                 style = "Elec Mage"
+                if casts.get("Imperil", 0) <= count / 4:
+                    style += " (non imp)"
                 break
             case "Fimbulvetr" | "Blizzard" | "Freeze":
                 style = "Cold Mage"
+                if casts.get("Imperil", 0) <= count / 4:
+                    style += " (non imp)"
                 break
             case "Flames of Loki" | "Inferno" | "Fiery Blast":
                 style = "Fire Mage"
+                if casts.get("Imperil", 0) <= count / 4:
+                    style += " (non imp)"
                 break
             case "Merciful Blow" | "Vital Strike" | "Shield Bash":
-                style = "1H"
+                style = "One-Handed"
                 break
             case "Iris Strike" | "Backstab" | "Frenzied Blows":
-                style = "DW"
+                style = "Dual Wield"
                 break
             case "Great Cleave" | "Rending Blow" | "Shatter Strike":
-                style = "2H"
+                style = "Two-Handed"
                 break
             case "Skyward Sword":
                 style = "Niten"
@@ -290,5 +299,8 @@ def load_prices():
         unit_price = info["sparkline"][0] / info["batch_size"]
 
         by_name[info["name"]] = unit_price
+
+    by_name["Credits"] = 1
+    by_name["Chaos Token"] = by_name["Precursor Artifact"] / 10
 
     return by_name

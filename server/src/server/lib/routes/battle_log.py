@@ -1,3 +1,4 @@
+import traceback
 from server.lib.parse_log.parse_log import parse_log_cached
 import random
 import re
@@ -47,8 +48,10 @@ def _select_all_logs(
         wb.add("bl.id_user = :id_user")
         wb.add("bl.password IS NULL")
         wb.add("bl.hide_user = 0")
+        wb.add("COALESCE(bl.published_at, bl.submitted_at) <= :now")
     else:
         wb.add("bl.password IS NULL")
+        wb.add("COALESCE(bl.published_at, bl.submitted_at) <= :now")
 
     rs = db.execute(
         f"""
@@ -74,7 +77,7 @@ def _select_all_logs(
         LEFT JOIN users u
             ON u.id = bl.id_user
         """,
-        dict(id_user=id_user),
+        dict(id_user=id_user, now=datetime.now(timezone.utc).isoformat()),
     ).fetchall()
 
     logs = []
@@ -207,13 +210,17 @@ def create_log(
             datetime.fromisoformat(generated_at).isoformat() if generated_at else None
         ),
         submitted_at=datetime.now(tz=timezone.utc).isoformat(),
-        published_at=(
-            (datetime.now() + timedelta(days=1)).isoformat if publish_at_dawn else None
-        ),
+        published_at=(None),
         log=log,
         password=password,
         hide_user=True if hide_user and id_user else False,
     )
+
+    if publish_at_dawn:
+        now = datetime.now()
+        r["published_at"] = (
+            datetime(year=now.year, month=now.month, day=now.day) + timedelta(days=1)
+        ).isoformat()
 
     db.execute(
         """
@@ -259,26 +266,7 @@ def view_log(
         password=password,
     )
 
-    web_log = dict(
-        id="",
-        meta=dict(
-            start="",
-            lastUpdate="",
-            version=0,
-            world="persistent",
-        ),
-        compressed=False,
-        entries=[
-            dict(type="event", event=ev)
-            for ev in log["parsed"]["events"]
-            if ev["event_type"] not in ["JPX_TURN_DIVIDER", "JPX_ROUND_DIVIDER"]
-        ],
-    )
-
     prices = load_prices()
-
-    p = log["parsed"]
-    m = p["meta"]
 
     template = (paths.SRC_DIR / "web-log" / "src" / "index.html").read_text()
 
@@ -297,11 +285,9 @@ def view_log(
             }}
         }}
 
-        var web_log = ({json.dumps(web_log)})
+        var apiLog = ({json.dumps(log)})
 
-        var prices = ({json.dumps(prices)});
-
-        var web_title = "{m['type_alias'] or m['type']} - {log['name'] or '(anonymous)'} - {datetime.fromisoformat(log['created_at']).strftime("%Y-%m-%d %H:%M")}";
+        var prices = ({json.dumps(prices)})
         """,
     )
 
@@ -326,7 +312,11 @@ def view_all_logs(
 
     html_rows = []
     for l in logs:
-        parsed = parse_log_cached(init_db(), l["log"], l["id"])
+        try:
+            parsed = parse_log_cached(init_db(), l["log"], l["id"])
+        except Exception:
+            traceback.print_exc()
+            continue
 
         meta = parsed["meta"]
         name = f"{meta['type_alias'] or meta['type']}"
@@ -418,13 +408,14 @@ def create_user(
         id=id,
         key=key,
         name=name,
+        created_at=datetime.now().isoformat(),
     )
     db.execute(
         """
         INSERT INTO users (
-            id, key, name
+            id, key, name, created_at
         ) VALUES (
-            :id, :key, :name
+            :id, :key, :name, :created_at
         )
         """,
         r,
@@ -469,7 +460,7 @@ def delete_user(
     has_logs = bool(
         db.execute(
             """
-            SELECT FROM battle_logs
+            SELECT 1 FROM battle_logs
             WHERE id_user = ?
             """,
             [id],

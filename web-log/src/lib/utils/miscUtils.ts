@@ -1,9 +1,9 @@
-import { range, sleep, sum, zip } from "radash"
+import { range, sleep, sum, zip } from "myutils"
 import { InferGuardType, Or } from "./typeUtils"
 
 export function split<T, TPass extends T = T, TFail extends T = T>(
     xs: T[],
-    condition: (x: T) => boolean
+    condition: (x: T) => boolean,
 ): [TPass[], TFail[]] {
     const pass = [] as TPass[]
     const fail = [] as TFail[]
@@ -22,10 +22,8 @@ export function split<T, TPass extends T = T, TFail extends T = T>(
 export function splitMap<T, TPass = T, TFail = T>(
     xs: T[],
     fn: (
-        x: T
-    ) =>
-        | { type: "pass"; value: TPass }
-        | { type: "fail"; value: TFail }
+        x: T,
+    ) => { type: "pass"; value: TPass } | { type: "fail"; value: TFail },
 ): [TPass[], TFail[]] {
     const pass = [] as TPass[]
     const fail = [] as TFail[]
@@ -52,7 +50,7 @@ export interface SleepUntilOpts {
 /** Defaults to 60 tries @ 50ms = 3s retry period */
 export async function sleepUntil(opts: SleepUntilOpts) {
     const n = opts?.tries ?? 60
-    for (let _ of range(n - 1)) {
+    for (let _ of range(n)) {
         const value = opts.check()
         if (value) {
             return true
@@ -79,9 +77,7 @@ export function uuidWithFallback() {
 
 export function findNext<
     TItem,
-    TCond extends (x: TItem, idx: number) => boolean = (
-        x: TItem
-    ) => boolean
+    TCond extends (x: TItem, idx: number) => boolean = (x: TItem) => boolean,
 >(
     xs: TItem[],
     cond: TCond,
@@ -90,7 +86,7 @@ export function findNext<
         start?: number
         end?: number
         breakOn?: (x: TItem) => boolean
-    } = {}
+    } = {},
 ): [Or<InferGuardType<TCond>, TItem>, number] | [null, null] {
     const reverse = opts.reverse ?? false
 
@@ -105,11 +101,7 @@ export function findNext<
         step = 1
     }
 
-    for (
-        let idx = start;
-        reverse ? idx >= end : idx <= end;
-        idx += step
-    ) {
+    for (let idx = start; reverse ? idx >= end : idx <= end; idx += step) {
         const x = xs[idx]
 
         if (cond(x, idx)) {
@@ -132,7 +124,7 @@ export interface SortByCriteria<TItem = any> {
 }
 export function sortBy<TItem = any>(
     xs: TItem[],
-    criteria: SortByCriteria<TItem>[]
+    criteria: SortByCriteria<TItem>[],
 ): TItem[] {
     const mapped = xs.map((x) => ({
         x,
@@ -140,11 +132,7 @@ export function sortBy<TItem = any>(
     }))
 
     const sorted = mapped.sort((a, b) => {
-        for (const [aa, bb, crit] of zip(
-            a.value,
-            b.value,
-            criteria
-        )) {
+        for (const [aa, bb, crit] of zip(a.value, b.value, criteria)) {
             // prettier-ignore
             const diff =
                 aa < bb ? -1 :
@@ -188,9 +176,7 @@ export function formatNumber(x: number, alwaysShowSign?: boolean) {
 
 export function takeWhile<
     TItem,
-    TCond extends (x: TItem, idx: number) => boolean = (
-        x: TItem
-    ) => boolean
+    TCond extends (x: TItem, idx: number) => boolean = (x: TItem) => boolean,
 >(
     xs: TItem[],
     cond: TCond,
@@ -198,7 +184,7 @@ export function takeWhile<
         reverse?: boolean
         start?: number
         end?: number
-    } = {}
+    } = {},
 ): Array<Or<InferGuardType<TCond>, TItem>> {
     const reverse = opts.reverse ?? false
 
@@ -215,11 +201,7 @@ export function takeWhile<
 
     const items: any[] = []
 
-    for (
-        let idx = start;
-        reverse ? idx >= end : idx <= end;
-        idx += step
-    ) {
+    for (let idx = start; reverse ? idx >= end : idx <= end; idx += step) {
         const x = xs[idx]
 
         if (cond(x, idx)) {
@@ -234,7 +216,7 @@ export function takeWhile<
 
 export function setDefault<
     TKey extends string | number | symbol,
-    TRecord extends Record<TKey, any>
+    TRecord extends Record<TKey, any>,
 >(record: TRecord, key: TKey, value: TRecord[TKey]): TRecord[TKey] {
     record[key] = record[key] ?? value
     return record[key]
@@ -252,9 +234,7 @@ export function indexes(xs: any[]): number[] {
     return [...range(xs.length - 1)]
 }
 
-export async function compressGzip(
-    text: string
-): Promise<Array<Uint8Array>> {
+export async function compressGzip(text: string): Promise<Array<Uint8Array>> {
     const asBytes = new TextEncoder().encode(text)
     const asStream = new ReadableStream({
         start(controller) {
@@ -283,7 +263,7 @@ export async function compressGzip(
 }
 
 export async function decompressGzip(
-    data: Array<Uint8Array> | Array<ArrayBuffer>
+    data: Array<Uint8Array> | Array<ArrayBuffer>,
 ): Promise<string> {
     const asStream = new ReadableStream({
         start(controller) {
@@ -315,7 +295,7 @@ export async function decompressGzip(
 }
 
 export async function consumeAsync<T = any>(
-    iter: AsyncGenerator<T>
+    iter: AsyncGenerator<T>,
 ): Promise<T[]> {
     const result: T[] = []
     for await (const x of iter) {
@@ -325,7 +305,7 @@ export async function consumeAsync<T = any>(
 }
 
 export function concatArrays(xs: Uint8Array[]) {
-    const totalSize = sum(xs, (x) => x.length)
+    const totalSize = sum(xs.map((x) => x.length))
     const total = new Uint8Array(totalSize)
 
     let start = 0

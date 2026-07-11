@@ -1,183 +1,48 @@
-import { sum } from "radash"
-import { App } from "../app/app"
+import { sum } from "myutils"
 import { CompleteLog } from "../logDb/schema"
-import { LogSummary } from "../summaryDb"
-import {
-    ARTIFACTS,
-    CONSUMABLES,
-    MATERIALS,
-    SHARDS,
-    TROPHIES,
-} from "../ui/constants"
-import { EventSummary } from "../ui/hvlog/eventSummary"
+import { BaseHvEvent } from "../parserSchema"
+import { MetaSummary } from "./summaryStats"
+import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
 import { enumerate } from "../utils/miscUtils"
 import { ItemUsageSummary } from "./itemUsageStats"
 
-// Map events to items
-function extractDrops(log: CompleteLog) {
-    const drops: Record<
-        string,
-        {
-            name: string
-            entries: Array<{ logIdx: number; count: number }>
-        }
-    > = {}
-
-    const add = (k: string, count: number, logIdx: number) => {
-        drops[k] = drops[k] ?? { name: k, entries: [] }
-        drops[k].entries.push({ logIdx, count })
-    }
-
-    for (const [idx, entry] of enumerate(log.entries)) {
-        if (entry.type !== "event") {
-            continue
-        }
-
-        const ev = entry.event
-        switch (ev.event_type) {
-            case "AUTO_SALVAGE":
-                add(ev.item, ev.value, idx)
-                if (ev.item2) add(ev.item2, ev.value2!, idx)
-                break
-            case "AUTO_SELL":
-                add("autosell", ev.value, idx)
-                break
-            case "CLEAR_BONUS":
-                add(ev.item, 1, idx)
-                break
-            case "CREDITS":
-                add("Credits", ev.value, idx)
-                break
-            case "DROP_EVENT":
-                {
-                    const [name, count] = extractNameCount(ev.item)
-                    add(name, count, idx)
-                }
-                break
-            case "DROP":
-                {
-                    const [name, count] = extractNameCount(ev.item)
-                    add(name, count, idx)
-                }
-                break
-            case "EVENT_ITEM":
-                {
-                    const [name, count] = extractNameCount(ev.item)
-                    add(name, count, idx)
-                }
-                break
-            case "EXPERIENCE":
-                add("experience", ev.value, idx)
-                break
-            case "PROFICIENCY":
-                add("proficiency", ev.value, idx)
-                break
-            case "SOUL_FRAG_DROP":
-                add("Soul Fragment", ev.count, idx)
-                break
-            case "TOKEN_BONUS":
-                add(ev.item, 1, idx)
-                break
-        }
-    }
-
-    return drops
-
-    function extractNameCount(text: string) {
-        let name, count
-
-        const m = text.match(/(\d+)x? (.*)/)
-        if (m) {
-            count = parseInt(m[1])
-            name = m[2]
-        } else {
-            count = 1
-            name = text
-        }
-
-        return [name, count] as [string, number]
-    }
+type DropEvent = {
+    name: string
+    count: number
+    value: number
+    isEquip: boolean
 }
+export type DropSummary = EventSummary<
+    DropEvent,
+    Array<{
+        label: string
+        has: (x: DropEvent) => boolean
+    }>
+>
 
 // Classify drops
-export function summarizeItemDrops(app: App, log: CompleteLog): DropSummary {
-    const drops = extractDrops(log)
+export function summarizeItemDrops<T extends BaseHvEvent>(
+    log: CompleteLog<T>,
+    prices: Record<string, number>,
+    count: (ev: T) => Array<Omit<DropEvent, "value">>,
+    categories: Array<{
+        name: string
+        items: Set<string> | ((x: DropEvent) => boolean)
+    }>,
+    miscGroupName: string,
+): DropSummary {
+    const drops = extractDrops(log, count, prices)
 
     const summary: DropSummary = {
-        data: {},
-        groups: [
-            newDropEventGroup("Artifacts", new Set(["Precursor Artifact"])),
-            newDropEventGroup("Consumables", CONSUMABLES),
-            newDropEventGroup(
-                "Credits",
-                new Set(["credits", "Credits", "autosell"]),
-            ),
-            newDropEventGroup("Materials", MATERIALS),
-            newDropEventGroup("Shards", SHARDS),
-            newDropEventGroup("Trophies", TROPHIES),
-        ],
+        data: drops,
+        groups: categories.map(({ name, items }) => ({
+            label: name,
+            has: (x) => (items instanceof Set ? items.has(x.name) : items(x)),
+        })),
+        miscGroup: {
+            label: miscGroupName,
+        },
     }
-
-    const crystalKeys = new Set<string>()
-    const figurineKeys = new Set<string>()
-    const otherKeys = new Set<string>()
-
-    const classifyDrops = (
-        key: string,
-        x: (typeof drops)[string],
-        mult: number,
-        asSingle?: boolean,
-    ) =>
-        x.entries.map((entry) => {
-            if (!asSingle) {
-                return {
-                    key,
-                    count: entry.count,
-                    value: mult * entry.count,
-                    logIdx: entry.logIdx,
-                }
-            } else {
-                return {
-                    key,
-                    count: 1,
-                    value: mult * entry.count,
-                    logIdx: entry.logIdx,
-                }
-            }
-        })
-
-    for (let [key, xs] of Object.entries(drops)) {
-        const k = key as any
-        const ps = window.prices
-
-        if (ARTIFACTS.has(k)) {
-            summary.data[k] = classifyDrops(k, xs, ps[k])
-        } else if (CONSUMABLES.has(k)) {
-            summary.data[k] = classifyDrops(k, xs, ps[k])
-        } else if (k === "autosell" || k === "credits" || k === "Credits") {
-            summary.data[k] = classifyDrops(k, xs, 1, true)
-        } else if (key.startsWith("Crystal of ")) {
-            summary.data[k] = classifyDrops(k, xs, ps[k])
-            crystalKeys.add(k)
-        } else if (k.includes("Figurine")) {
-            summary.data[k] = classifyDrops(k, xs, ps[k])
-            figurineKeys.add(k)
-        } else if (MATERIALS.has(k)) {
-            summary.data[k] = classifyDrops(k, xs, ps[k])
-        } else if (SHARDS.has(k)) {
-            summary.data[k] = classifyDrops(k, xs, ps[k])
-        } else if (TROPHIES.has(k)) {
-            summary.data[k] = classifyDrops(k, xs, ps[k])
-        } else if (["experience", "proficiency"].includes(k)) {
-        } else {
-            summary.data[k] = classifyDrops(k, xs, ps[k] ?? 0)
-            otherKeys.add(k)
-        }
-    }
-
-    summary.groups.push(newDropEventGroup("Crystals", crystalKeys))
-    summary.groups.push(newDropEventGroup("Figurines", figurineKeys))
-    summary.groups.push(newDropEventGroup("Other", otherKeys))
 
     return summary
 }
@@ -185,10 +50,10 @@ export function summarizeItemDrops(app: App, log: CompleteLog): DropSummary {
 export type FinanceSummary = ReturnType<typeof summarizeFinances>
 
 export function summarizeFinances(
-    summary: LogSummary,
+    summary: MetaSummary,
     drops: DropSummary,
     usage: ItemUsageSummary,
-    app: App,
+    prices: Record<string, number>,
 ) {
     let staminaUsage = (summary.round?.end ?? 1) / 50
     if (summary.battleType?.name === "Grindfest") {
@@ -196,36 +61,54 @@ export function summarizeFinances(
     }
 
     const income = sum(
-        Object.values(drops.data).flatMap((xs) => xs),
-        (x) => x.value,
+        Object.values(drops.data)
+            .flatMap((xs) => xs)
+            .map((x) => x.value),
     )
 
     const expenses =
         sum(
-            Object.values(usage.data).flatMap((xs) => xs),
-            (x) => x.value,
+            Object.values(usage.data)
+                .flatMap((xs) => xs)
+                .map((x) => x.value),
         ) +
-        (staminaUsage * window.prices["Energy Drink"]) / 10
+        (staminaUsage * prices["Energy Drink"]) / 10
 
     const profit = income - expenses
 
     return { income, expenses, profit }
 }
 
-function newDropEventGroup<T extends string>(
-    label: string,
-    keys: Set<T>,
-): DropSummary["groups"][number] {
-    return { label, has: (key) => keys.has(key as any) }
-}
+function extractDrops<T extends BaseHvEvent>(
+    log: CompleteLog<T>,
+    count: (ev: T) => Array<Omit<DropEvent, "value">>,
+    prices: Record<string, number>,
+) {
+    const drops: Record<string, Array<EventSummaryData<DropEvent>>> = {}
 
-export type DropSummary = EventSummary<
-    {
-        count: number
-        value: number
-    },
-    Array<{
-        label: string
-        has: (key: string) => boolean
-    }>
->
+    for (const [idx, entry] of enumerate(log.entries)) {
+        if (entry.type !== "event") {
+            continue
+        }
+
+        const ev = entry.event
+        const countResult = count(ev)
+        if (!countResult) {
+            continue
+        }
+
+        for (const { name, count, isEquip } of countResult) {
+            drops[name] = drops[name] ?? []
+            drops[name].push({
+                key: name,
+                name,
+                count: count,
+                value: prices[name] ?? 0,
+                logIdx: idx,
+                isEquip,
+            })
+        }
+    }
+
+    return drops
+}

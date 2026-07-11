@@ -8,9 +8,18 @@ async function main() {
 
 declare global {
     interface Window {
-        web_log: CompleteLog
+        apiLog: {
+            name: string | null
+            created_at: string
+            parsed: {
+                meta: {
+                    type: string
+                    type_alias: string | null
+                }
+                events: any[]
+            }
+        }
         prices: Record<string, number>
-        web_title: string
     }
 }
 

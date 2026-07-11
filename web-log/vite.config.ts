@@ -31,6 +31,10 @@ export default defineConfig((config) => {
                 name: "weblog",
                 fileName: () => "web-log.js",
             },
+            terserOptions: {
+                compress: false,
+                mangle: false,
+            },
         },
     }
 })

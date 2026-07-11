@@ -1,18 +1,21 @@
 import { DataSeries } from "@/lib/charts/dataSeries"
-import { CombatSummary } from "@/lib/stats/combatStats"
-import { IndexMap } from "@/lib/stats/indexMap"
+import { CombatSummary, CombatSummaryEventMap } from "@/lib/stats/combatStats"
 import { setDefault } from "@/lib/utils/miscUtils"
 import * as Plot from "@observablehq/plot"
+import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
+import { MetaSummary } from "@/lib/stats/summaryStats"
 import {
     alphabetical,
-    group,
+    groupBy,
     last,
     mapEntries,
-    max,
     sort,
+    sortBy,
     sum,
-} from "radash"
-import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
+    ValueOf,
+} from "myutils"
+import { IndexMap } from "@/lib/stats/indexMap"
+import { EventSummaryData } from "../eventSummary"
 
 interface PointData {
     value: number
@@ -27,35 +30,24 @@ export class CastChart {
 
     constructor(
         public combat: CombatSummary,
+        public meta: MetaSummary,
+        public endRound: number,
         public indexMap: IndexMap,
-        public endRound: number
     ) {
         const toPush: Record<string, Array<PointData>> = {}
 
-        for (const castsForSpell of Object.values(combat.data)) {
-            for (const cast of castsForSpell) {
-                let label
-                if (cast.spell) {
-                    label = "Spell"
-                } else if (cast.debuff) {
-                    label = "Debuff"
-                } else if (cast.heal) {
-                    label = "Heals"
-                } else if (cast.buff) {
-                    label = "Buff"
-                } else if (cast.melee) {
-                    label = "Melee Atk"
-                } else if (cast.meleeCast) {
-                    label = "Melee Spell"
-                } else {
-                    continue
-                }
-
-                setDefault(toPush, label, []).push({
-                    value: 1,
-                    roundIdx: indexMap.l2r(cast.logIdx),
-                })
-            }
+        for (const { label, data } of [
+            { label: "Heals", data: combat.heal },
+            { label: "Buffs", data: combat.buff },
+            { label: "Debuffs", data: combat.debuff },
+            { label: "Spells", data: combat.spell },
+            { label: "Melee Attacks", data: combat.melee },
+            { label: "Melee Casts", data: combat.skill },
+        ]) {
+            toPush[label] = data.map((x) => ({
+                value: 1,
+                roundIdx: indexMap.l2r(x.logIdx),
+            }))
         }
 
         const newSeries = () =>
@@ -74,7 +66,7 @@ export class CastChart {
                         stop: this.endRound ?? undefined,
                     },
                     // { type: "average", width: 5 },
-                ]
+                ],
             ) as Series
 
         for (const [key, xs] of Object.entries(toPush)) {
@@ -82,35 +74,28 @@ export class CastChart {
             this.series[key].push(...xs)
         }
 
-        this.sparks = (combat.data["SPARK_TRIGGER"] ?? []).flatMap(
-            (cast) => (cast.spark ? [indexMap.l2r(cast.logIdx)] : [])
-        )
+        this.sparks = combat.spark.map((cast) => indexMap.l2r(cast.logIdx))
         this.sparks = sort(this.sparks, (x) => x)
     }
 
     public render() {
         const seriesEntries = sort(
             Object.entries(this.series).filter(
-                ([_, series]) => series.mappedPoints.length > 0
+                ([_, series]) => series.mappedPoints.length > 0,
             ),
-            ([_, series]) => last(series.mappedPoints)!.y
+            ([_, series]) => last(series.mappedPoints)!.y,
         )
 
-        const allPoints = seriesEntries.flatMap(
-            ([label, series], idx) =>
-                series.mappedPoints.map((pt) => ({
-                    ...pt,
-                    label: label.padStart(idx + label.length, " "),
-                }))
+        const allPoints = seriesEntries.flatMap(([label, series], idx) =>
+            series.mappedPoints.map((pt) => ({
+                ...pt,
+                label: label.padStart(idx + label.length, " "),
+            })),
         )
 
-        const percs = toPercentages(
-            allPoints,
-            this.endRound,
-            this.sparks
-        )
+        const percs = toPercentages(allPoints, this.endRound, this.sparks)
 
-        const absoluteMax = max(allPoints.map(({ y }) => y)) ?? 0
+        const absoluteMax = Math.max(...allPoints.map(({ y }) => y)) ?? 0
 
         const plotEl = Plot.plot({
             x: {
@@ -131,7 +116,7 @@ export class CastChart {
                         dx: 1,
                         stroke: "var(--foreground)",
                         strokeWidth: 2,
-                    })
+                    }),
                 ),
                 Plot.lineY(allPoints, {
                     x: "x",
@@ -155,21 +140,17 @@ export class CastChart {
                         frameAnchor: "top",
                         pointerSize: 0,
                         strokeWidth: 2,
-                    })
+                    }),
                 ),
             ],
             color: {
                 legend: true,
                 range: [
                     ...TAILWIND_COLORS.slice(1)
-                        .map(
-                            (row) => row.colors[TAILWIND_SHADES[600]]
-                        )
+                        .map((row) => row.colors[TAILWIND_SHADES[600]])
                         .filter((_, idx) => idx % 3 === 2),
                     ...TAILWIND_COLORS.slice(1)
-                        .map(
-                            (row) => row.colors[TAILWIND_SHADES[400]]
-                        )
+                        .map((row) => row.colors[TAILWIND_SHADES[400]])
                         .filter((_, idx) => idx % 3 === 2),
                 ],
             },
@@ -185,7 +166,7 @@ export class CastChart {
 function toPercentages(
     points: Array<{ x: number; y: number; label: string }>,
     endRound: number,
-    sparks: number[]
+    sparks: number[],
 ) {
     const cumulativeSparks = [] as number[]
     let sparkIdx = 0
@@ -198,23 +179,27 @@ function toPercentages(
         cumulativeSparks.push(sparkCount)
     }
 
-    const byX = group(points, (pt) => pt.x)
-    const byRelativeFrac = mapEntries(byX, (x, pts) => {
-        const byLabel = group(pts!, (pt) => pt.label)
-        const summed = mapEntries(byLabel, (label, pts) => [
-            label,
-            sum(pts as typeof points, (pt) => pt.y),
-        ])
+    const byX = groupBy(points, (pt) => pt.x)
+    const byRelativeFrac: Record<
+        string,
+        { y: number; description: string; total: number }
+    > = mapEntries(byX, (x, pts) => {
+        const byLabel = groupBy(pts!, (pt) => pt.label)
+        const summed: Record<string, number> = mapEntries(
+            byLabel,
+            (label, pts) => ({
+                [label]: sum(pts.map((pt) => pt.y)),
+            }),
+        )
 
         const total = sum(Object.values(summed))
-        const relative = mapEntries(summed, (label, value) => [
-            label,
-            value / total,
-        ])
+        const relative = mapEntries(summed, (label, value) => ({
+            [label]: value / total,
+        }))
 
-        const y = max(Object.values(summed))!
+        const y = Math.max(...Object.values(summed))!
 
-        const keys = alphabetical(Object.keys(relative), (x) => x)
+        const keys = alphabetical(Object.keys(relative))
 
         let descriptionLines = [
             `Round ${x}`,
@@ -224,15 +209,15 @@ function toPercentages(
                 (k) =>
                     `${k}: ${Math.trunc(relative[k] * 100)
                         .toString()
-                        .padStart(2)}%`
+                        .padStart(2)}%`,
             ),
         ]
-        const padLength = max(descriptionLines.map((ln) => ln.length))
+        const padLength = Math.max(...descriptionLines.map((ln) => ln.length))
         const description = descriptionLines
             .map((ln) => ln.padStart(padLength ?? 1))
             .join("\n")
 
-        return [x, { y, description, total }]
+        return { [x]: { y, description, total } }
     })
 
     return Object.entries(byRelativeFrac).map(([x, d]) => ({

@@ -1,5 +1,5 @@
 import { LogId } from "@/lib/logDb/schema"
-import { LogSummary } from "@/lib/summaryDb"
+import { MetaSummary } from "@/lib/stats/summaryStats"
 import { enumerate, indexes } from "@/lib/utils/miscUtils"
 import { cn } from "@/lib/utils/shadcnUtils"
 import { alphabetical, sort, zip } from "radash"
@@ -34,21 +34,15 @@ const COLS = [
         preprocess: (ids) => preprocessBattleType(ids),
         cell: ({ value }) => value,
         sort: (values) =>
-            alphabetical(
-                indexes(values),
-                (idx) => values[idx].content
-            ),
-    } as LogSummaryColumn<
-        ReturnType<typeof preprocessBattleType>[number]
-    >,
+            alphabetical(indexes(values), (idx) => values[idx].content),
+    } as LogSummaryColumn<ReturnType<typeof preprocessBattleType>[number]>,
     {
         id: "turns",
         header: { content: "Turns" },
         align: "text-right",
         preprocess: (ids) => formatTurns(ids),
         cell: ({ value }) => value.cell,
-        sort: (values) =>
-            sort(indexes(values), (idx) => values[idx].sortValue),
+        sort: (values) => sort(indexes(values), (idx) => values[idx].sortValue),
     } as LogSummaryColumn<ReturnType<typeof formatTurns>[number]>,
     {
         id: "duration",
@@ -56,34 +50,23 @@ const COLS = [
         align: "text-right",
         preprocess: (ids) => formatDuration(ids),
         cell: ({ value }) => value.cell,
-        sort: (values) =>
-            sort(indexes(values), (idx) => values[idx].sortValue),
-    } satisfies LogSummaryColumn<
-        ReturnType<typeof formatDuration>[number]
-    >,
+        sort: (values) => sort(indexes(values), (idx) => values[idx].sortValue),
+    } satisfies LogSummaryColumn<ReturnType<typeof formatDuration>[number]>,
     {
         id: "profit",
         header: { content: "Profit" },
         preprocess: (ids) => formatProfit(ids),
         cell: ({ value }) => value.cell,
-        sort: (values) =>
-            sort(indexes(values), (idx) => values[idx].sortValue),
-    } satisfies LogSummaryColumn<
-        ReturnType<typeof formatProfit>[number]
-    >,
+        sort: (values) => sort(indexes(values), (idx) => values[idx].sortValue),
+    } satisfies LogSummaryColumn<ReturnType<typeof formatProfit>[number]>,
     {
         id: "date",
         header: { content: "Start Date" },
         preprocess: (ids) =>
-            useSummaryMaybe(ids).map(
-                (summary) => summary?.start ?? null
-            ),
+            useSummaryMaybe(ids).map((summary) => summary?.start ?? null),
         cell: ({ value }) => formatStartDate(value),
         sort: (values) =>
-            alphabetical(
-                indexes(values),
-                (idx) => values[idx] ?? "zzz"
-            ),
+            alphabetical(indexes(values), (idx) => values[idx] ?? "zzz"),
     } satisfies LogSummaryColumn<string | null>,
     {
         id: "status",
@@ -92,10 +75,7 @@ const COLS = [
         preprocess: (ids) => formatCompletionType(ids),
         cell: ({ value }) => value.cell,
         sort: (values) =>
-            alphabetical(
-                indexes(values),
-                (idx) => values[idx].sortValue
-            ),
+            alphabetical(indexes(values), (idx) => values[idx].sortValue),
     } satisfies LogSummaryColumn<
         ReturnType<typeof formatCompletionType>[number]
     >,
@@ -105,14 +85,13 @@ const COLS = [
         align: "text-center",
         preprocess: (ids) => formatEnchants(ids),
         cell: ({ value }) => value.cell,
-    } satisfies LogSummaryColumn<
-        ReturnType<typeof formatEnchants>[number]
-    >,
+    } satisfies LogSummaryColumn<ReturnType<typeof formatEnchants>[number]>,
 ]
 
-export const S_COLS = Object.fromEntries(
-    COLS.map((c) => [c.id, c])
-) as Record<(typeof COLS)[number]["id"], LogSummaryColumn>
+export const S_COLS = Object.fromEntries(COLS.map((c) => [c.id, c])) as Record<
+    (typeof COLS)[number]["id"],
+    LogSummaryColumn
+>
 
 export const ARENA_ALIASES = {
     33: "Arena - DwD",
@@ -155,7 +134,7 @@ function preprocessBattleType(ids: LogId[]) {
     return result
 }
 
-export function preprocessBattleTypeSingle(summary: LogSummary) {
+export function preprocessBattleTypeSingle(summary: MetaSummary) {
     let content
     let className = []
 
@@ -180,23 +159,21 @@ export function preprocessBattleTypeSingle(summary: LogSummary) {
             }
             break
         case "Arena":
-            className.push(
-                summary.battleType.id >= 100 ? "rob" : "arena"
-            )
+            className.push(summary.battleType.id >= 100 ? "rob" : "arena")
 
             if (ARENA_ALIASES[summary.battleType.id]) {
                 content = ARENA_ALIASES[summary.battleType.id]
             } else if (summary.round?.max === 1) {
                 console.error(
                     `No alias for RoB #${summary.battleType.id}`,
-                    summary
+                    summary,
                 )
                 content = `RoB #${summary.battleType.id}`
             } else if (summary.round) {
                 content = `Arena - ${summary.round.max}r`
             } else {
                 console.error(
-                    `No round date for arena #${summary.battleType.id}`
+                    `No round date for arena #${summary.battleType.id}`,
                 )
                 content = `Arena`
             }
@@ -307,7 +284,7 @@ function formatProfit(ids: LogId[]) {
                 // prettier-ignore
                 profit > 10_000 ? "positive" :
         profit < -10_000 ? "negative" :
-        ""
+        "",
             )
 
             content = `${(profit / 1000).toFixed(0)}k`
@@ -337,7 +314,7 @@ function formatStartDate(
         threshMinutes?: number
         threshHours?: number
         // threshDays?: number
-    } = {}
+    } = {},
 ) {
     const [result, setResult] = useState<{
         content: string
@@ -371,17 +348,12 @@ function formatStartDate(
                 content =
                     [
                         `${d.getHours().toString().padStart(2, "0")}`,
-                        `${d
-                            .getMinutes()
-                            .toString()
-                            .padStart(2, "0")}`,
+                        `${d.getMinutes().toString().padStart(2, "0")}`,
                     ].join(":") +
                     " " +
                     [
                         `${d.getDate().toString().padStart(2, "0")}`,
-                        `${(d.getMonth() + 1)
-                            .toString()
-                            .padStart(2, "0")}`,
+                        `${(d.getMonth() + 1).toString().padStart(2, "0")}`,
                         `${d.getFullYear()}`,
                     ].join("-")
             }
@@ -409,10 +381,7 @@ function formatCompletionType(ids: LogId[]) {
         let status, title, sortValue
         if (summary) {
             let round
-            if (
-                summary.completionType !== "finish" &&
-                summary.round
-            ) {
+            if (summary.completionType !== "finish" && summary.round) {
                 round = (
                     <span>
                         {summary.round.end} / {summary.round.max}

@@ -1,18 +1,45 @@
-import { App } from "../app/app"
 import { CompleteLog } from "../logDb/schema"
-import {
-    BUBBLE_VASE,
-    HEALTH_ITEMS,
-    MANA_ITEMS,
-    SCROLLS,
-    SPIRIT_ITEMS,
-} from "../ui/constants"
-import { EventSummary } from "../ui/hvlog/eventSummary"
+import { BaseHvEvent } from "../parserSchema"
+import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
 import { enumerate } from "../utils/miscUtils"
 
-// Map events to usage
-function extractItemUsage(log: CompleteLog) {
-    let usage: Record<string, number[]> = {}
+export function summarizeItemUsage<T extends BaseHvEvent>(
+    log: CompleteLog<T>,
+    prices: Record<string, number>,
+    count: (ev: T) => null | { name: string; count: number },
+    categories: Array<{
+        name: string
+        items: Set<string>
+    }>,
+): ItemUsageSummary {
+    const usage = extractItemUsage(log, count, prices)
+
+    const summary: ItemUsageSummary = {
+        data: usage,
+        groups: categories.map(({ name, items }) => ({
+            label: name,
+            has: (key) => items.has(key as any),
+        })),
+        miscGroup: null,
+    }
+
+    return summary
+}
+
+function extractItemUsage<T extends BaseHvEvent>(
+    log: CompleteLog<T>,
+    count: (ev: T) => null | { name: string; count: number },
+    prices: Record<string, number>,
+) {
+    let usage: Record<
+        string,
+        Array<
+            EventSummaryData<{
+                count: number
+                value: number
+            }>
+        >
+    > = {}
 
     for (const [idx, entry] of enumerate(log.entries)) {
         if (entry.type !== "event") {
@@ -20,74 +47,21 @@ function extractItemUsage(log: CompleteLog) {
         }
 
         const ev = entry.event
-        switch (ev.event_type) {
-            case "PLAYER_ITEM":
-                usage[ev.item] = usage[ev.item] ?? []
-                usage[ev.item].push(idx)
-                break
+        const countResult = count(ev)
+        if (!countResult) {
+            continue
         }
+
+        usage[countResult.name] = usage[countResult.name] ?? []
+        usage[countResult.name].push({
+            key: countResult.name,
+            count: countResult.count,
+            value: prices[countResult.name] ?? 0,
+            logIdx: idx,
+        })
     }
 
     return usage
-}
-
-export function summarizeItemUsage(
-    app: App,
-    log: CompleteLog,
-): ItemUsageSummary {
-    const usage = extractItemUsage(log)
-
-    const summary: ItemUsageSummary = {
-        data: {},
-        groups: [
-            newDropEventGroup("Gum & Vase", BUBBLE_VASE),
-            newDropEventGroup("Scrolls", SCROLLS),
-            newDropEventGroup("Health Items", HEALTH_ITEMS),
-            newDropEventGroup("Mana Items", MANA_ITEMS),
-            newDropEventGroup("Spirit Items", SPIRIT_ITEMS),
-            newDropEventGroup("Last Elixir", new Set(["Last Elixir"])),
-        ],
-    }
-
-    const mapUses = (
-        key: string,
-        logIdxs: (typeof usage)[string],
-        value: number,
-    ) =>
-        logIdxs.map((logIdx) => ({
-            key,
-            count: 1,
-            value: value,
-            logIdx,
-        }))
-
-    for (let [item, logIdxs] of Object.entries(usage)) {
-        const k = item as any
-        const ps = window.prices
-
-        if (BUBBLE_VASE.has(k)) {
-            summary.data[k] = mapUses(k, logIdxs, ps[k])
-        } else if (SCROLLS.has(k)) {
-            summary.data[k] = mapUses(k, logIdxs, ps[k])
-        } else if (HEALTH_ITEMS.has(k)) {
-            summary.data[k] = mapUses(k, logIdxs, ps[k])
-        } else if (MANA_ITEMS.has(k)) {
-            summary.data[k] = mapUses(k, logIdxs, ps[k])
-        } else if (SPIRIT_ITEMS.has(k)) {
-            summary.data[k] = mapUses(k, logIdxs, ps[k])
-        } else if (item === "Last Elixir") {
-            summary.data[k] = mapUses(k, logIdxs, ps["Last Elixir"])
-        }
-    }
-
-    return summary
-}
-
-function newDropEventGroup<T extends string>(
-    label: string,
-    keys: Set<T>,
-): ItemUsageSummary["groups"][number] {
-    return { label, has: (key) => keys.has(key as any) }
 }
 
 export type ItemUsageSummary = EventSummary<

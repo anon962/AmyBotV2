@@ -60,13 +60,7 @@ export function readUrl(override?: string) {
     }
 }
 
-export type RootComponent<T = {}> = React.FC<
-    {
-        app: App
-        persistentDb: LogDb
-        isekaiDb: LogDb
-    } & T
->
+export type RootComponent<T = {}> = React.FC<{} & T>
 
 export function isChrome() {
     return !!(window as any).chrome

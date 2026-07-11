@@ -1,76 +1,76 @@
-import { CompleteLog } from "@/lib/logDb/schema"
-import { DropSummary } from "@/lib/stats/dropStats"
+import { DropSummary, FinanceSummary } from "@/lib/stats/dropStats"
 import { ItemUsageSummary } from "@/lib/stats/itemUsageStats"
-import { filterEvents } from "@/lib/stats/summaryStats"
+import { MetaSummary } from "@/lib/stats/summaryStats"
 import { formatNumber, sortBy } from "@/lib/utils/miscUtils"
-import { alphabetical, max, range, sum } from "radash"
-import { ReactNode, useEffect, useRef, useState } from "react"
-import { useAppContext } from "../../appContext"
-import { useStats } from "../logStatsContext"
+import { range, sort, sum } from "myutils"
+import { useEffect, useRef, useState } from "react"
 import { TallyTable, TallyTableProps } from "../tallyTable"
 import { IncomeChart } from "./incomeChart"
 
-export function DropInfo(props: { log: CompleteLog }) {
-    const {
-        summary,
-        itemDrops: drops,
-        itemUsage: usage,
-    } = useStats(props.log, {
-        summary: true,
-        itemDrops: true,
-        itemUsage: true,
-    })
-
-    let staminaUsage = (summary.round?.end ?? 1) / 50
-    if (summary.battleType?.name === "Grindfest") {
+export function DropInfo(props: {
+    drops: DropSummary
+    usage: ItemUsageSummary
+    finances: FinanceSummary
+    meta: MetaSummary
+    prices: Record<string, number>
+}) {
+    let staminaUsage = (props.meta.round?.end ?? 1) / 50
+    if (props.meta.battleType?.name === "Grindfest") {
         staminaUsage += 1
     }
 
     return (
         <div className="drop-stats h-full overflow-auto flex flex-col">
             <div className="overview">
-                <CalculationPreview log={props.log} />
-                <EquipSummary log={props.log} />
+                <CalculationPreview finances={props.finances} />
+                <EquipSummary drops={props.drops} />
             </div>
 
             <hr className="my-12" />
 
             <div className="income-expense">
-                <IncomeSummaryTable drops={drops} />
-                <UsageSummaryTable usage={usage} staminaUsage={staminaUsage} />
+                <IncomeSummaryTable drops={props.drops} />
+                <UsageSummaryTable
+                    usage={props.usage}
+                    staminaUsage={staminaUsage}
+                />
             </div>
 
             <hr className="my-12" />
 
-            <DropChart log={props.log} drops={drops} usage={usage} />
+            <DropChart
+                meta={props.meta}
+                drops={props.drops}
+                usage={props.usage}
+                prices={props.prices}
+            />
         </div>
     )
 }
 
-function CalculationPreview({ log }: { log: CompleteLog }) {
-    const {
-        finances: { income, expenses, profit },
-    } = useStats(log, { finances: true })
+function CalculationPreview({ finances }: { finances: FinanceSummary }) {
+    const { profit, income, expenses } = finances
 
     const profitClass = profit > 0 ? "text-green-300" : "text-red-300"
     const profitStr = (profit > 0 ? "+" : "") + formatNumber(profit) + "c"
 
     const incomeStr = "+" + formatNumber(income) + "c"
     const expenseStr = "-" + formatNumber(expenses) + "c"
-    const maxLength = max([
+    const maxLength = Math.max(
         profitStr.length,
         incomeStr.length,
         expenseStr.length,
-    ])
+    )
 
     const divider =
-        [...range(maxLength - 1)].map(() => "=").join("") + "==========="
+        [...range(maxLength)].map(() => "=").join("") + "==========="
 
     return (
         <pre
             className="w-max px-2 grid gap-x-4 text-right"
             style={{
                 gridTemplateColumns: "max-content max-content",
+                gridTemplateRows: "repeat(4, max-content)",
             }}
         >
             <span className="">Income:</span>
@@ -93,40 +93,47 @@ type IncomeTable = TallyTableProps<
     { count: number; value: number; label: string }
 >
 
-function IncomeSummaryTable({ drops }: { drops: ItemUsageSummary }) {
-    const acc: Record<string, IncomeTable["rows"][number]> = Object.fromEntries(
-        drops.groups.map((grp) => [
-            grp.label,
-            {
-                label: grp.label,
-                value: {
-                    count: 0,
-                    value: 0,
-                },
-                subValues: [],
-            },
-        ]),
-    )
+function IncomeSummaryTable({ drops }: { drops: DropSummary }) {
+    const rowMap = Object.values(drops.data).reduce(
+        (acc, xs) => {
+            const count = sum(xs.map((x) => x.count))
+            const value = sum(xs.map((x) => x.value))
 
-    const rowMap = Object.values(drops.data).reduce((acc, xs) => {
-        const count = sum(xs, (x) => x.count)
-        const value = sum(xs, (x) => x.value)
+            const group = drops.groups.find((grp) => grp.has(xs[0]))
+            if (!group) {
+                return acc
+            }
 
-        const group = drops.groups.find((grp) => grp.has(xs[0].key))
-        if (!group) {
+            acc[group.label].value.count += count
+            acc[group.label].value.value += value
+            acc[group.label].subValues!.push({
+                label: xs[0].key,
+                count,
+                value,
+            })
+
             return acc
-        }
-
-        acc[group.label].value.count += count
-        acc[group.label].value.value += value
-        acc[group.label].subValues!.push({
-            label: xs[0].key,
-            count,
-            value,
-        })
-
-        return acc
-    }, acc)
+        },
+        Object.fromEntries(
+            drops.groups.map((g) => [
+                g.label,
+                {
+                    label: g.label,
+                    value: {
+                        count: 0,
+                        value: 0,
+                    },
+                    subValues: [] as Array<{
+                        label: string
+                        count: number
+                        value: number
+                    }>,
+                    disabled: true,
+                    selectable: true,
+                },
+            ]),
+        ),
+    )
 
     const columns: IncomeTable["columns"] = [
         { label: "Value", get: (x) => x.value },
@@ -179,8 +186,6 @@ function UsageSummaryTable({
     usage: ItemUsageSummary
     staminaUsage: number
 }) {
-    const app = useAppContext()
-
     const acc: Record<string, UsageTable["rows"][number]> = Object.fromEntries(
         usage.groups.map((grp) => [
             grp.label,
@@ -196,8 +201,8 @@ function UsageSummaryTable({
     )
 
     const rowMap = Object.values(usage.data).reduce((acc, xs) => {
-        const count = sum(xs, (x) => x.count)
-        const value = sum(xs, (x) => x.value)
+        const count = sum(xs.map((x) => x.count))
+        const value = sum(xs.map((x) => x.value))
 
         const group = usage.groups.find((grp) => grp.has(xs[0].key))
         if (!group) {
@@ -266,32 +271,30 @@ function UsageSummaryTable({
 }
 
 function DropChart({
-    log,
+    meta,
     drops,
     usage,
+    prices,
 }: {
-    log: CompleteLog
+    meta: MetaSummary
     drops: DropSummary
     usage: ItemUsageSummary
+    prices: Record<string, number>
 }) {
-    const app = useAppContext()
-
-    const { summary } = useStats(log, {
-        summary: true,
-    })
-
     const [el, setEl] = useState<Element | null>(null)
     useEffect(() => {
         setEl(
             new IncomeChart(
-                window.prices,
-                log,
+                prices,
                 drops,
                 usage,
-                summary.battleType?.name === "Grindfest",
+                meta.battleType?.name === "Grindfest",
+                sort(Object.entries(meta.roundIndices), (x) =>
+                    parseInt(x[0]),
+                ).map((x) => ({ logIdx: x[1], roundIdx: parseInt(x[0]) })),
             ).render(),
         )
-    }, [log])
+    }, [])
 
     const container = useRef<HTMLDivElement>(null)
 
@@ -306,37 +309,35 @@ function DropChart({
     return <div ref={container} className="w-full flex"></div>
 }
 
-function EquipSummary({ log }: { log: CompleteLog }) {
-    const app = useAppContext()
+function EquipSummary({ drops }: { drops: DropSummary }) {
+    const patts = ["(?:magnificent|legendary|peerless)"].map(
+        (patt) => new RegExp(patt, "i"),
+    )
 
-    const [els, setEls] = useState<ReactNode[]>([])
-    useEffect(() => {
-        const patts = ["(?:magnificent|legendary|peerless)"].map(
-            (patt) => new RegExp(patt, "i"),
-        )
-
-        const evs = alphabetical(
-            filterEvents(log, ["DROP", "DROP_EVENT", "CLEAR_BONUS"]).filter(
-                (ev) => patts.some((patt) => ev.item.match(patt)),
+    const equips = sort(
+        Object.values(drops.data)
+            .flatMap((grp) => (grp[0].isEquip ? grp : []))
+            .map((eq) => eq.name)
+            .filter((name) => patts.some((patt) => patt.test(name))),
+        (name) =>
+            ["Magnificent", "Legendary", "Peerless"].findIndex((tier) =>
+                new RegExp(tier, "i").test(name),
             ),
-            (ev) => ev.item,
-        )
+        true,
+    )
 
-        setEls(
-            evs.map((ev, idx) => (
-                <li key={idx} className="list-disc">
-                    {ev.item}
-                </li>
-            )),
-        )
-    }, [log.id])
+    const els = equips.map((name, idx) => (
+        <li key={idx} className="list-disc">
+            {name}
+        </li>
+    ))
 
     return (
         <div className="equips">
             <h1 className="font-bold">Notable Equips:</h1>
 
             <ul className="pl-6 font-mono">
-                {els.length ? (
+                {equips.length ? (
                     <>{...els}</>
                 ) : (
                     <li className="list-disc">(none)</li>

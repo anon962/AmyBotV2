@@ -1,16 +1,19 @@
 import { CompleteLog, LogEntry } from "@/lib/logDb/schema"
-import { HvEventMap } from "@/lib/parsers"
 import { enumerate } from "@/lib/utils/miscUtils"
 import JsonView from "@uiw/react-json-view"
-import { range, sleep } from "radash"
+import { range, sleep } from "myutils"
 import { memo, ReactElement, useEffect, useRef, useState } from "react"
 import { IndexMap } from "../../stats/indexMap"
 import { XIcon } from "../icons/tailwind"
-import { useStats } from "./logStatsContext"
+import { BaseHvEvent } from "@/lib/parserSchema"
 
-export function LogEventList(props: { log: CompleteLog }) {
+export function LogEventList<T extends BaseHvEvent>(props: {
+    log: CompleteLog<T>
+    indexMap: IndexMap
+}) {
     const { rows, loading, indexMap, activeIdx, setActiveIdx } = useRowsAsync(
         props.log,
+        props.indexMap,
     )
 
     const scrollRef = useRef<HTMLDivElement>(null)
@@ -43,7 +46,10 @@ export function LogEventList(props: { log: CompleteLog }) {
     )
 }
 
-function useRowsAsync(log: CompleteLog) {
+function useRowsAsync<T extends BaseHvEvent>(
+    log: CompleteLog<T>,
+    indexMap: IndexMap,
+) {
     const [current, setCurrent] = useState({
         id: "",
         rows: [] as ReactElement[],
@@ -55,8 +61,6 @@ function useRowsAsync(log: CompleteLog) {
     })
 
     const [loading, setLoading] = useState(true)
-
-    const { indexMap } = useStats(log, { indexMap: true })
 
     useEffect(() => {
         let cancelled = false
@@ -70,7 +74,7 @@ function useRowsAsync(log: CompleteLog) {
                 activeLogIdx: -1,
             }))
 
-            range(0, log.entries.length - 1).forEach((idx) =>
+            range(0, log.entries.length).forEach((idx) =>
                 updateTargets.add(idx),
             )
         }

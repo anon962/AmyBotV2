@@ -71,7 +71,7 @@ export function monitorJpxLog(config: Config) {
             })
 
             if (!resp.ok) {
-                alert("Upload of log to HvData failed!")
+                console.error("Upload of log to HvData failed!")
                 resolve(null)
             } else {
                 const data = await resp.json()

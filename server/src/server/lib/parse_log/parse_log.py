@@ -187,10 +187,9 @@ PARSERS: dict[str, EventParser] = {
     # Erling Braut Haaland was crit for 200632 Dark damage
     "PLAYER_ATTACK": EventParser(
         "PLAYER_ATTACK",
-        rf"{monster()} {group("resist", "resists, and ")}?was {mult('hit', 'crit', 'glanced')} for {num('value')} (?:{word('damage_type')} )?damage\.?",
+        rf"{monster()}(?: resists, and)? was {mult('hit', 'crit', 'glanced')} for {num('value')} (?:{word('damage_type')} )?damage\.?",
         {
             "monster": t("string"),
-            "resist": t("boolean").optional(),
             "multiplier_type": t("string"),
             "damage_type": t("string").optional(),
             "value": t("number"),

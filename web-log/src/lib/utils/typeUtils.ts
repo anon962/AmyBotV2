@@ -23,7 +23,7 @@ export type InferCollectionType<T extends Set<unknown> | Array<unknown>> =
 export type InferGuardType<T> = 
     T extends (x: any) => x is infer V ? V : never
 
-export type Or<A, B> = A extends never ? B : A
+export type Or<A, B> = [A] extends [never] ? B : A
 
 export interface ContextProviderProps {
     children: ReactNode
