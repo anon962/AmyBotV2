@@ -29,10 +29,11 @@ export function DropInfo(props: {
             <hr className="my-12" />
 
             <div className="income-expense">
-                <IncomeSummaryTable drops={props.drops} />
+                <IncomeSummaryTable drops={props.drops} prices={props.prices} />
                 <UsageSummaryTable
                     usage={props.usage}
                     staminaUsage={staminaUsage}
+                    prices={props.prices}
                 />
             </div>
 
@@ -93,11 +94,17 @@ type IncomeTable = TallyTableProps<
     { count: number; value: number; label: string }
 >
 
-function IncomeSummaryTable({ drops }: { drops: DropSummary }) {
+function IncomeSummaryTable({
+    drops,
+    prices,
+}: {
+    drops: DropSummary
+    prices: Record<string, number>
+}) {
     const rowMap = Object.values(drops.data).reduce(
         (acc, xs) => {
             const count = sum(xs.map((x) => x.count))
-            const value = sum(xs.map((x) => x.value))
+            const value = sum(xs.map((x) => x.count * (prices[x.name] ?? 0)))
 
             const group = drops.groups.find((grp) => grp.has(xs[0]))
             if (!group) {
@@ -182,9 +189,11 @@ type UsageTable = TallyTableProps<
 function UsageSummaryTable({
     usage,
     staminaUsage,
+    prices,
 }: {
     usage: ItemUsageSummary
     staminaUsage: number
+    prices: Record<string, number>
 }) {
     const acc: Record<string, UsageTable["rows"][number]> = Object.fromEntries(
         usage.groups.map((grp) => [
@@ -202,7 +211,7 @@ function UsageSummaryTable({
 
     const rowMap = Object.values(usage.data).reduce((acc, xs) => {
         const count = sum(xs.map((x) => x.count))
-        const value = sum(xs.map((x) => x.value))
+        const value = sum(xs.map((x) => x.count * (prices[x.key] ?? 0)))
 
         const group = usage.groups.find((grp) => grp.has(xs[0].key))
         if (!group) {

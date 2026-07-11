@@ -116,7 +116,7 @@ def init_db() -> Db:
             """
             CREATE TABLE IF NOT EXISTS battle_logs_cache (
                 id          TEXT        NOT NULL,
-                data        TEXT        NOT NULL,
+                data        BLOB        NOT NULL,
 
                 PRIMARY KEY (id),
                 FOREIGN KEY (id) REFERENCES battle_logs (id)

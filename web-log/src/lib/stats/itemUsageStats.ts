@@ -1,18 +1,17 @@
 import { CompleteLog } from "../logDb/schema"
-import { BaseHvEvent } from "../parserSchema"
+import { BaseHvEvent } from "../eventParser"
 import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
 import { enumerate } from "../utils/miscUtils"
 
 export function summarizeItemUsage<T extends BaseHvEvent>(
     log: CompleteLog<T>,
-    prices: Record<string, number>,
     count: (ev: T) => null | { name: string; count: number },
     categories: Array<{
         name: string
         items: Set<string>
     }>,
 ): ItemUsageSummary {
-    const usage = extractItemUsage(log, count, prices)
+    const usage = extractItemUsage(log, count)
 
     const summary: ItemUsageSummary = {
         data: usage,
@@ -29,17 +28,8 @@ export function summarizeItemUsage<T extends BaseHvEvent>(
 function extractItemUsage<T extends BaseHvEvent>(
     log: CompleteLog<T>,
     count: (ev: T) => null | { name: string; count: number },
-    prices: Record<string, number>,
 ) {
-    let usage: Record<
-        string,
-        Array<
-            EventSummaryData<{
-                count: number
-                value: number
-            }>
-        >
-    > = {}
+    let usage: Record<string, Array<EventSummaryData<ItemUsageEvent>>> = {}
 
     for (const [idx, entry] of enumerate(log.entries)) {
         if (entry.type !== "event") {
@@ -56,7 +46,6 @@ function extractItemUsage<T extends BaseHvEvent>(
         usage[countResult.name].push({
             key: countResult.name,
             count: countResult.count,
-            value: prices[countResult.name] ?? 0,
             logIdx: idx,
         })
     }
@@ -64,11 +53,12 @@ function extractItemUsage<T extends BaseHvEvent>(
     return usage
 }
 
+export type ItemUsageEvent = {
+    count: number
+}
+
 export type ItemUsageSummary = EventSummary<
-    {
-        count: number
-        value: number
-    },
+    ItemUsageEvent,
     Array<{
         label: string
         has: (key: string) => boolean

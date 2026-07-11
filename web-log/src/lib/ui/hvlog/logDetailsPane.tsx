@@ -1,5 +1,5 @@
 import { CompleteLog } from "@/lib/logDb/schema"
-import { BaseHvEvent } from "@/lib/parserSchema"
+import { BaseHvEvent } from "@/lib/eventParser"
 import { CombatSummary } from "@/lib/stats/combatStats"
 import { DropSummary, FinanceSummary } from "@/lib/stats/dropStats"
 import { ItemUsageSummary } from "@/lib/stats/itemUsageStats"

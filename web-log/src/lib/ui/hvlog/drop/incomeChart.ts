@@ -116,7 +116,7 @@ export class IncomeChart {
         this.expenses = newSeries().push(...usageExpenses, ...staminaExpenses)
 
         function summaryToPoint(
-            entry: EventSummaryData<Record<string, any>>[string][number],
+            entry: (DropSummary | ItemUsageSummary)["data"][string][number],
         ) {
             const [result] = findNext(
                 roundIdxs,
@@ -128,7 +128,7 @@ export class IncomeChart {
             )
             const roundIdx = result?.roundIdx ?? 1
 
-            return { roundIdx, value: entry.value }
+            return { roundIdx, value: entry.count * (prices[entry.key] ?? 0) }
         }
     }
 

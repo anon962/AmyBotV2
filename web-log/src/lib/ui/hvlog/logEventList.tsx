@@ -5,7 +5,7 @@ import { range, sleep } from "myutils"
 import { memo, ReactElement, useEffect, useRef, useState } from "react"
 import { IndexMap } from "../../stats/indexMap"
 import { XIcon } from "../icons/tailwind"
-import { BaseHvEvent } from "@/lib/parserSchema"
+import { BaseHvEvent } from "@/lib/eventParser"
 
 export function LogEventList<T extends BaseHvEvent>(props: {
     log: CompleteLog<T>

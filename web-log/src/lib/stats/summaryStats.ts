@@ -81,3 +81,39 @@ export interface MetaSummary {
 
 //     return []
 // }
+
+export function humanizeBattleType(meta: MetaSummary) {
+    const ARENA_ALIASES = {
+        "33": "Arena - DwD",
+        "34": "Arena - PGC",
+        "35": "Arena - SPL",
+        "105": "RoB - Konata",
+        "106": "RoB - Asahina",
+        "107": "RoB - Asakura",
+        "108": "RoB - Nagato",
+        "109": "RoB - Real Life",
+        "110": "RoB - Unicorn",
+        "111": "RoB - FSM",
+        "112": "RoB - TTT",
+    } as Record<string, string>
+
+    const bt = meta.battleType
+    if (!bt) {
+        return "???"
+    }
+
+    switch (bt.name) {
+        case "Arena": {
+            const name = ARENA_ALIASES[bt.id]
+            if (name) {
+                return name
+            }
+            const r = meta.round?.max ?? "???"
+            return `Arena ${r}r`
+        }
+        case "Tower":
+            return `Tower ${bt.floor}f`
+        default:
+            return bt.name
+    }
+}

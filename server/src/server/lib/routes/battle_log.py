@@ -1,9 +1,13 @@
-import traceback
-from server.lib.parse_log.parse_log import parse_log_cached
+from server.lib.parse_log.parse_log import (
+    parse_logs_cached,
+    parse_logs,
+    humanize_battle_type,
+    humanize_fighting_style,
+    load_prices,
+)
 import random
 import re
 from config.paths import DATA_DIR
-from server.lib.parse_log.stats import load_prices
 import json
 from fastapi.responses import HTMLResponse
 from config import paths
@@ -33,7 +37,6 @@ def list_logs(
 def _select_all_logs(
     id_user: str | None = None,
     key_user: str | None = None,
-    full=False,
 ):
     db = init_db()
 
@@ -64,8 +67,7 @@ def _select_all_logs(
                     ELSE NULL END
                     id_user,
                 COALESCE(bl.published_at, bl.submitted_at) added_at,
-                COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at,
-                {"log" if full else "NULL as log"}
+                COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at
 
             FROM battle_logs bl
             {wb.print()[0]}
@@ -83,8 +85,6 @@ def _select_all_logs(
     logs = []
     for r in rs:
         r = dict(r)
-        if not r["log"]:
-            del r["log"]
         logs.append(r)
 
     return logs
@@ -110,6 +110,7 @@ def _select_log(
     id_user: str | None = None,
     key_user: str | None = None,
     password: str | None = None,
+    regenerate=False,
 ):
     db = init_db()
 
@@ -173,7 +174,11 @@ def _select_log(
 
     del r["log_c"]
 
-    r["parsed"] = parse_log_cached(db, r["log"], r["id"])  # type: ignore
+    r["parsed"] = parse_logs_cached(
+        db,
+        r["id"],
+        regenerate=regenerate,
+    )
 
     log = r["log"]
     del r["log"]
@@ -264,17 +269,18 @@ def view_log(
         id_user=id_user,
         key_user=key_user,
         password=password,
+        regenerate=True,
     )
 
     prices = load_prices()
 
-    template = (paths.SRC_DIR / "web-log" / "src" / "index.html").read_text()
+    template = (paths.ROOT_DIR / "web-log" / "src" / "index.html").read_text()
 
     template = template.replace(
-        "%JS%", (paths.SRC_DIR / "web-log" / "dist" / "web-log.js").read_text()
+        "%JS%", (paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text()
     )
     template = template.replace(
-        "%CSS%", (paths.SRC_DIR / "web-log" / "dist" / "web-log.css").read_text()
+        "%CSS%", (paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text()
     )
     template = template.replace(
         "%DATA%",
@@ -302,7 +308,6 @@ def view_all_logs(
     logs = _select_all_logs(
         id_user=id_user,
         key_user=key_user,
-        full=True,
     )
 
     logs.sort(
@@ -310,25 +315,23 @@ def view_all_logs(
         reverse=True,
     )
 
+    parsed = parse_logs_cached(init_db(), [l["id"] for l in logs])
     html_rows = []
-    for l in logs:
-        try:
-            parsed = parse_log_cached(init_db(), l["log"], l["id"])
-        except Exception:
-            traceback.print_exc()
-            continue
-
-        meta = parsed["meta"]
-        name = f"{meta['type_alias'] or meta['type']}"
-        if meta["did_flee"]:
-            name += f" ({meta['current_round']} / {meta['max_round']})"
+    for l, p in zip(logs, parsed):
+        meta = p["meta"]
+        name = humanize_battle_type(meta)
+        if meta["completionType"] == "flee":
+            if meta["round"]:
+                name += f" ({meta['round']['end']} / {meta['round']['max']})"
+            else:
+                name += f" (1 / ???)"
 
         html_rows.append(
             f"""
             <tr>
                 <td><a href="/logs/{l['id']}">{name}</a></td>
-                <td>{parsed['num_turns']:,}</td>
-                <td>{parsed['style'] or '???'}</td>
+                <td>{len(meta['turnIndices']):,}</td>
+                <td>{humanize_fighting_style(p['combat'])}</td>
                 <td title="{l['id_user']}">{l['name'] or '(anonymous)'}</td>
                 <td>{datetime.fromisoformat(l['created_at']).strftime("%Y-%m-%d %H:%M")}</td>
             </tr>
@@ -338,7 +341,7 @@ def view_all_logs(
     template = (DATA_DIR / "log_list_template.html").read_text()
     template = template.replace("%ROWS%", "\n".join(html_rows))
     template = template.replace(
-        "%CSS%", (paths.SRC_DIR / "web-log" / "dist" / "web-log.css").read_text()
+        "%CSS%", (paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text()
     )
 
     return template

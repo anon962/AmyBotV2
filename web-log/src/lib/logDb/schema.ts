@@ -1,4 +1,4 @@
-import { BaseHvEvent } from "../parserSchema"
+import { BaseHvEvent } from "../eventParser"
 
 export type HvWorld = "persistent" | "isekai"
 

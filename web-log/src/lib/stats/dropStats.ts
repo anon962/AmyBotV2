@@ -1,6 +1,6 @@
 import { sum } from "myutils"
 import { CompleteLog } from "../logDb/schema"
-import { BaseHvEvent } from "../parserSchema"
+import { BaseHvEvent } from "../eventParser"
 import { MetaSummary } from "./summaryStats"
 import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
 import { enumerate } from "../utils/miscUtils"
@@ -9,7 +9,6 @@ import { ItemUsageSummary } from "./itemUsageStats"
 type DropEvent = {
     name: string
     count: number
-    value: number
     isEquip: boolean
 }
 export type DropSummary = EventSummary<
@@ -23,7 +22,6 @@ export type DropSummary = EventSummary<
 // Classify drops
 export function summarizeItemDrops<T extends BaseHvEvent>(
     log: CompleteLog<T>,
-    prices: Record<string, number>,
     count: (ev: T) => Array<Omit<DropEvent, "value">>,
     categories: Array<{
         name: string
@@ -31,7 +29,7 @@ export function summarizeItemDrops<T extends BaseHvEvent>(
     }>,
     miscGroupName: string,
 ): DropSummary {
-    const drops = extractDrops(log, count, prices)
+    const drops = extractDrops(log, count)
 
     const summary: DropSummary = {
         data: drops,
@@ -63,14 +61,14 @@ export function summarizeFinances(
     const income = sum(
         Object.values(drops.data)
             .flatMap((xs) => xs)
-            .map((x) => x.value),
+            .map((x) => x.count * (prices[x.name] ?? 0)),
     )
 
     const expenses =
         sum(
             Object.values(usage.data)
                 .flatMap((xs) => xs)
-                .map((x) => x.value),
+                .map((x) => x.count * (prices[x.key] ?? 0)),
         ) +
         (staminaUsage * prices["Energy Drink"]) / 10
 
@@ -82,7 +80,6 @@ export function summarizeFinances(
 function extractDrops<T extends BaseHvEvent>(
     log: CompleteLog<T>,
     count: (ev: T) => Array<Omit<DropEvent, "value">>,
-    prices: Record<string, number>,
 ) {
     const drops: Record<string, Array<EventSummaryData<DropEvent>>> = {}
 
@@ -103,7 +100,6 @@ function extractDrops<T extends BaseHvEvent>(
                 key: name,
                 name,
                 count: count,
-                value: prices[name] ?? 0,
                 logIdx: idx,
                 isEquip,
             })

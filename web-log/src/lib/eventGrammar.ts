@@ -1,5 +1,5 @@
 import { CompleteLog, LogEntry } from "./logDb/schema"
-import { BaseHvEvent } from "./parserSchema"
+import { BaseHvEvent } from "./eventParser"
 
 // @todo: Replace with https://chevrotain.io/docs/tutorial/step2_parsing.html#complete-parser
 

@@ -6,6 +6,7 @@ import { v91 } from "@/lib/v91/v91"
 import { StrictMode } from "react"
 import { LogDetailsPane } from "./logDetailsPane"
 import { IndexMap } from "@/lib/stats/indexMap"
+import { humanizeBattleType } from "@/lib/stats/summaryStats"
 
 // @todo: per round / avgs (config?)
 // @todo: new avoidance rate
@@ -16,6 +17,7 @@ import { IndexMap } from "@/lib/stats/indexMap"
 // @todo: log list filter
 // @todo: errors instead of unknown
 // @todo: fix parsers
+// @todo: enemy cast rate
 
 export const HvLog: RootComponent = ({}) => {
     return (
@@ -35,23 +37,15 @@ function HvLogInner() {
             world: "persistent",
         },
         compressed: false,
-        entries: window.apiLog.parsed.events.map((ev) => ({
-            type: "event",
-            event: ev,
-        })),
+        entries: window.apiLog.parsed.events,
     }
-
-    const m = window.apiLog.parsed.meta
-    const d = new Date(window.apiLog.created_at)
-    const zfill = (x: number, n = 2) => x.toString().padStart(n, "0")
-    const title = `${m.type_alias || m.type} - ${window.apiLog.name || "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
 
     const prices = window.prices
 
     const meta = log ? v91.summarizeMeta(log) : null
-    const drops = log ? v91.summarizeItemDrops(log, prices) : null
-    const usage = log ? v91.summarizeItemUsage(log, prices) : null
-    const combat = log ? v91.summarizeCombatUsage(log, prices) : null
+    const drops = log ? v91.summarizeItemDrops(log) : null
+    const usage = log ? v91.summarizeItemUsage(log) : null
+    const combat = log ? v91.summarizeCombatUsage(log) : null
     const finances =
         meta && drops && usage && prices
             ? summarizeFinances(meta, drops, usage, prices)
@@ -59,6 +53,10 @@ function HvLogInner() {
     const indexMap = meta
         ? new IndexMap(meta.turnIndices, meta.roundIndices, meta.eventCount)
         : null
+
+    const d = new Date(window.apiLog.created_at)
+    const zfill = (x: number, n = 2) => x.toString().padStart(n, "0")
+    const title = `${humanizeBattleType(meta!)} - ${window.apiLog.name || "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
 
     return (
         <div className="w-full h-full flex flex-col overflow-hidden gap-4 p-4 pb-8">

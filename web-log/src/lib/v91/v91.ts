@@ -30,13 +30,9 @@ export const v91 = {
 
     summarizeMeta: _summarizeMeta,
 
-    summarizeItemUsage: (
-        log: CompleteLog<parsers.HvEvent>,
-        prices: Record<string, number>,
-    ) => {
+    summarizeItemUsage: (log: CompleteLog<parsers.HvEvent>) => {
         return summarizeItemUsage(
             log,
-            prices,
             (ev) =>
                 ev.event_type === "PLAYER_ITEM"
                     ? { name: ev.item, count: 1 }
@@ -182,13 +178,9 @@ function _summarizeMeta(log: CompleteLog<parsers.HvEvent>): MetaSummary {
     }
 }
 
-function _summarizeItemDrops(
-    log: CompleteLog<parsers.HvEvent>,
-    prices: Record<string, number>,
-) {
+function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
     return summarizeItemDrops(
         log,
-        prices,
         (ev: parsers.HvEvent) => {
             switch (ev.event_type) {
                 case "AUTO_SALVAGE": {
@@ -365,10 +357,7 @@ function _summarizeItemDrops(
     )
 }
 
-function _summarizeCombatUsage(
-    log: CompleteLog<parsers.HvEvent>,
-    prices: Record<string, number>,
-) {
+function _summarizeCombatUsage(log: CompleteLog<parsers.HvEvent>) {
     return summarizeCombatUsage(log, {
         spell: {
             grammar: COMBAT_GRAMMAR,
