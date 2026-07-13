@@ -8,6 +8,7 @@ import { ItemUsageSummary } from "./itemUsageStats"
 
 type DropEvent = {
     name: string
+    priceKey?: string
     count: number
     isEquip: boolean
 }
@@ -61,7 +62,10 @@ export function summarizeFinances(
     const income = sum(
         Object.values(drops.data)
             .flatMap((xs) => xs)
-            .map((x) => x.count * (prices[x.name] ?? 0)),
+            .map(
+                (x) =>
+                    x.count * (prices[x.priceKey ?? ""] ?? prices[x.name] ?? 0),
+            ),
     )
 
     const expenses =
@@ -94,10 +98,11 @@ function extractDrops<T extends BaseHvEvent>(
             continue
         }
 
-        for (const { name, count, isEquip } of countResult) {
+        for (const { name, count, isEquip, priceKey } of countResult) {
             drops[name] = drops[name] ?? []
             drops[name].push({
                 key: name,
+                priceKey,
                 name,
                 count: count,
                 logIdx: idx,

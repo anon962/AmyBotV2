@@ -5,7 +5,7 @@
     "scripts": {
         "dev": "vite build --mode development --watch",
         "build": "vite build",
-        "test": "vitest"
+        "test": "vitest --passWithNoTests"
     },
     "devDependencies": {
         "@types/node": "^22.13.10",

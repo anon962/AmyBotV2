@@ -4,6 +4,7 @@ from server.lib.routes.battle_log import log_router
 from server.lib.routes.auction import auction_router
 from server.lib.scrapers.sirius_scraper import SiriusScraper
 from server.lib.scrapers.super_scraper import SuperScraper
+import re
 import asyncio
 import datetime
 import json
@@ -47,7 +48,11 @@ app.add_middleware(
 )
 
 # Endpoints with a gzip'd response
-GZipWrapper.endpoints = ["/export/sqlite", "/export/json"]
+GZipWrapper.endpoints = [
+    "/export/sqlite",
+    "/export/json",
+    re.compile("/battle_logs/.+"),
+]
 
 # Order matters, topmost are called first
 app.add_middleware(ErrorLog)

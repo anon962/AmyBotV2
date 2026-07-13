@@ -1,4 +1,4 @@
-from math import ceil
+import re
 import loguru
 
 LOGGER = loguru.logger.bind(tags=["equip_parser"])
@@ -89,33 +89,44 @@ def _calc_fusion_stats(equip: dict):
     if equip["name_parts"]["tier"] == "Legendary":
         base_mult = None
         stat_mult = None
-        if equip["category"] in [
-            "One-handed Weapon",
-            "Two-handed Weapon",
-        ]:
+        if any(
+            re.search(patt, equip["category"])
+            for patt in [
+                r"One-handed Weapon",
+                r"Two-handed Weapon",
+            ]
+        ):
             base_mult = 15_000
             stat_mult = 20_000
         elif any(
-            x in equip["name_parts"]["type"]
-            for x in [
-                "Phase",
-                "Shade",
-                "Power",
-                "Force Shield",
+            re.search(patt, equip["name_parts"]["type"])
+            for patt in [
+                r"Phase",
+                r"Shade",
+                r"Power",
+                r"Force Shield",
             ]
         ):
             base_mult = 15_000
             stat_mult = 100_000
         elif any(
-            x in equip["name_parts"]["type"]
-            for x in [
-                "Cotton",
-                "Leather",
-                "Plate",
-                "Staff",
+            re.search(patt, equip["name_parts"]["type"])
+            for patt in [
+                r"Cotton",
+                r"Leather",
+                r"Plate",
+                r"Buckler" r".* Shield",
             ]
         ):
             base_mult = 5_000
+            stat_mult = 20_000
+        elif any(
+            re.search(patt, equip["name_parts"]["type"])
+            for patt in [
+                r"Staff",
+            ]
+        ):
+            base_mult = 25_000
             stat_mult = 20_000
 
         if base_mult and stat_mult:

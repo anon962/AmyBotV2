@@ -1,40 +1,32 @@
-import { CompleteLog } from "@/lib/logDb/schema"
 import { CombatSummary, CombatSummaryEventMap } from "@/lib/stats/combatStats"
-import { MetaSummary as MetaSummary } from "@/lib/stats/summaryStats"
+import { IndexMap } from "@/lib/stats/indexMap"
+import { MetaSummary } from "@/lib/stats/summaryStats"
 import { avg, formatNumber, sortBy } from "@/lib/utils/miscUtils"
+import { groupBy, sort, sum, ValueOf } from "myutils"
 import { useEffect, useRef } from "react"
+import { EventSummaryData } from "../eventSummary"
 import { TallyTable, TallyTableProps } from "../tallyTable"
 import { CastChart } from "./castChart"
 import { HealChart } from "./healChart"
-import { groupBy, sort, sum, ValueOf } from "myutils"
-import { EventSummaryData } from "../eventSummary"
-import { IndexMap } from "@/lib/stats/indexMap"
+import { AllSummaryStats } from "@/lib/summary"
 
-export function CombatInfo({
-    meta,
-    combat,
-    indexMap,
-}: {
-    meta: MetaSummary
-    combat: CombatSummary
-    indexMap: IndexMap
-}) {
+export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
     return (
         <div className="combat-info p-8 overflow-auto h-full flex flex-col gap-12">
             <div className="flex gap-8">
-                {CastTable(combat)}
-                {MiscTable(meta, combat)}
+                {CastTable(stats)}
+                {MiscTable(stats)}
             </div>
 
-            {OffensiveTable(combat)}
+            {OffensiveTable(stats)}
 
-            {DebuffTable(combat)}
+            {DebuffTable(stats)}
 
-            {HealTable(combat)}
+            {HealTable(stats)}
 
-            <HealChartWrapper meta={meta} combat={combat} indexMap={indexMap} />
+            <HealChartWrapper stats={stats} />
 
-            <CastChartWrapper meta={meta} combat={combat} indexMap={indexMap} />
+            <CastChartWrapper stats={stats} />
         </div>
     )
 }
@@ -44,7 +36,7 @@ type CastTableData = TallyTableProps<
     { label: string; count: number }
 >
 
-function CastTable(combat: CombatSummary) {
+function CastTable({ combat }: AllSummaryStats) {
     let rows = [] as CastTableData["rows"]
 
     for (const { label, data } of [
@@ -52,7 +44,7 @@ function CastTable(combat: CombatSummary) {
         { label: "Buffs", data: combat.buff },
         { label: "Debuffs", data: combat.debuff },
         { label: "Spells", data: combat.spell },
-        { label: "Melee Attacks", data: combat.melee },
+        { label: "Melee Attacks", data: combat.attack },
         { label: "Melee Casts", data: combat.skill },
     ]) {
         const binned = sortBy(
@@ -117,7 +109,7 @@ type OffensiveTableData = TallyTableProps<{
     critRate: number
 }>
 
-function OffensiveTable(combat: CombatSummary) {
+function OffensiveTable({ combat }: AllSummaryStats) {
     const hitData = []
     for (const k of Object.keys(combat) as Array<keyof CombatSummary>) {
         switch (k) {
@@ -139,9 +131,9 @@ function OffensiveTable(combat: CombatSummary) {
                 )
                 break
             }
-            case "melee":
+            case "attack":
                 hitData.push(
-                    ...[...groupBy(combat.melee, (x) => x.key).values()].map(
+                    ...[...groupBy(combat.attack, (x) => x.key).values()].map(
                         (xs) => {
                             const hits = xs.flatMap((x) => [
                                 x.primaryHit,
@@ -276,7 +268,7 @@ type MiscTableData = TallyTableProps<{
     value: string
 }>
 
-function MiscTable(meta: MetaSummary, combat: CombatSummary) {
+function MiscTable({ combat, meta }: AllSummaryStats) {
     const sparks = combat.spark.length
     const ponies = combat.riddlemaster.length
 
@@ -362,7 +354,7 @@ type DebuffTableData = TallyTableProps<{
     resistRate: number
 }>
 
-function DebuffTable(combat: CombatSummary) {
+function DebuffTable({ combat }: AllSummaryStats) {
     const rows: DebuffTableData["rows"] = sort(
         [...groupBy(combat.debuff, (x) => x.key).values()].map((casts) => {
             const hits = sum(casts.map((cast) => cast.hitCount))
@@ -427,7 +419,7 @@ type HealTableData = TallyTableProps<
     }
 >
 
-function HealTable(combat: CombatSummary) {
+function HealTable({ combat }: AllSummaryStats) {
     const newRow = (label: string) =>
         ({
             label,
@@ -524,15 +516,9 @@ function HealTable(combat: CombatSummary) {
     )
 }
 
-function HealChartWrapper({
-    meta,
-    combat,
-    indexMap,
-}: {
-    meta: MetaSummary
-    combat: CombatSummary
-    indexMap: IndexMap
-}) {
+function HealChartWrapper({ stats }: { stats: AllSummaryStats }) {
+    const { meta, combat, indexMap } = stats
+
     const chart = new HealChart(combat, indexMap, meta.round?.end ?? 1)
     const el = chart.render()
 
@@ -556,15 +542,9 @@ function HealChartWrapper({
     )
 }
 
-function CastChartWrapper({
-    combat,
-    meta,
-    indexMap,
-}: {
-    combat: CombatSummary
-    meta: MetaSummary
-    indexMap: IndexMap
-}) {
+function CastChartWrapper({ stats }: { stats: AllSummaryStats }) {
+    const { meta, combat, indexMap } = stats
+
     const chart = new CastChart(combat, meta, meta.round?.end ?? 1, indexMap)
     const el = chart.render()
 

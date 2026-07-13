@@ -6,51 +6,47 @@ import { range, sort, sum } from "myutils"
 import { useEffect, useRef, useState } from "react"
 import { TallyTable, TallyTableProps } from "../tallyTable"
 import { IncomeChart } from "./incomeChart"
+import { AllSummaryStats } from "@/lib/summary"
 
-export function DropInfo(props: {
-    drops: DropSummary
-    usage: ItemUsageSummary
-    finances: FinanceSummary
-    meta: MetaSummary
+export function DropInfo({
+    prices,
+    stats,
+}: {
+    stats: AllSummaryStats
     prices: Record<string, number>
 }) {
-    let staminaUsage = (props.meta.round?.end ?? 1) / 50
-    if (props.meta.battleType?.name === "Grindfest") {
+    let staminaUsage = (stats.meta.round?.end ?? 1) / 50
+    if (stats.meta.battleType?.name === "Grindfest") {
         staminaUsage += 1
     }
 
     return (
         <div className="drop-stats h-full overflow-auto flex flex-col">
             <div className="overview">
-                <CalculationPreview finances={props.finances} />
-                <EquipSummary drops={props.drops} />
+                <CalculationPreview stats={stats} />
+                <EquipSummary stats={stats} />
             </div>
 
             <hr className="my-12" />
 
             <div className="income-expense">
-                <IncomeSummaryTable drops={props.drops} prices={props.prices} />
+                <IncomeSummaryTable prices={prices} stats={stats} />
                 <UsageSummaryTable
-                    usage={props.usage}
+                    prices={prices}
                     staminaUsage={staminaUsage}
-                    prices={props.prices}
+                    stats={stats}
                 />
             </div>
 
             <hr className="my-12" />
 
-            <DropChart
-                meta={props.meta}
-                drops={props.drops}
-                usage={props.usage}
-                prices={props.prices}
-            />
+            <DropChart prices={prices} stats={stats} />
         </div>
     )
 }
 
-function CalculationPreview({ finances }: { finances: FinanceSummary }) {
-    const { profit, income, expenses } = finances
+function CalculationPreview({ stats }: { stats: AllSummaryStats }) {
+    const { profit, income, expenses } = stats.finances
 
     const profitClass = profit > 0 ? "text-green-300" : "text-red-300"
     const profitStr = (profit > 0 ? "+" : "") + formatNumber(profit) + "c"
@@ -95,16 +91,22 @@ type IncomeTable = TallyTableProps<
 >
 
 function IncomeSummaryTable({
-    drops,
     prices,
+    stats: { drops },
 }: {
-    drops: DropSummary
     prices: Record<string, number>
+    stats: AllSummaryStats
 }) {
     const rowMap = Object.values(drops.data).reduce(
         (acc, xs) => {
             const count = sum(xs.map((x) => x.count))
-            const value = sum(xs.map((x) => x.count * (prices[x.name] ?? 0)))
+            const value = sum(
+                xs.map(
+                    (x) =>
+                        x.count *
+                        (prices[x.priceKey ?? ""] ?? prices[x.name] ?? 0),
+                ),
+            )
 
             const group = drops.groups.find((grp) => grp.has(xs[0]))
             if (!group) {
@@ -187,13 +189,13 @@ type UsageTable = TallyTableProps<
 >
 
 function UsageSummaryTable({
-    usage,
     staminaUsage,
     prices,
+    stats: { usage },
 }: {
-    usage: ItemUsageSummary
     staminaUsage: number
     prices: Record<string, number>
+    stats: AllSummaryStats
 }) {
     const acc: Record<string, UsageTable["rows"][number]> = Object.fromEntries(
         usage.groups.map((grp) => [
@@ -280,15 +282,11 @@ function UsageSummaryTable({
 }
 
 function DropChart({
-    meta,
-    drops,
-    usage,
     prices,
+    stats: { meta, drops, usage },
 }: {
-    meta: MetaSummary
-    drops: DropSummary
-    usage: ItemUsageSummary
     prices: Record<string, number>
+    stats: AllSummaryStats
 }) {
     const [el, setEl] = useState<Element | null>(null)
     useEffect(() => {
@@ -318,7 +316,7 @@ function DropChart({
     return <div ref={container} className="w-full flex"></div>
 }
 
-function EquipSummary({ drops }: { drops: DropSummary }) {
+function EquipSummary({ stats: { drops } }: { stats: AllSummaryStats }) {
     const patts = ["(?:magnificent|legendary|peerless)"].map(
         (patt) => new RegExp(patt, "i"),
     )

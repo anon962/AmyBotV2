@@ -7,6 +7,7 @@ import { StrictMode } from "react"
 import { LogDetailsPane } from "./logDetailsPane"
 import { IndexMap } from "@/lib/stats/indexMap"
 import { humanizeBattleType } from "@/lib/stats/summaryStats"
+import { AllSummaryStats } from "@/lib/summary"
 
 // @todo: per round / avgs (config?)
 // @todo: new avoidance rate
@@ -18,6 +19,18 @@ import { humanizeBattleType } from "@/lib/stats/summaryStats"
 // @todo: errors instead of unknown
 // @todo: fix parsers
 // @todo: enemy cast rate
+// @todo: mob leaderboard
+//        appearance (per million)
+//        survival rate
+//        damage
+//        cast rate
+//        attack rate
+// @todo: effect blame
+// @todo: spell availability
+// @todo: damage taken
+// @todo: turns per round
+// @todo: normalize casts to per round
+// @todo: insufficient
 
 export const HvLog: RootComponent = ({}) => {
     return (
@@ -42,26 +55,25 @@ function HvLogInner() {
 
     const prices = window.prices
 
-    const meta = log ? v91.summarizeMeta(log) : null
-    const drops = log ? v91.summarizeItemDrops(log) : null
-    const usage = log ? v91.summarizeItemUsage(log) : null
-    const combat = log ? v91.summarizeCombatUsage(log) : null
-    const finances =
-        meta && drops && usage && prices
-            ? summarizeFinances(meta, drops, usage, prices)
-            : null
-    const indexMap = meta
-        ? new IndexMap(meta.turnIndices, meta.roundIndices, meta.eventCount)
-        : null
+    const s = v91.summarize(log)
+    const stats: AllSummaryStats = {
+        ...s,
+        finances: summarizeFinances(s.meta, s.drops, s.usage, prices),
+        indexMap: new IndexMap(
+            s.meta.turnIndices,
+            s.meta.roundIndices,
+            s.meta.eventCount,
+        ),
+    }
 
     const d = new Date(window.apiLog.created_at)
     const zfill = (x: number, n = 2) => x.toString().padStart(n, "0")
-    const title = `${humanizeBattleType(meta!)} - ${window.apiLog.name || "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
+    const title = `${humanizeBattleType(s.meta!)} - ${window.apiLog.name || "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
 
     return (
         <div className="w-full h-full flex flex-col overflow-hidden gap-4 p-4 pb-8">
             <div className="flex justify-between gap-4">
-                <a href="/logs" className="max-w-1/4">
+                <a href="/logs/" className="max-w-1/4">
                     Back
                 </a>
 
@@ -74,12 +86,7 @@ function HvLogInner() {
                 <LogDetailsPane
                     log={log}
                     prices={window.prices}
-                    meta={meta}
-                    drops={drops}
-                    usage={usage}
-                    combat={combat}
-                    finances={finances}
-                    indexMap={indexMap}
+                    stats={stats}
                 />
             </div>
         </div>

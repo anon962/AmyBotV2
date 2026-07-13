@@ -25,6 +25,7 @@ if __name__ == "__main__":
             host="0.0.0.0",
             port=4545,
             workers=1,
+            forwarded_allow_ips=["*"],
         )
     )
 

@@ -14,9 +14,9 @@ TMP_UPGRADE_DIR = DATA_DIR / "tmp_upgrade"
 
 def main():
     cache = scrape()
-    # search(cache)
+    search(cache)
     # scrape_statfuse(cache)
-    wts(cache)
+    # wts(cache)
 
 
 def wts(cache):
@@ -145,11 +145,30 @@ def wts(cache):
 
 
 def search(cache):
-    patt = r"Legendary.*Leather"
+    patt = r"Legendary.*Cotton Shoes"
+
+    macc = (
+        lambda eq: eq["d"]["stats"]
+        .get("misc", dict())
+        .get("Magic Accuracy", dict())
+        .get("base", 0)
+    )
+    agility = (
+        lambda eq: eq["d"]["stats"]
+        .get("Primary Attributes", dict())
+        .get("Agility", dict())
+        .get("base", 0)
+    )
 
     matched = []
     for eq in cache.values():
+        if "level" not in eq["d"]:
+            continue
+
         if eq["d"]["level"] == "Soulbound":
+            continue
+
+        if macc(eq) < 185 or agility(eq) < 185:
             continue
 
         try:
@@ -162,6 +181,8 @@ def search(cache):
             )
 
     matched.sort(key=lambda eq: eq["d"]["calculations"]["upgrade"]["average_stat"])
+
+    matched.sort(key=lambda eq: macc(eq) + agility(eq))
     for eq in matched:
         bases = [
             x["base"]
@@ -173,8 +194,10 @@ def search(cache):
         mean = statistics.mean(bases)
 
         print(
-            format(mean, ".1f"),
-            format(median, ".0f"),
+            # format(mean, ".1f"),
+            # format(median, ".0f"),
+            format(macc(eq), ".0f"),
+            format(agility(eq), ".0f"),
             # format(eq["d"]["calculations"]["upgrade"]["average_stat"], ".1f"),
             format(eq["d"]["calculations"]["upgrade"]["num_stats"]),
             eq["d"]["name"],
@@ -189,6 +212,7 @@ def search(cache):
         #     f"""=HYPERLINK("https://hentaiverse.org/equip/{eq['eid']}/{eq['key']}", "{eq['d']['name']}")""",
         #     f"""dict(eid="{eq['eid']}", key="{eq['key']}")""",
         # )
+    print(",".join([eq["eid"] for eq in matched[-20:]]))
 
 
 def scrape_statfuse(cache):

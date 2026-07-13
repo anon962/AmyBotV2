@@ -1,4 +1,5 @@
 from starlette.middleware.base import RequestResponseEndpoint
+import re
 import time
 import gzip
 from typing import Awaitable, Callable, ClassVar, Optional
@@ -75,13 +76,15 @@ class PerformanceLog(BaseHTTPMiddleware):
 class GZipWrapper(GZipMiddleware):
     """Wraps GZipMiddleware but only for specific endpoints"""
 
-    endpoints: ClassVar[list[str]] = []
+    endpoints: ClassVar[list[str | re.Pattern]] = []
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope.get("path") in self.endpoints:
-            return await super().__call__(scope, receive, send)
-        else:
-            await self.app(scope, receive, send)
+        for ep in self.endpoints:
+            if (isinstance(ep, str) and scope.get("path") == ep) or (
+                isinstance(ep, re.Pattern) and ep.fullmatch(scope.get("path"))
+            ):
+                return await super().__call__(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 class GZipRequestWare(BaseHTTPMiddleware):

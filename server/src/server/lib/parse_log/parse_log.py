@@ -92,6 +92,21 @@ def parse_logs(logs: list[str]):
         bufsize=1,
     )
 
+    def send(req: dict):
+        stdin.write(json.dumps(req) + "\n")
+        stdin.flush()
+        resp = stdout.readline()
+        try:
+            result = json.loads(resp)
+        except Exception:
+            err = stderr.readlines()
+            SERVER_LOGGER.exception(
+                f"Bad response <{resp}> <{err}> for request <{json.dumps(req)[:300]}>"
+            )
+            raise
+
+        return result
+
     data = []
     try:
         pbar = logs if len(logs) < 10 else tqdm(logs)
@@ -100,32 +115,23 @@ def parse_logs(logs: list[str]):
             stdout: IO = proc.stdout  # type: ignore
             stderr: IO = proc.stderr  # type: ignore
 
-            stdin.write(
-                json.dumps(
+            parsed = send(
+                (
                     dict(
                         type="parse",
                         logText=text,
                     )
                 )
-                + "\n"
             )
-            stdin.flush()
-            resp = stdout.readline()
-            parsed = json.loads(resp)
 
-            stdin.write(
-                json.dumps(
+            stats = send(
+                (
                     dict(
                         type="stats",
                         entries=parsed["entries"],
                     )
                 )
-                + "\n"
             )
-            stdin.flush()
-            resp = stdout.readline()
-            stats = json.loads(resp)
-
             data.append(
                 dict(
                     events=parsed["entries"],

@@ -1,28 +1,79 @@
+import path from "path"
 import { CompleteLog, LogEntry } from "./lib/logDb/schema"
 import { parseLog } from "./lib/parseLog"
 import { v91 } from "./lib/v91/v91"
+import { createWriteStream } from "fs"
+import { fileURLToPath } from "url"
 
 export {}
 
-async function main() {
-    while (true) {
-        const stdin = await readLine()
-        if (!stdin) {
-            return
-        }
+const write = (x: string) => process.stdout.write(x + "\n")
 
-        const cmd = JSON.parse(stdin)
-        switch (cmd.type) {
-            case "parse":
-                await _parseLog(cmd)
-                break
-            case "stats":
-                await _summarizeLog(cmd)
-                break
-            default:
-                console.error(process.argv)
-                throw new Error(`Unknown command ${cmd}`)
+const __file__ = fileURLToPath(import.meta.url)
+const ROOT_DIR = path.dirname(path.dirname(path.dirname(__file__)))
+const logFile = path.join(
+    // process.cwd(),
+    // "web_cli.log",
+    ROOT_DIR,
+    "data",
+    "logs",
+    "web_cli.log",
+)
+const logStream = createWriteStream(logFile, { flags: "a" })
+
+for (const level of ["log", "info", "warn", "debug", "error"] as const) {
+    const now = new Date().toISOString()
+    console[level] = (...args: unknown[]) => {
+        logStream.write(
+            `[${level.toUpperCase().padEnd(5)}] [${now}] - ` +
+                args
+                    .map((x) => {
+                        try {
+                            return JSON.stringify(x)
+                        } catch (e) {
+                            return String(x)
+                        }
+                    })
+                    .join(" ") +
+                "\n",
+        )
+    }
+}
+console.log(
+    path.join(
+        // process.cwd(),
+        ROOT_DIR,
+        "data",
+        "logs",
+        "web_cli.log",
+    ),
+)
+
+async function main() {
+    try {
+        while (true) {
+            const stdin = await readLine()
+            if (!stdin) {
+                return
+            }
+
+            const cmd = JSON.parse(stdin)
+            console.log(cmd["type"])
+            switch (cmd.type) {
+                case "parse":
+                    await _parseLog(cmd)
+                    break
+                case "stats":
+                    await _summarizeLog(cmd)
+                    break
+                default:
+                    console.error(process.argv)
+                    throw new Error(`Unknown command ${cmd}`)
+            }
         }
+    } catch (e) {
+        console.error(e)
+        throw e
     }
 }
 
@@ -34,7 +85,7 @@ async function _parseLog(opts: { logText: string; createdAt?: string }) {
 
     const { entries, versionString } = parseLog(opts.logText, createdAtDate)
 
-    console.log(
+    write(
         JSON.stringify({
             entries,
             versionString,
@@ -58,10 +109,7 @@ async function _summarizeLog(opts: {
         entries: opts.entries,
     }
 
-    const meta = v91.summarizeMeta(log)
-    const drops = v91.summarizeItemDrops(log)
-    const usage = v91.summarizeItemUsage(log)
-    const combat = v91.summarizeCombatUsage(log)
+    const { meta, drops, usage, combat } = v91.summarize(log)
     // const finances =
     //     meta && drops && usage && prices
     //         ? summarizeFinances(meta, drops, usage, prices)
@@ -70,7 +118,7 @@ async function _summarizeLog(opts: {
     //     ? new IndexMap(meta.turnIndices, meta.roundIndices, meta.eventCount)
     //     : null
 
-    console.log(
+    write(
         JSON.stringify({
             meta,
             drops,

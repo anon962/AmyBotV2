@@ -138,7 +138,7 @@ def parse_post_date(text: str) -> float:
         pass
 
     try:
-        match = re.fullmatch(r"Yesterday, (\d{2}):(\d{2})", text)
+        match = re.fullmatch(r"Today, (\d{2}):(\d{2})", text)
         assert match is not None
 
         vals = match.groups()

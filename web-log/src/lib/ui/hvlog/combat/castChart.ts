@@ -41,7 +41,7 @@ export class CastChart {
             { label: "Buffs", data: combat.buff },
             { label: "Debuffs", data: combat.debuff },
             { label: "Spells", data: combat.spell },
-            { label: "Melee Attacks", data: combat.melee },
+            { label: "Melee Attacks", data: combat.attack },
             { label: "Melee Casts", data: combat.skill },
         ]) {
             toPush[label] = data.map((x) => ({

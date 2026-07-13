@@ -13,7 +13,7 @@ const Float = (name: string) => Group(name, "\\d+(?:\\.\\d*)?")
 const Mult = (...args: string[]) => Group("multiplier_type", args.join("|"))
 const Num = (name: string) => Group(name, "\\d+?")
 const Word = (name: string) => Group(name, "[\\w\\s\\-]+")
-const Words = (name: string) => Group(name, "[\\w\\s\\- ]+")
+const Words = (name: string) => Group(name, "[\\w\\s\\- ]+?")
 const Monster = () => Group("monster", "[\\w\\s\\-+]+") // "New Game +" is a valid monster name
 
 const EnemySpell = `${Monster()} ${Group(
@@ -21,29 +21,107 @@ const EnemySpell = `${Monster()} ${Group(
     "casts|uses",
 )} ${Words("spell")}`
 
+const CritMult = () => `(?:${Num("crit_mult")}x-)?`
+
+// @todo: override order and frequency order
 // prettier-ignore
 const PARSERS = {
-    // Actions
+    P_CAST: new EventParser(
+        "P_CAST",
+        `You cast ${Words("spell")}\\.`,
+        { spell: t("string") }
+    ),
     // Erling Braut Haaland was hit for 94426 Dark damage
     // Erling Braut Haaland was crit for 200632 Dark damage
-    PLAYER_ATTACK: new EventParser(
-        "PLAYER_ATTACK",
-        `${Monster()}(?: resists, and)? was ${Mult("hit", "crit", "glanced")} for ${Num("value")} (?:${Word("damage_type")} )?damage\\.?`,
+    P_HIT: new EventParser(
+        "P_HIT",
+        `${Monster()}(?:(${Group('resist', ' resists, and')}))? was ${Mult("hit", "crit", "glanced")} for ${Num("value")} (?:${Word("damage_type")} )?damage\\.?`,
         {
             monster: t("string"),
+            resist: t("boolean"),
             multiplier_type: t("string"),
             damage_type: t("string").optional(),
             value: t("number"),
         }
     ),
+    P_SPELL_MISS: new EventParser(
+        "P_SPELL_MISS",
+        `${Monster()} deftly evades your spell.`,
+        {
+            monster: t("string")
+        }
+    ),
+    P_SPELL_ABSORB: new EventParser(
+        "P_ABSORB",
+        `${Monster()} gets hit, but the spell is absorbed\\.`,
+        {
+            monster: t("string"),
+        }
+    ),
+    P_DEBUFF_HIT: new EventParser(
+        "P_DEBUFF_HIT",
+        `${Monster()} gains the effect ${Words("name")}\\.`,
+        {
+            monster: t("string"),
+            name: t("string"),
+        }
+    ),
+    // Nana Morse partially resists the effects of your spell.
+    P_DEBUFF_RESIST: new EventParser(
+        "P_DEBUFF_RESIST",
+        `${Monster()} partially resists the effects of your spell\\.`,
+        {
+            monster: t("string")
+        }
+    ),
+    P_DEBUFF_MISS: new EventParser(
+        "P_DEBUFF_MISS",
+        `${Monster()} resists your spell\\.`,
+        {
+            monster: t("string"),
+        }
+    ),
+    P_DEBUFF_EXPIRE: new EventParser(
+        "P_DEBUFF_EXPIRE",
+        `The effect ${Words("effect")} on ${Monster()} has worn off\\.`,
+        {
+            effect: t("string"),
+            monster: t("string"),
+        }
+    ),
+    P_BUFF: new EventParser(
+        "P_BUFF_EFFECT",
+        `You gain the effect ${Words("effect")}\\.`,
+        { effect: t("string") }
+    ),
+    P_ITEM_OR_SKILL: new EventParser(
+        "P_ITEM_OR_SKILL",
+        `You use ${Words("name")}\\.`,
+        {
+            name: t("string"),
+        }
+    ),
+    // You 2x-crit Rippling Ophelia, which partially parries, causing 60212 points of Void damage.
+    P_ATTACK: new EventParser(
+        "P_ATTACK",
+        `You ${CritMult()}${Mult("hit", "crit", "glance")} ${Monster()},(?:${Group("parry", " which partially parries,")})? causing ${Num("value")} points of ${Word("damage_type")} damage\\.`,
+        {
+            crit_mult: t("number").optional(),
+            multiplier_type: t('string'),
+            monster: t("string"),
+            parry: t("boolean").optional(),
+            value: t("number"),
+            damage_type: t("string"),
+        }
+    ),
     // Arcane Blow glances Ikuta Minami, which partially parries, causing 1246 points of Crushing damage
     // Arcane Blow glances Tryuu, causing 2879 points of Crushing damage.
     // Dark Strike hits Tryuu, causing 822 additional points of Dark damage.
-    PLAYER_ATTACK_2: new EventParser(
-        "PLAYER_ATTACK_2",
-        `${Words("spell")} ${Mult("hits", "glances")} ${Monster()}, (?:${Group("parry", "which partially parries, ")})?causing ${Num("value")} (?:additional )?points of (?:${Word("damage_type")} )?damage\\.`,
+    P_NAMED_HIT: new EventParser(
+        "P_NAMED_HIT",
+        `${Words("name")} ${Mult("hits", "glances")} ${Monster()}, (?:${Group("parry", "which partially parries, ")})?causing ${Num("value")} (?:additional )?points of (?:${Word("damage_type")} )?damage\\.`,
         {
-            spell: t("string"),
+            name: t("string"),
             multiplier_type: t("string"),
             monster: t("string"),
             parry: t("boolean").optional(),
@@ -51,39 +129,30 @@ const PARSERS = {
             damage_type: t("string").optional(),
         }
     ),
-    PLAYER_ATTACK_3: new EventParser(
-        "PLAYER_ATTACK_3",
-        `${Words("spell")} hits ${Monster()} for ${Num("value")} damage.`,
+    P_NAMED_HIT_2: new EventParser(
+        "P_NAMED_HIT_2",
+        `${Words("name")} hits ${Monster()} for ${Num("value")} damage.`,
         {
-            spell: t("string"),
+            name: t("string"),
             monster: t("string"),
             value: t("number"),
         }
     ),
-    PLAYER_ITEM: new EventParser(
-        "PLAYER_ITEM",
-        `You use ${Words("item")}\\.`,
+    P_MELEE_PARRY: new EventParser(
+        "P_MELEE_PARRY",
+        `${Monster()} ${Mult("parries")} your attack\\.`,
         {
-            item: t("string"),
-        }
-    ),
-    PLAYER_SKILL: new EventParser(
-        "PLAYER_SKILL",
-        `You cast ${Words("spell")}\\.`,
-        { spell: t("string") }
-    ),
-    PLAYER_MELEE: new EventParser(
-        "PLAYER_MELEE",
-        `You ${Mult("hit", "crit")} ${Monster()} for ${Num("value")} ${Word("damage_type")} damage\\.`,
-        {
-            multiplier_type: t('string'),
             monster: t("string"),
-            value: t("number"),
-            damage_type: t("string"),
+            multiplier_type: t("string"),
         }
     ),
-    PLAYER_COUNTER: new EventParser(
-        "PLAYER_COUNTER",
+    P_MELEE_MISS: new EventParser(
+        "P_MELEE_MISS",
+        `Your attack misses its mark\\.`,
+        {}
+    ),
+    P_COUNTER: new EventParser(
+        "P_COUNTER",
         `You counter ${Monster()} for ${Num("value")} points of ${Word("damage_type")} damage\\.`,
         {
             monster: t("string"),
@@ -91,23 +160,36 @@ const PARSERS = {
             damage_type: t("string"),
         }
     ),
-    PLAYER_OFFHAND: new EventParser(
-        "PLAYER_OFFHAND",
-        `Your offhand ${Mult("hits", "crits")} ${Monster()} for ${Num("value")} ${Word("damage_type")} damage\\.`,
+    P_OFFHAND: new EventParser(
+        "P_OFFHAND",
+        `Your offhand attack ${CritMult()}${Mult("hits", "crits")} ${Monster()}, causing ${Num("value")} points of ${Word("damage_type")} damage\\.`,
         {
+            crit_mult: t("number").optional(),
             multiplier_type: t('string'),
             monster: t("string"),
             value: t("number"),
             damage_type: t("string"),
         }
     ),
-    PLAYER_SPELL_ABSORBED: new EventParser(
-        "PLAYER_SPELL_ABSORBED",
-        `Your spell is absorbed\\.`,
+    P_CD_EXPIRE: new EventParser(
+        "P_CD_EXPIRE",
+        `Cooldown expired for ${Words("spell")}`,
+        {
+            spell: t("string"),
+        }
+    ),
+    P_STANCE_START: new EventParser(
+        "P_STANCE_START",
+        `Spirit Stance Engaged`,
         {}
     ),
-    PLAYER_SPIKE_SHIELD: new EventParser(
-        "PLAYER_SPIKE_SHIELD",
+    P_STANCE_END: new EventParser(
+        "P_STANCE_END",
+        `Spirit Stance Exhausted`,
+        {}
+    ),
+    P_SPIKE_SHIELD: new EventParser(
+        "P_SPIKE_SHIELD",
         `Your spike shield hits ${Monster()} for ${Num("value")} (?:points of )?(?:${Word("damage_type")} )?damage\\.?`,
         {
             monster: t("string"),
@@ -115,20 +197,46 @@ const PARSERS = {
             value: t("number"),
         }
     ),
-    SPIRIT_STANCE_START: new EventParser(
-        "SPIRIT_STANCE_START",
-        `Spirit Stance Engaged`,
-        {}
+    P_EXPLOSION: new EventParser(
+        "P_EXPLOSION",
+        `${Words('explosion')} explodes for ${Num('value')} ${Word("type")} damage`,
+        {
+            explosion: t('string'),
+            value: t("number"),
+            type: t("string"),
+        }
     ),
-    SPIRIT_STANCE_END: new EventParser(
-        "SPIRIT_STANCE_END",
-        `Spirit Stance Exhausted`,
-        {}
+    P_CURE_RESTORE: new EventParser(
+        "P_CURE_RESTORE",
+        `You are healed for ${Num("value")} Health Points\\.`,
+        {
+            value: t("number"),
+        }
     ),
+    P_ITEM_RESTORE: new EventParser(
+        "P_ITEM_RESTORE",
+        `Recovered ${Num("value")} points of ${Word("type")}\\.`,
+        { value: t("number"), type: t("string") }
+    ),
+
+    // Trying A Margherita Pizza hits you, causing 874 points of Piercing damage.
     // Myth Android glances you, causing 466 points of Slashing damage.
-    ENEMY_BASIC: new EventParser(
-        "ENEMY_BASIC",
-        `${Monster()} ${Mult("hits", "crits", "glances")} you(?:,(?: causing)?|${Group("parry", "; you partially parry the attack, and take")}|${Group("block", "; you partially block the attack, and take")}) ${Num("value")} points of ${Word("damage_type")} damage\\.`,
+    E_ATTACK: new EventParser(
+        "E_ATTACK",
+        `${Monster()} ${Mult("hits", "crits", "glances")} you, causing ${Num("value")} points of ${Word("damage_type")} damage\\.`,
+        {
+            monster: t("string"),
+            multiplier_type: t("string"),
+            value: t("number"),
+            damage_type: t("string"),
+        }
+    ),
+    // Kazooie glances you; you partially block and partially parry the attack, and take 103 points of Piercing damage.
+    // Eosinophils crits you; you partially parry the attack, and take 1083 points of Piercing damage.
+    // Eosinophils crits you; you partially block the attack, and take 1185 points of Piercing damage.
+    E_ATTACK_PARTIAL: new EventParser(
+        "E_ATTACK_PARTIAL",
+        `${Monster()} ${Mult("hits", "crits", "glances")} you; you(${Group("block", " partially block")})?(?: and)?(${Group("parry", " partially parry")})? the attack, and take ${Num("value")} points of ${Word("damage_type")} damage\\.`,
         {
             monster: t("string"),
             multiplier_type: t("string"),
@@ -138,50 +246,46 @@ const PARSERS = {
             damage_type: t("string"),
         }
     ),
-    ENEMY_EVADE: new EventParser(
-        "ENEMY_EVADE",
-        `${Monster()} evades your spell.`,
+    // You partially block and parry the attack from Peerlesssss2 Katana.
+    // You block and partially parry the attack from Runick Fountain.
+    E_ATTACK_FAIL: new EventParser(
+        "E_ATTACK_FAIL",
+        `You (?:${Group("partial_block", "partially ")})?block and (?:${Group("partial_parry", "partially ")})?parry the attack from ${Monster()}`,
         {
-            monster: t("string")
+            partial_parry: t("boolean").optional(),
+            partial_block: t("boolean").optional(),
         }
     ),
-    ENEMY_MISS: new EventParser(
-        "ENEMY_MISS",
-        `${Monster()} misses the attack against you.`,
+    E_MISS: new EventParser(
+        "E_MISS",
+        `You (?:${Group("partial", "partially ")})?${Mult("parry", "block")} the attack from ${Monster()}\\.`,
         {
-            monster: t("string")
-        }
-    ),
-    ENEMY_MISS_2: new EventParser(
-        "ENEMY_MISS_2",
-        `You ${Mult("evade", "parry")} the attack from ${Monster()}\\.`,
-        {
+            partial: t("boolean").optional(),
             multiplier_type: t("string"),
             monster: t("string"),
         }
     ),
-    ENEMY_MISS_3: new EventParser(
-        "ENEMY_MISS_3",
-        `${Monster()} vigorously whiffs at a shadow, missing you completely.`,
+    E_MISS_2: new EventParser(
+        "E_MISS_2",
+        `${Monster()} vigorously whiffs at a shadow, missing you completely\\.`,
         {
             monster: t("string"),
         }
     ),
-    ENEMY_MISS_4: new EventParser(
-        "ENEMY_MISS_4",
-        `You parry the attack.`,
+    E_MISS_3: new EventParser(
+        "E_MISS_3",
+        `You parry the attack\\.`,
         {}
     ),
-    // You partially block and parry the attack from Let Madvvv Eat More.
-    ENEMY_MISS_5: new EventParser(
-        "ENEMY_MISS_5",
-        `You partially block and parry the attack from ${Monster()}.`,
+    E_MISS_4: new EventParser(
+        "E_MISS_4",
+        `You evade the attack from ${Monster()}\\.`,
         {
             monster: t("string"),
         }
     ),
-    ENEMY_SKILL_ABSORB: new EventParser(
-        "ENEMY_SKILL_ABSORB",
+    E_SKILL_ABSORB: new EventParser(
+        "E_SKILL_ABSORB",
         `${EnemySpell}, but it is ${Mult("absorb")}ed\\. You gain ${Word("mp")} points of mana.`,
         {
             monster: t("string"),
@@ -191,8 +295,8 @@ const PARSERS = {
             mp: t("number"),
         }
     ),
-    ENEMY_SKILL_MISS: new EventParser(
-        "ENEMY_SKILL_MISS",
+    E_SKILL_MISS: new EventParser(
+        "E_SKILL_MISS",
         `${EnemySpell} in the general direction of a shadow, missing you completely.`,
         {
             monster: t("string"),
@@ -200,8 +304,8 @@ const PARSERS = {
             spell: t("string"),
         }
     ),
-    ENEMY_SKILL_MISS_2: new EventParser(
-        "ENEMY_SKILL_MISS_2",
+    E_SKILL_MISS_2: new EventParser(
+        "E_SKILL_MISS_2",
         `${EnemySpell}, but misses the attack\\.`,
         {
             monster: t("string"),
@@ -210,8 +314,8 @@ const PARSERS = {
         }
     ),
     // P-killer casts kore ha bokuno oinarisanda, which glances! You resist the attack, and take 1062 Holy damage.
-    ENEMY_SKILL_GLANCE: new EventParser(
-        "ENEMY_SKILL_GLANCE",
+    E_SKILL_GLANCE: new EventParser(
+        "E_SKILL_GLANCE",
         `${EnemySpell}, which ${Mult("glances", "crits", "hits")}! You (?:${Group("resist", "resist the attack, and ")})?(?:${Group("parry", "partially parry the attack, and ")})?take ${Num("value")} ${Word("damage_type")} damage.`,
         {
             monster: t("string"),
@@ -224,26 +328,8 @@ const PARSERS = {
             damage_type: t("string"),
         }
     ),
-    ENEMY_PARRY: new EventParser(
-        "ENEMY_PARRY",
-        `${Monster()} ${Mult("parries")} your attack.`,
-        {
-            monster: t("string"),
-            multiplier_type: t("string"),
-        }
-    ),
-    ENEMY_DODGE: new EventParser(
-        "ENEMY_DODGE",
-        `Your attack misses its mark\\.`,
-        {}
-    ),
 
     // Effects
-    PLAYER_BUFF: new EventParser(
-        "PLAYER_BUFF",
-        `You gain the effect ${Words("effect")}\\.`,
-        { effect: t("string") }
-    ),
     RIDDLE_RESTORE: new EventParser(
         "RIDDLE_RESTORE",
         `Time Bonus: Recovered ${Num("hp")} HP, ${Num("mp")} MP and ${Num("sp")} SP\\.`,
@@ -262,18 +348,6 @@ const PARSERS = {
             type: t("string"),
         }
     ),
-    ITEM_RESTORE: new EventParser(
-        "ITEM_RESTORE",
-        `Recovered ${Num("value")} points of ${Word("type")}\\.`,
-        { value: t("number"), type: t("string") }
-    ),
-    CURE_RESTORE: new EventParser(
-        "CURE_RESTORE",
-        `You are healed for ${Num("value")} Health Points\\.`,
-        {
-            value: t("number"),
-        }
-    ),
 
     SPIRIT_SHIELD: new EventParser(
         "SPIRIT_SHIELD",
@@ -285,7 +359,7 @@ const PARSERS = {
     ),
     SPARK_TRIGGER: new EventParser(
         "SPARK_TRIGGER",
-        `Your Spark of Life restores you from the brink of defeat\\.`,
+        `Spark of Life restores you from the brink of defeat!`,
         {}
     ),
     DISPEL: new EventParser(
@@ -295,53 +369,14 @@ const PARSERS = {
             effect: t("string"),
         }
     ),
-    COOLDOWN_EXPIRE: new EventParser(
-        "COOLDOWN_EXPIRE",
-        `Cooldown expired for ${Words("spell")}`,
-        {
-            spell: t("string"),
-        }
-    ),
-    BUFF_EXPIRE: new EventParser(
-        "DEBUFF_EXPIRE",
-        `The effect ${Words("effect")} has worn off\\.`,
+    EFFECT_EXPIRE: new EventParser(
+        "EFFECT_EXPIRE",
+        `The effect ${Words("effect")} (?:on ${Monster()} )?has worn off\\.`,
         {
             effect: t("string"),
+            monster: t("string").optional()
         }
     ),
-    RESIST: new EventParser(
-        "RESIST",
-        `${Monster()} resists your spell\\.`,
-        {
-            monster: t("string"),
-        }
-    ),
-    DEBUFF: new EventParser(
-        "DEBUFF",
-        `${Monster()} gains the effect ${Words("name")}\\.`,
-        {
-            monster: t("string"),
-            name: t("string"),
-        }
-    ),
-    DEBUFF_EXPIRE: new EventParser(
-        "DEBUFF_EXPIRE",
-        `The effect ${Words("effect")} on ${Monster()} has worn off\\.`,
-        {
-            effect: t("string"),
-            monster: t("string"),
-        }
-    ),
-    EXPLOSION: new EventParser(
-        "EXPLOSION",
-        `${Words('explosion')} explodes for ${Num('value')} ${Word("type")} damage`,
-        {
-            explosion: t('string'),
-            value: t("number"),
-            type: t("string"),
-        }
-    ),
-
     // Info
     ROUND_START: new EventParser(
         "ROUND_START",
@@ -380,7 +415,7 @@ const PARSERS = {
     ),
     MONSTER_DEATH: new EventParser(
         "MONSTER_DEATH",
-        `^(?!you)${Monster()} has been defeated\\.$`,
+        `^(?!You)${Monster()} has been defeated\\.$`,
         {
             monster: t("string"),
         }
@@ -525,14 +560,14 @@ export const _ALL_PARSERS = Object.values(PARSERS)
 // Run most likely parsers first
 const parserFrequency = {
     DEBUFF: 13619,
-    ENEMY_MISS: 11264,
-    PLAYER_ATTACK: 10311,
-    PLAYER_ATTACK_2: 10311,
+    E_MISS: 11264,
+    P_ATTACK: 10311,
+    P_ATTACK_2: 10311,
     SPAWN: 8383,
     MONSTER_DEATH: 8383,
-    PLAYER_MELEE: 6326,
-    PLAYER_SKILL: 6326,
-    ENEMY_BASIC: 5235,
+    P_MELEE: 6326,
+    P_SKILL: 6326,
+    E_BASIC: 5235,
     DROP: 4580,
     EFFECT_RESTORE: 4316,
     COOLDOWN_EXPIRE: 2065,
@@ -541,26 +576,26 @@ const parserFrequency = {
     ROUND_END: 1000,
     EXPERIENCE: 1000,
     CURE_RESTORE: 958,
-    ENEMY_MISS_2: 851,
-    ENEMY_MISS_3: 851,
-    ENEMY_SKILL_MISS: 851,
-    ENEMY_SKILL_MISS_2: 851,
-    PLAYER_BUFF: 640,
+    E_MISS_2: 851,
+    E_MISS_3: 851,
+    E_SKILL_MISS: 851,
+    E_SKILL_MISS_2: 851,
+    P_BUFF: 640,
     RESIST: 558,
-    PLAYER_ITEM: 465,
+    P_ITEM: 465,
     ITEM_RESTORE: 413,
-    ENEMY_SKILL_SUCCESS: 374,
+    E_SKILL_SUCCESS: 374,
     DEBUFF_EXPIRE: 125,
     AUTO_SELL: 117,
     DISPEL: 96,
     SPARK_TRIGGER: 81,
     PROFICIENCY: 29,
-    ENEMY_SKILL_ABSORB: 26,
+    E_ABSORB: 26,
     RIDDLE_MASTER: 14,
     RIDDLE_RESTORE: 14,
     GEM: 1,
     CREDITS: 1,
-    PLAYER_SPIKE_SHIELD: 1,
+    P_SPIKE_SHIELD: 1,
     EXPLOSION: 1,
 } as Record<string, number>
 
@@ -572,10 +607,3 @@ _ALL_PARSERS
     .reverse()
 
 type _P = typeof PARSERS
-
-export function _isEventFrom<TParser extends ValueOf<_P>>(
-    event: any,
-    parser: TParser,
-): event is v91.HvEventMap[TParser["name"]] {
-    return event?.event_type === parser.name
-}

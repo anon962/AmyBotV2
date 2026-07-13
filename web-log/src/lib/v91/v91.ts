@@ -1,15 +1,9 @@
-import { enumerate, findNext, range } from "myutils"
-import { EventGrammar } from "../eventGrammar"
+import { findNext, sort, zip } from "myutils"
+import { EventGrammar, filterEvents, takeEvents } from "../eventGrammar"
 import { CompleteLog } from "../logDb/schema"
-import {
-    CombatSummaryEventMap,
-    summarizeCombatUsage,
-} from "../stats/combatStats"
 import { summarizeItemDrops } from "../stats/dropStats"
 import { summarizeItemUsage } from "../stats/itemUsageStats"
-import { parseBattleType } from "../stats/summaryStats"
-import { filterEvents } from "../eventGrammar"
-import { MetaSummary } from "../stats/summaryStats"
+import { MetaSummary, parseBattleType } from "../stats/summaryStats"
 import {
     BUBBLE_VASE,
     CONSUMABLES,
@@ -22,37 +16,42 @@ import {
     TROPHIES,
 } from "../ui/constants"
 import { InferCollectionType } from "../utils/typeUtils"
-import { _ALL_PARSERS, _isEventFrom, v91 as parsers } from "./_parsers"
+import { _ALL_PARSERS, v91 as parsers } from "./_parsers"
+import { _summarizeCombatUsage } from "./_summarizeCombatUsage"
 
 export const v91 = {
     ALL_PARSERS: _ALL_PARSERS,
-    isEventFrom: _isEventFrom,
+    summarize: (log: CompleteLog<parsers.HvEvent>) => {
+        const partition = partitionLog(log)
 
-    summarizeMeta: _summarizeMeta,
-
-    summarizeItemUsage: (log: CompleteLog<parsers.HvEvent>) => {
-        return summarizeItemUsage(
-            log,
-            (ev) =>
-                ev.event_type === "PLAYER_ITEM"
-                    ? { name: ev.item, count: 1 }
-                    : null,
-            [
-                { name: "Gum & Vase", items: BUBBLE_VASE },
-                { name: "Scrolls", items: SCROLLS },
-                { name: "Health Items", items: HEALTH_ITEMS },
-                { name: "Mana Items", items: MANA_ITEMS },
-                { name: "Spirit Items", items: SPIRIT_ITEMS },
-                { name: "Last Elixir", items: new Set(["Last Elixir"]) },
-            ],
-        )
+        return {
+            meta: _summarizeMeta(log, partition),
+            drops: _summarizeItemDrops(log),
+            usage: summarizeItemUsage(
+                log,
+                (ev) =>
+                    // @todo
+                    ev.event_type === "P_ITEM_OR_SKILL"
+                        ? { name: ev.name, count: 1 }
+                        : null,
+                [
+                    { name: "Gum & Vase", items: BUBBLE_VASE },
+                    { name: "Scrolls", items: SCROLLS },
+                    { name: "Health Items", items: HEALTH_ITEMS },
+                    { name: "Mana Items", items: MANA_ITEMS },
+                    { name: "Spirit Items", items: SPIRIT_ITEMS },
+                    { name: "Last Elixir", items: new Set(["Last Elixir"]) },
+                ],
+            ),
+            combat: _summarizeCombatUsage(partition),
+        }
     },
-
-    summarizeItemDrops: _summarizeItemDrops,
-    summarizeCombatUsage: _summarizeCombatUsage,
 }
 
-function _summarizeMeta(log: CompleteLog<parsers.HvEvent>): MetaSummary {
+function _summarizeMeta(
+    log: CompleteLog<parsers.HvEvent>,
+    partition: v91.LogPartition,
+): MetaSummary {
     const completionType = getCompletionType()
     const {
         battleType,
@@ -75,8 +74,8 @@ function _summarizeMeta(log: CompleteLog<parsers.HvEvent>): MetaSummary {
     }
 
     function getBattleType(completionType: MetaSummary["completionType"]) {
-        const starts = filterEvents(log, ["ROUND_START"])
-        const ends = filterEvents(log, ["ROUND_END"])
+        const starts = filterEvents(log.entries, ["ROUND_START"])
+        const ends = filterEvents(log.entries, ["ROUND_END"])
 
         const battleType = starts[0]?.battle_type
             ? parseBattleType(starts[0].battle_type)
@@ -114,43 +113,49 @@ function _summarizeMeta(log: CompleteLog<parsers.HvEvent>): MetaSummary {
     }
 
     function getTurnIndices() {
-        const evs = filterEvents(log, [
-            "PLAYER_ATTACK",
-            "PLAYER_SKILL",
-            "PLAYER_ITEM",
-            "PLAYER_MELEE",
-            "SPIRIT_STANCE_START",
-        ])
-
-        return evs.flatMap((ev) => {
-            // Most player actions fall under PLAYER_SKILLs like "you cast blah"
-            // Exception to this is a melee attacks, which results in multiple lines like
-            //    Arcane Blow hits blah for 12345 blah damage
-            //    Void Strike hits blah for 12345 blah damage
-            // So need to check if its a melee attack and only count it once
-            if (
-                ev.event_type === "PLAYER_ATTACK" &&
-                ev.spell !== "Arcane Blow"
-            ) {
-                return []
-            }
-
-            return [ev.logIndex]
-        })
-    }
-
-    function getRoundIndices() {
-        return filterEvents(log, ["ROUND_START"]).reduce(
-            (acc, ev) => {
-                acc[ev.current ?? 1] = ev.logIndex
-                return acc
-            },
-            {} as Record<number, number>,
+        return sort(
+            (
+                [
+                    "cast",
+                    "item",
+                    "attack",
+                    "skill",
+                    "stance",
+                    // "unknown",
+                    // "start",
+                    // "end",
+                    // "enemy",
+                    // "hit",
+                ] as const
+            ).flatMap((key) => partition[key].map((seq) => seq[0].logIdx)),
+            (x) => x,
         )
     }
 
+    function getRoundIndices() {
+        return partition.start
+            .flatMap((seq) =>
+                seq.map(({ logIdx, event }) => ({
+                    logIdx,
+                    roundIdx:
+                        (
+                            event as parsers.HvEvent & {
+                                event_type: "ROUND_START"
+                            }
+                        ).current ?? 1,
+                })),
+            )
+            .reduce(
+                (acc, x) => {
+                    acc[x.roundIdx] = x.logIdx
+                    return acc
+                },
+                {} as Record<number, number>,
+            )
+    }
+
     function getCompletionType(): MetaSummary["completionType"] {
-        const evs = filterEvents(log, null)
+        const evs = filterEvents(log.entries, null)
 
         // Find ROUND_END
         const endMarkers = new Set(["ROUND_END", "DEFEAT", "FLEE"] as const)
@@ -191,19 +196,18 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                             isEquip: false,
                         } as const,
                     ]
-                    if (ev.item2 && ev.value2) {
-                        xs.push({
-                            name: ev.item2,
-                            count: ev.value2,
-                            isEquip: false,
-                        } as const)
-                    }
+                    xs.push({
+                        name: "Credits",
+                        count: ev.credits,
+                        isEquip: false,
+                    } as const)
                     return xs
                 }
                 case "AUTO_SELL": {
                     return [
                         {
                             name: "autosell",
+                            priceKey: "Credits",
                             count: ev.value,
                             isEquip: false,
                         },
@@ -324,17 +328,11 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 if (m) {
                     count = parseInt(m[1])
                     name = m[2]
-                    return [name, count]
+                    return [name, count] as const
                 } else {
                     return null
                 }
             }
-
-            // function getEquipValue(name: string) {
-            //     return /(?:peerless|legendary|magnificent)/i.test(name)
-            //         ? ("good" as const)
-            //         : ("yes" as const)
-            // }
         },
         [
             { name: "Artifacts", items: new Set(["Precursor Artifact"]) },
@@ -357,449 +355,283 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
     )
 }
 
-function _summarizeCombatUsage(log: CompleteLog<parsers.HvEvent>) {
-    return summarizeCombatUsage(log, {
-        spell: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "cast",
-            effectRef: "offense",
-            mapping: (root, effects) => {
-                const hits = effects.map((grp) => {
-                    const attack = grp.find(
-                        (ev) => ev.event_type === "PLAYER_ATTACK",
-                    )
-                    const miss = grp.find(
-                        (ev) => ev.event_type === "ENEMY_PARRY",
-                    )
-                    const death = grp.find(
-                        (ev) => ev.event_type === "MONSTER_DEATH",
-                    )
-                    return {
-                        value: attack?.value ?? 0,
-                        miss: !!miss,
-                        kill: !!death,
-                        crit:
-                            attack?.multiplier_type === "crits" ||
-                            attack?.multiplier_type === "blasts",
-                    }
-                })
+function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
+    const actionKeys = [
+        "cast",
+        "item",
+        "attack",
+        "skill",
+        "stance",
+        // "start",
+        // "end",
+        // "enemy",
+        // "hit",
+    ] as const
 
-                return [
-                    {
-                        key: (root as parsers.HvEventMap["PLAYER_SKILL"]).spell,
-                        hits,
-                    },
-                ]
-            },
+    const partition = actionKeys.reduce(
+        (acc, k) => {
+            // @ts-ignore
+            acc[k] = []
+            return acc
         },
-        heal: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "supportiveCast",
-            effectRef: "supportive",
-            mapping: (r, effects) => {
-                const root = r as parsers.HvEventMap[
-                    | "PLAYER_SKILL"
-                    | "PLAYER_ITEM"]
+        {
+            start: [],
+            end: [],
+            unknown: [],
+        } as any as v91.LogPartition,
+    )
 
-                if (effects[0][0].event_type === "PLAYER_BUFF") {
-                    return []
-                }
+    const pushSequencedEvents = (
+        actionKey: keyof v91.LogPartition,
+        logIdx: number,
+        rootRef: any,
+    ) => {
+        const result = takeEvents(ACTION_GRAMMAR, log.entries, logIdx, rootRef)
+        if (!result[0]) {
+            return null
+        }
 
-                const heal = effects
-                    .flatMap((x) => x)
-                    .reduce(
-                        (acc, x) => {
-                            let type = ""
-                            let value = 0
-                            switch (x.event_type) {
-                                case "CURE_RESTORE":
-                                    type = "health"
-                                    value = x.value
-                                    break
-                                case "ITEM_RESTORE":
-                                    type = x.type
-                                    value = x.value
-                                    break
-                            }
+        const seq = zip(...result).map(([event, logIdx]) => ({
+            event: event as any,
+            logIdx,
+        })) as PartitionSequence<any, any>
 
-                            if (!(type in acc)) {
-                                // Channeling
-                                // console.error(
-                                //     "Unknown heal effect from supportive cast",
-                                //     x,
-                                //     cast,
-                                //     effects
-                                // )
-                                return acc
-                            }
+        //  @ts-ignore
+        partition[actionKey].push(seq)
+        return seq
+    }
 
-                            ;(acc as any)[type] += value
-                            return acc
-                        },
-                        { health: 0, magic: 0, spirit: 0 },
-                    )
+    for (let logIdx = 0; logIdx < log.entries.length; logIdx += 1) {
+        let seq = null
+        let _ = null
+        for (const actionKey of actionKeys) {
+            seq = pushSequencedEvents(actionKey, logIdx, [
+                { refs: [actionKey] },
+                { refs: ["enemy"] },
+            ])
+            if (seq) {
+                break
+            }
+        }
 
-                if (root.event_type === "PLAYER_SKILL") {
-                    return [
-                        {
-                            key: root.spell,
-                            type: "spell",
-                            ...heal,
-                        },
-                    ]
-                } else {
-                    return [
-                        {
-                            key: root.item,
-                            type: "item",
-                            ...heal,
-                        },
-                    ]
-                }
-            },
-        },
-        passiveHeal: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "passiveHeal",
-            effectRef: null,
-            mapping: (root, effects) => {
-                switch (root.event_type) {
-                    case "EFFECT_RESTORE":
-                        return [
-                            {
-                                key: root.effect,
-                                health: 0,
-                                magic: 0,
-                                spirit: 0,
-                                [root.type]: root.value,
-                            },
-                        ]
-                    case "RIDDLE_RESTORE":
-                        return [
-                            {
-                                key: "Riddlemaster",
-                                health: root.hp,
-                                magic: root.mp,
-                                spirit: root.sp,
-                            },
-                        ]
-                    default:
-                        console.error("Unexpected root event", root)
-                        return []
-                }
-            },
-        },
-        debuff: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "cast",
-            effectRef: "debuff",
-            mapping: (root, effects) => {
-                return [
-                    {
-                        key: (root as parsers.HvEventMap["PLAYER_SKILL"]).spell,
-                        hitCount: effects
-                            .map((grp) => grp[0])
-                            .filter(
-                                (ev) =>
-                                    (ev as parsers.HvEventMap["DEBUFF"])
-                                        .name !== "Coalesced Mana",
-                            ).length,
-                        resistCount: 0,
-                        // effects
-                        // .map((grp) => grp[0])
-                        // .filter(
-                        //     (ev) =>
-                        //         (ev as parsers.HvEventMap["DEBUFF"])
-                        //             .name !== "Coalesced Mana",
-                        // ).length,
-                    },
-                ]
-            },
-        },
-        buff: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "supportiveCast",
-            effectRef: "supportive",
-            mapping: (r, effects) => {
-                const root = r as parsers.HvEventMap[
-                    | "PLAYER_SKILL"
-                    | "PLAYER_ITEM"]
+        if (!seq) {
+            seq = pushSequencedEvents("start", logIdx, [{ refs: ["start"] }])
+        }
 
-                if (!(effects[0][0].event_type === "PLAYER_BUFF")) {
-                    return []
-                }
-                if (
-                    effects.some((grp) =>
-                        grp.some((ev) => ev.event_type === "ITEM_RESTORE"),
-                    )
-                ) {
-                    return []
-                }
+        if (!seq) {
+            seq = pushSequencedEvents("start", logIdx, [{ refs: ["start"] }])
+        }
 
-                if (root.event_type === "PLAYER_SKILL") {
-                    return [
-                        {
-                            key: root.spell,
-                            type: "spell",
-                        },
-                    ]
-                } else {
-                    return [
-                        {
-                            key: root.item,
-                            type: "item",
-                        },
-                    ]
-                }
-            },
-        },
-        spark: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "spark",
-            effectRef: null,
-            mapping: (root, effects) => {
-                switch (root.event_type) {
-                    case "SPARK_TRIGGER":
-                        return [
-                            {
-                                key: "Spark of Life",
-                            },
-                        ]
-                    default:
-                        console.error("Unexpected root event", root)
-                        return []
-                }
-            },
-        },
-        melee: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "meleeAttack",
-            effectRef: "offense",
-            mapping: (root, effects) => {
-                const isStaffBonk =
-                    root.event_type === "PLAYER_ATTACK" &&
-                    root.spell === "Arcane Blow"
+        if (seq) {
+            logIdx += seq.length - 1
+        }
 
-                if (!(root.event_type === "PLAYER_MELEE" || isStaffBonk)) {
-                    return []
-                }
+        const x = log.entries[logIdx]
+        if (!seq && x.type === "event") {
+            partition["unknown"].push([
+                {
+                    logIdx,
+                    event: x.event,
+                },
+            ])
+        }
+    }
 
-                const summary: CombatSummaryEventMap["melee"] = {
-                    key: isStaffBonk ? "Arcane Blow" : "Main Hand",
-                    primaryHit: {
-                        value: root.value,
-                        miss: false,
-                        kill: false,
-                        crit:
-                            root.multiplier_type === "crit" ||
-                            root.multiplier_type === "crits",
-                    },
-                    secondaryHits: [],
-                }
-                for (const [idx, grp] of enumerate(effects)) {
-                    const attack = grp.find(
-                        (ev) => ev.event_type === "PLAYER_ATTACK",
-                    )
-                    const offhand = grp.find(
-                        (ev) => ev.event_type === "PLAYER_OFFHAND",
-                    )
-                    const miss = grp.find(
-                        (ev) =>
-                            ev.event_type === "ENEMY_EVADE" ||
-                            ev.event_type === "ENEMY_DODGE",
-                    )
-                    const death = grp.find(
-                        (ev) => ev.event_type === "MONSTER_DEATH",
-                    )
-
-                    if (idx === 0 && !attack && !offhand) {
-                        summary.primaryHit.miss = !!miss
-                        summary.primaryHit.kill = !!death
-                    } else {
-                        summary.secondaryHits.push({
-                            name:
-                                // prettier-ignore
-                                offhand ? "Offhand"
-                                : attack ? attack.spell
-                                : "Unknown",
-                            value: attack?.value ?? 0,
-                            miss: !!miss,
-                            kill: !!death,
-                            crit: attack?.multiplier_type === "crit",
-                        })
-                    }
-                }
-
-                return [summary]
-            },
-        },
-        skill: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "meleeCast",
-            effectRef: "offense",
-            mapping: (root, effects) => {
-                switch (root.event_type) {
-                    case "PLAYER_ITEM":
-                        const hits = effects.flatMap((grp) => {
-                            const attack = grp.find(
-                                (ev) => ev.event_type === "PLAYER_ATTACK",
-                            )
-                            if (!attack) {
-                                console.error(
-                                    "Expected melee skill to have attack but got nothing",
-                                    effects,
-                                )
-                                return []
-                            }
-
-                            const parry = grp.find(
-                                (ev) => ev.event_type === "ENEMY_PARRY",
-                            )
-                            const death = grp.find(
-                                (ev) => ev.event_type === "MONSTER_DEATH",
-                            )
-
-                            return [
-                                {
-                                    value: attack?.value ?? 0,
-                                    kill: !!death,
-                                    crit: attack?.multiplier_type === "crit",
-                                    parry: !!parry,
-                                    monster: attack.monster,
-                                },
-                            ]
-                        })
-
-                        return [{ key: root.item, hits }]
-                    default:
-                        console.error("Unexpected root event", root)
-                        return []
-                }
-            },
-        },
-        passiveAttack: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "passiveAttack",
-            effectRef: null,
-            mapping: (root, effects) => {
-                switch (root.event_type) {
-                    case "PLAYER_ATTACK":
-                        return [
-                            {
-                                key: `${root.spell} (passive)`,
-                                damage: root.value,
-                                kill: effects.length > 0,
-                            },
-                        ]
-                    case "PLAYER_SPIKE_SHIELD":
-                        return [
-                            {
-                                key: "Spike Shield",
-                                damage: root.value,
-                                kill: effects.length > 0,
-                            },
-                        ]
-                    case "EXPLOSION":
-                        return [
-                            {
-                                key: `${root.explosion} (explosion)`,
-                                damage: root.value,
-                                kill: effects.length > 0,
-                            },
-                        ]
-                    default:
-                        console.error("Unexpected root event", root)
-                        return []
-                }
-            },
-        },
-        riddlemaster: {
-            grammar: COMBAT_GRAMMAR,
-            rootRef: "riddlemaster",
-            effectRef: null,
-            mapping: (root, effects) => {
-                return [
-                    {
-                        key: "Ponies",
-                    },
-                ]
-            },
-        },
-    })
+    return partition
 }
 
-// prettier-ignore
-const COMBAT_GRAMMAR = {
-    cast: [
-        { keys: ["PLAYER_SKILL"] },
-    ],
-    offense: [
-        { refs: ["offenseMiss", "offenseHit"] },
-    ],
-    offenseMiss: [
-        { keys: ["ENEMY_PARRY", "ENEMY_EVADE", "ENEMY_DODGE"] },
-    ],
-    offenseHit: [
-        { keys: ["PLAYER_ATTACK", "PLAYER_ATTACK_2", "PLAYER_ATTACK_3", "PLAYER_OFFHAND"] },
-        // Debuffs can occur an indefinite number of times
-        // but currently no way to express that in the grammar
-        // so just add it a bunch times as optional
-        ...[...range(10)].map(() => 
-            ({ keys: [
-                "EFFECT_RESTORE" ,
-                // "ENEMY_MISS_5" ,
-                // "ENEMY_MISS_4" ,
-                "ENEMY_MISS_3" ,
-                "ENEMY_MISS_2" ,
-                "ENEMY_MISS" ,
-                "MONSTER_DEATH" ,
-                "DEBUFF" ,
-                "PLAYER_SPELL_ABSORBED" ,
-            ] as const,
-                optional: true 
-            })
-        ),
+type TEvent = parsers.HvEvent["event_type"]
+type PartitionEntry<T extends TEvent = TEvent> = {
+    event: parsers.HvEvent & { event_type: T }
+    logIdx: number
+}
 
-    ],
-    debuff: [
-        { keys: ["DEBUFF", "RESIST"] },
-    ],
-    supportiveCast: [
-        { keys: ["PLAYER_SKILL", "PLAYER_ITEM"] },
-    ],
-    supportive: [
-        { keys: ["CURE_RESTORE", "ITEM_RESTORE", "PLAYER_BUFF"] },
-    ],
-    meleeCast: [
-        { keys: ["PLAYER_ITEM"] }
-    ],
-    items: [
-        { keys: ["PLAYER_ITEM"] }
-    ],
-    passiveHeal: [
+type PartitionSequence<
+    TRoot extends TEvent = TEvent,
+    TEffect extends TEvent = TEvent,
+> = [PartitionEntry<TRoot>, ...PartitionEntry<TEffect | AGKeys<"enemy">>[]]
+
+type AG = typeof ACTION_GRAMMAR
+type AGKeys<
+    TKey extends keyof AG = keyof AG,
+    TIdx extends number = 0,
+> = AG[TKey][TIdx]["keys"][number]
+type P_HIT = AGKeys<"hit">
+
+export namespace v91 {
+    export type LogPartition = {
+        cast: Array<
+            PartitionSequence<AGKeys<"cast", 0>, AGKeys<"cast", 1> | P_HIT>
+        >
+        attack: Array<
+            PartitionSequence<AGKeys<"attack", 0>, AGKeys<"attack", 1> | P_HIT>
+        >
+        skill: Array<
+            PartitionSequence<AGKeys<"skill", 0>, AGKeys<"skill", 1> | P_HIT>
+        >
+        stance: Array<PartitionSequence<AGKeys<"stance", 0>, never>>
+        item: Array<PartitionSequence<AGKeys<"item", 0>, AGKeys<"item", 1>>>
+        start: Array<PartitionSequence<AGKeys<"start", 0>, AGKeys<"start", 1>>>
+        end: Array<PartitionSequence<AGKeys<"end", 0>, AGKeys<"end", 1>>>
+        unknown: PartitionEntry[][]
+    }
+    export type LogPartitionEntry<T extends string> = {
+        event: parsers.HvEvent & { event_type: T }
+        logIdx: number
+    }
+}
+
+const ACTION_GRAMMAR = {
+    cast: [
+        { keys: ["P_CAST"] },
         {
-            keys: ["EFFECT_RESTORE", "RIDDLE_RESTORE"]
-        }
-    ],
-    spark: [
-        {
-            keys: ["SPARK_TRIGGER"]
-        }
-    ],
-    passiveAttack: [
-        {
-            keys: ["PLAYER_ATTACK", "PLAYER_SPIKE_SHIELD", "EXPLOSION"]
+            refs: ["hit"],
+            keys: [
+                "P_SPELL_MISS",
+                "P_ABSORB",
+                "P_BUFF_EFFECT",
+                "P_EXPLOSION",
+                "P_CURE_RESTORE",
+                "P_NAMED_HIT",
+                "P_NAMED_HIT_2",
+            ],
+            repeat: {
+                min: 1,
+                max: 99,
+            },
         },
-        {keys: ["MONSTER_DEATH"], optional: true}
     ],
-    meleeAttack: [
+    attack: [
         {
-            keys: ["PLAYER_ATTACK", "PLAYER_MELEE"],
-        }
+            keys: ["P_ATTACK", "P_MELEE_PARRY", "P_MELEE_MISS"],
+        },
+        {
+            refs: ["hit"],
+            keys: [
+                "P_ATTACK",
+                "P_MELEE_PARRY",
+                "P_MELEE_MISS",
+
+                "P_NAMED_HIT",
+                "P_NAMED_HIT_2",
+                "P_OFFHAND",
+            ],
+            repeat: {
+                min: 1,
+                max: 99,
+            },
+        },
     ],
-    riddlemaster: [
+    skill: [
         {
-            keys: ["RIDDLE_MASTER"]
-        }
-    ]
-} as const satisfies EventGrammar<parsers.HvEvent['event_type']>
+            keys: ["P_ITEM_OR_SKILL"],
+        },
+        {
+            refs: ["hit"],
+            // @fixme: what does miss / absorb look like for skills?
+            keys: ["P_MELEE_PARRY", "P_MELEE_MISS", "P_SPELL_MISS", "P_ABSORB"],
+            repeat: {
+                min: 1,
+                max: 99,
+            },
+        },
+    ],
+    stance: [
+        {
+            keys: ["P_STANCE_START"],
+        },
+    ],
+    item: [
+        {
+            keys: ["P_ITEM_OR_SKILL"],
+        },
+        {
+            keys: ["P_BUFF_EFFECT", "P_ITEM_RESTORE", "DISPEL"],
+            repeat: {
+                min: 1,
+                max: 99,
+            },
+        },
+    ],
+    hit: [
+        {
+            keys: ["P_HIT", "P_DEBUFF_HIT", "P_DEBUFF_RESIST", "P_DEBUFF_MISS"],
+            repeat: {
+                min: 1,
+                max: 99,
+            },
+        },
+    ],
+    enemy: [
+        {
+            keys: [
+                "P_COUNTER",
+                "P_SPIKE_SHIELD",
+                "MONSTER_DEATH",
+                "SPIRIT_SHIELD",
+                "E_ATTACK",
+                "E_ATTACK_PARTIAL",
+                "E_ATTACK_FAIL",
+                "E_MISS",
+                "E_MISS_2",
+                "E_MISS_3",
+                "E_MISS_4",
+                "E_SKILL_ABSORB",
+                "E_SKILL_MISS",
+                "E_SKILL_MISS_2",
+                "E_SKILL_GLANCE",
+            ],
+        },
+    ],
+    start: [
+        {
+            keys: ["ROUND_START"],
+        },
+        {
+            keys: ["SPAWN", "RIDDLE_MASTER", "RIDDLE_RESTORE"],
+            repeat: {
+                min: 1,
+                max: 99,
+            },
+        },
+    ],
+    end: [
+        {
+            keys: ["ROUND_END"],
+        },
+        {
+            keys: [
+                "GEM",
+                "CREDITS",
+                "DROP",
+                "DROP_EVENT",
+                "SOUL_FRAG_DROP",
+                "PROFICIENCY",
+                "EXPERIENCE",
+                "AUTO_SALVAGE",
+                "AUTO_SELL",
+                "CLEAR_BONUS",
+                "TOKEN_BONUS",
+                "EVENT_ITEM",
+                "LEVEL_UP",
+                "MASTERY_GAIN",
+                "POTENCY_GAIN",
+                "ENCHANT_GAIN",
+                "P_STANCE_END",
+                "P_CD_EXPIRE",
+                "MB_USAGE",
+                "JPX_TURN_DIVIDER",
+                "JPX_ROUND_DIVIDER",
+                "FLEE",
+                "EFFECT_RESTORE",
+                "EFFECT_EXPIRE",
+                "DEFEAT",
+                "SPARK_TRIGGER",
+            ],
+            repeat: {
+                min: 1,
+                max: 99,
+            },
+        },
+    ],
+} as const satisfies EventGrammar<parsers.HvEvent["event_type"]>

@@ -1,104 +1,15 @@
-import { groupBy, sort, sum } from "myutils"
-import { EventGrammar, takeEffectsWithRoot } from "../eventGrammar"
-import { CompleteLog } from "../logDb/schema"
-import { BaseHvEvent } from "../eventParser"
+import { groupBy, sort } from "myutils"
 import { EventSummaryData } from "../ui/hvlog/eventSummary"
-import { K } from "vitest/dist/chunks/reporters.d.BFLkQcL6.js"
 
-function summarizeByGrammar<
-    TEvent extends BaseHvEvent,
-    TGrammar extends EventGrammar<any>,
-    TData extends Record<string, unknown> & { key: any },
->(
-    log: CompleteLog<TEvent>,
-    opts: CombatUsageCategoryOpts<TEvent, TGrammar, TData>,
-) {
-    const xs = log.entries
-    const data: Array<EventSummaryData<TData>> = []
-
-    for (let idx = 0; idx < xs.length; idx++) {
-        const taken = takeEffectsWithRoot(
-            opts.grammar,
-            xs,
-            idx,
-            opts.rootRef,
-            opts.effectRef,
-        )
-        if (!taken) {
-            continue
-        }
-
-        if (taken.root.spell === "Imperil") {
-            // debugger
-        }
-
-        data.push(
-            ...opts.mapping(taken.root, taken.effects).map((d) => ({
-                logIdx: idx,
-                ...d,
-            })),
-        )
-
-        idx += sum(taken.effects.map((xs) => xs.length))
-    }
-
-    return data
-}
-
-interface CombatUsageCategoryOpts<
-    TEvent extends BaseHvEvent,
-    TGrammar extends EventGrammar,
-    TData extends Record<string, unknown> & { key: any },
-> {
-    grammar: TGrammar
-    rootRef: keyof TGrammar & string
-    effectRef: (keyof TGrammar & string) | null
-    mapping: (root: TEvent, effects: TEvent[][]) => TData[]
-}
-
-export function summarizeCombatUsage<TEvent extends BaseHvEvent>(
-    log: CompleteLog<TEvent>,
-    categories: {
-        [K in keyof CombatSummaryEventMap]: CombatUsageCategoryOpts<
-            TEvent,
-            any,
-            CombatSummaryEventMap[K]
-        >
-    },
-): CombatSummary {
-    const spell = summarizeByGrammar(log, categories.spell)
-    const heal = summarizeByGrammar(log, categories.heal)
-    const passiveHeal = summarizeByGrammar(log, categories.passiveHeal)
-    const debuff = summarizeByGrammar(log, categories.debuff)
-    const buff = summarizeByGrammar(log, categories.buff)
-    const spark = summarizeByGrammar(log, categories.spark)
-    const melee = summarizeByGrammar(log, categories.melee)
-    const skill = summarizeByGrammar(log, categories.skill)
-    const passiveAttack = summarizeByGrammar(log, categories.passiveAttack)
-    const riddlemaster = summarizeByGrammar(log, categories.riddlemaster)
-
-    const style = summarizeStyle(spell, melee, skill) as CombatSummary["style"]
-
-    return {
-        style,
-        spell,
-        heal,
-        passiveHeal,
-        debuff,
-        buff,
-        spark,
-        melee,
-        skill,
-        passiveAttack,
-        riddlemaster,
-    }
-}
-
-function summarizeStyle(
+export function summarizeStyle(
     spell: EventSummaryData<SpellEvent>[],
-    melee: EventSummaryData<MeleeEvent>[],
-    skill: EventSummaryData<MeleeCastEvent>[],
-): { primary: FightingStyle; secondary: FightingStyle | null } {
+    attack: EventSummaryData<AttackEvent>[],
+    skill: EventSummaryData<SkillEvent>[],
+): {
+    primary: FightingStyle
+    secondary: FightingStyle | null
+    isImperil: boolean
+} {
     const spellsByName = groupBy(spell, (s) => s.key)
     const skillsByName = groupBy(skill, (s) => s.key)
 
@@ -125,7 +36,7 @@ function summarizeStyle(
     }
 
     let meleeStyle = null
-    let meleeStyleWeight = melee.length
+    let meleeStyleWeight = attack.length
     for (const [skill, weight] of skillsSorted) {
         const style = MELEE_STYLES.find((x) => x.skills.has(skill))
         if (style) {
@@ -152,6 +63,9 @@ function summarizeStyle(
                       : null,
               ] as const)
 
+    const isImperil =
+        (spellsByName.get("Imperil")?.length ?? 0) >= mageStyleWeight / 4
+
     return {
         primary:
             pType === "mage"
@@ -175,6 +89,7 @@ function summarizeStyle(
                         name: meleeStyle,
                     }
                   : null,
+        isImperil,
     }
 }
 
@@ -183,7 +98,7 @@ export type CombatSummary = {
         EventSummaryData<CombatSummaryEventMap[K]>
     >
 } & {
-    style:
+    style: (
         | {
               primary: FightingStyle & { type: "mage" }
               secondary: null | (FightingStyle & { type: "melee" })
@@ -192,6 +107,9 @@ export type CombatSummary = {
               primary: FightingStyle & { type: "melee" }
               secondary: null | (FightingStyle & { type: "mage" })
           }
+    ) & {
+        isImperil: boolean
+    }
 }
 
 export type CombatSummaryEventMap = {
@@ -201,8 +119,8 @@ export type CombatSummaryEventMap = {
     debuff: DebuffEvent
     buff: BuffEvent
     spark: SparkEvent
-    melee: MeleeEvent
-    skill: MeleeCastEvent
+    attack: AttackEvent
+    skill: SkillEvent
     passiveAttack: PassiveAttackEvent
     riddlemaster: RiddlemasterEvent
 }
@@ -214,11 +132,14 @@ type SpellEvent = {
         miss: boolean
         kill: boolean
         crit: boolean
+        resist: boolean
+        glance: boolean
+        absorb: boolean
     }>
 }
 type HealEvent = {
     key: string
-    type: "item" | "spell"
+    type: "item" | "cast"
     health: number
     magic: number
     spirit: number
@@ -233,33 +154,41 @@ type DebuffEvent = {
     key: string
     hitCount: number
     resistCount: number
+    missCount: number
 }
-type BuffEvent = { key: string; type: "item" | "spell" }
+type BuffEvent = { key: string; type: "item" | "cast" }
 type SparkEvent = { key: string }
-type MeleeEvent = {
+type AttackEvent = {
     key: string
     primaryHit: {
+        type: "primary"
         value: number
-        miss: boolean
         kill: boolean
         crit: boolean
+        miss: boolean
+        parry: boolean
+        glance: boolean
     }
     secondaryHits: Array<{
-        name: string
+        type: "domino" | "strike" | "counter" | "offhand"
         value: number
-        miss: boolean
         kill: boolean
         crit: boolean
+        miss: boolean
+        parry: boolean
+        glance: boolean
     }>
 }
-type MeleeCastEvent = {
+type SkillEvent = {
     key: string
     hits: Array<{
         value: number
+        miss: boolean
         kill: boolean
         crit: boolean
-        parry: boolean
-        monster: string
+        resist: boolean
+        glance: boolean
+        absorb: boolean
     }>
 }
 type PassiveAttackEvent = {
