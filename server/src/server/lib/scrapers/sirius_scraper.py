@@ -70,10 +70,21 @@ class SiriusScraper:
         auction_urls = await cls._fetch_auction_urls()
         # auction_urls = []
         for url in auction_urls:
+            listing_query = db.execute(
+                """
+                SELECT is_complete
+                FROM sirius_auctions
+                WHERE id = ?
+                """,
+                [url.query["showtopic"]],
+            ).fetchone()
+            listing_query = dict(listing_query) if listing_query else dict()
+            allow_cached = listing_query.get("is_complete", False)
+
             listing, equips, thread = await cls.scan_listing(
                 db,
                 url,
-                allow_cached=True,
+                allow_cached=allow_cached,
             )
 
             await cls.scan_sellers(
@@ -82,7 +93,7 @@ class SiriusScraper:
                 listing=listing,
                 first_page=thread,
                 items=equips,
-                allow_cached=listing["is_complete"],
+                allow_cached=allow_cached,
             )
 
             db.commit()
@@ -97,16 +108,25 @@ class SiriusScraper:
         """Fetch / parse thread then update db"""
 
         async def main():
-            page = await cls._fetch(url, allow_cached=allow_cached)
-            with db:
-                db.execute(
-                    "UPDATE sirius_auctions SET last_fetch_time = ?", (time.time(),)
-                )
+            auction_id = url.query["showtopic"]
+            page, did_fetch = await cls._fetch(
+                url,
+                allow_cached=allow_cached,
+            )
+            if did_fetch:
+                with db:
+                    db.execute(
+                        """
+                        UPDATE sirius_auctions
+                        SET last_fetch_time = ?
+                        WHERE id = ?
+                        """,
+                        (time.time(), auction_id),
+                    )
 
             thread = cls._parse_thread_page(page)
 
             # Extract listing data
-            auction_id = url.query["showtopic"]
             title = page.select_one(".maintitle td").text.strip()  # type: ignore
             if m := re.search(r"#(\d+(?:\.\d+)?)", title):
                 title_short = m.group(1)
@@ -234,7 +254,7 @@ class SiriusScraper:
                 next_page_url = URL(
                     f"https://forums.e-hentai.org/index.php?showtopic={showtopic}&st={next_page_st}"
                 )
-                next_page_raw = await cls._fetch(
+                next_page_raw, did_fetch = await cls._fetch(
                     next_page_url,
                     allow_cached=allow_cached,
                 )
@@ -565,15 +585,17 @@ class SiriusScraper:
 
         key = str(url)
 
+        did_fetch = False
         if not allow_cached or key not in cls.html_cache:
             # Fetch
+            did_fetch = True
             html: str = await do_get(url, content_type="text")
             cls.html_cache[key] = html
             cls.HTML_CACHE_FILE.dump(cls.html_cache)
 
         html = cls.html_cache[key]
         page = BeautifulSoup(html, "lxml")
-        return page
+        return page, did_fetch
 
     @classmethod
     def _parse_thread_page(cls, soup: BeautifulSoup) -> _ThreadPage:

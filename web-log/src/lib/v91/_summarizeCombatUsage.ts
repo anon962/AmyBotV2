@@ -5,6 +5,20 @@ import {
 } from "../stats/combatStats"
 import { type v91 } from "./v91"
 
+const enemyActions = new Set([
+    "E_ATTACK",
+    "E_ATTACK_PARTIAL",
+    "E_ATTACK_FAIL",
+    "E_MISS",
+    "E_MISS_2",
+    "E_MISS_3",
+    "E_MISS_4",
+    "E_SKILL_ABSORB",
+    "E_SKILL_MISS",
+    "E_SKILL_MISS_2",
+    "E_SKILL_GLANCE",
+])
+
 export function _summarizeCombatUsage(
     partition: v91.LogPartition,
 ): CombatSummary {
@@ -39,6 +53,10 @@ export function _summarizeCombatUsage(
         let newPassiveAttacks: typeof passiveAttack = []
         for (let idx = 0; idx < effects.length; idx += 1) {
             const { event, logIdx } = effects[idx]
+
+            if (enemyActions.has(event.event_type)) {
+                break
+            }
 
             switch (event.event_type) {
                 case "P_HIT":
@@ -213,6 +231,15 @@ export function _summarizeCombatUsage(
         let resistCount = 0
         let missCount = 0
         for (const { event } of effects) {
+            if (enemyActions.has(event.event_type)) {
+                break
+            }
+
+            // Ignore damage spells that happen to apply debuff
+            if (event.event_type === "P_HIT") {
+                break
+            }
+
             switch (event.event_type) {
                 case "P_DEBUFF_HIT":
                     hitCount += 1
@@ -243,8 +270,16 @@ export function _summarizeCombatUsage(
         const [root, ...effects] = seq
 
         for (const { event } of effects) {
+            if (enemyActions.has(event.event_type)) {
+                break
+            }
+
             switch (event.event_type) {
                 case "P_BUFF_EFFECT":
+                    if (event.effect === "Channeling") {
+                        continue
+                    }
+
                     return [
                         {
                             logIdx: root.logIdx,
@@ -260,7 +295,16 @@ export function _summarizeCombatUsage(
     const buffItems = partition.item.flatMap((seq) => {
         const [root, ...effects] = seq
 
+        // Dont count elixirs as buffs
+        if (seq.some((ev) => ev.event.event_type === "P_ITEM_RESTORE")) {
+            return []
+        }
+
         for (const { event } of effects) {
+            if (enemyActions.has(event.event_type)) {
+                break
+            }
+
             switch (event.event_type) {
                 case "P_BUFF_EFFECT":
                     return [
@@ -462,6 +506,10 @@ export function _summarizeCombatUsage(
             monster: string
         }
         const hits = effects.flatMap(({ event }): Hit[] => {
+            if (enemyActions.has(event.event_type)) {
+                return []
+            }
+
             switch (event.event_type) {
                 case "P_HIT":
                     return [
