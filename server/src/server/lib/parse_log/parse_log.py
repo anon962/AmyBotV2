@@ -99,6 +99,7 @@ def parse_logs(logs: list[str]):
         try:
             result = json.loads(resp)
         except Exception:
+            err = ""
             err = stderr.readlines()
             SERVER_LOGGER.exception(
                 f"Bad response <{resp}> <{err}> for request <{json.dumps(req)[:300]}>"

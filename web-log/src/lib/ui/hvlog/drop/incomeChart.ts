@@ -64,13 +64,12 @@ export class IncomeChart {
             }
         }
 
-        this.endRound =
-            Math.max(
-                ...Object.values(toPush)
-                    .flatMap((xs) => xs)
-                    .map((x) => x.roundIdx),
-                0,
-            ) + 1
+        this.endRound = Math.max(
+            ...Object.values(toPush)
+                .flatMap((xs) => xs)
+                .map((x) => x.roundIdx),
+            0,
+        )
 
         const newSeries = () =>
             new DataSeries(

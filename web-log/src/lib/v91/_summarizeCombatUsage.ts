@@ -47,7 +47,7 @@ export function _summarizeCombatUsage(
                         miss: false,
                         kill: false,
                         crit: event.multiplier_type === "crit",
-                        resist: event.resist,
+                        resist: !!event.resist,
                         glance: event.multiplier_type === "glance",
                         absorb: false,
                     }
@@ -63,6 +63,17 @@ export function _summarizeCombatUsage(
                         absorb: false,
                     }
                     break
+                case "P_SPELL_RESIST":
+                    mobs[event.monster] = {
+                        value: 0,
+                        miss: false,
+                        kill: false,
+                        crit: false,
+                        resist: true,
+                        glance: false,
+                        absorb: false,
+                    }
+                    break
                 case "P_ABSORB":
                     mobs[event.monster] = {
                         value: 0,
@@ -74,7 +85,7 @@ export function _summarizeCombatUsage(
                         absorb: true,
                     }
                     break
-                case "P_NAMED_HIT":
+                case "P_NAMED_HIT_2":
                     newPassiveAttacks.push({
                         key: event.name,
                         logIdx,
@@ -102,7 +113,7 @@ export function _summarizeCombatUsage(
         }
 
         for (const { event } of effects) {
-            if (event.event_type === "MONSTER_DEATH") {
+            if (event.event_type === "MONSTER_DEATH" && event.monster in mobs) {
                 mobs[event.monster].kill = true
             }
         }
@@ -402,15 +413,6 @@ export function _summarizeCombatUsage(
                         }),
                     )
                     break
-                case "P_NAMED_HIT_2":
-                    secondaryHits.push(
-                        newHit({
-                            type: "strike",
-                            monster: event.monster,
-                            value: event.value,
-                        }),
-                    )
-                    break
                 case "P_COUNTER":
                     secondaryHits.push(
                         newHit({
@@ -433,7 +435,7 @@ export function _summarizeCombatUsage(
         }
 
         for (const { event } of effects) {
-            if (event.event_type === "MONSTER_DEATH") {
+            if (event.event_type === "MONSTER_DEATH" && event.monster in mobs) {
                 mobs[event.monster].kill = true
             }
         }
@@ -466,7 +468,7 @@ export function _summarizeCombatUsage(
                         {
                             value: event.value,
                             monster: event.monster,
-                            resist: event.resist,
+                            resist: !!event.resist,
                             crit: event.multiplier_type === "crit",
                             glance: event.multiplier_type === "glance",
                             kill: false,
@@ -485,6 +487,19 @@ export function _summarizeCombatUsage(
                             kill: false,
                             absorb: false,
                             miss: true,
+                        },
+                    ]
+                case "P_SPELL_RESIST":
+                    return [
+                        {
+                            value: 0,
+                            monster: event.monster,
+                            resist: true,
+                            crit: false,
+                            glance: false,
+                            kill: false,
+                            absorb: false,
+                            miss: false,
                         },
                     ]
                 case "P_ABSORB":
@@ -506,7 +521,7 @@ export function _summarizeCombatUsage(
         })
 
         for (const { event } of effects) {
-            if (event.event_type === "MONSTER_DEATH") {
+            if (event.event_type === "MONSTER_DEATH" && event.monster in mobs) {
                 mobs[event.monster].kill = true
             }
         }

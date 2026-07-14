@@ -1,6 +1,7 @@
 import { CompleteLog, LogEntry } from "./logDb/schema"
 import { BaseHvEvent } from "./eventParser"
 import { sort } from "myutils"
+import { DEBUG } from "./ui/constants"
 
 // @todo: Replace with https://chevrotain.io/docs/tutorial/step2_parsing.html#complete-parser
 
@@ -11,123 +12,227 @@ export function takeEvents<TEvent extends BaseHvEvent>(
     root: GrammarRule<TEvent["event_type"]>,
     greedy = true,
 ): [TEvent[], number[]] | [null, null] {
-    let toCheck = [{ rule: root, result: [] as number[], numErrors: 0 }]
+    const debug = (DEBUG ? {} : null) as any
+    const debugInc = (key: string, v: number, def: number) => {
+        if (debug) {
+            debug[key] = debug[key] ?? def
+            debug[key] += v
+        }
+    }
+
+    let toCheck = [
+        {
+            rule: root,
+            result: [] as number[],
+            numErrors: 0,
+        },
+    ]
     let matches: number[][] = []
 
-    while (toCheck.length) {
+    const donePaths = new Set<string>()
+    const getPathKey = (numErrors: number, rule: GrammarRule<any>) => {
+        return `${numErrors}|||${JSON.stringify(rule)}`
+    }
+
+    while (toCheck.length > 0) {
+        debugInc("n", 1, 0)
+
+        // console.log("toCheck", toCheck.length, matches.length)
+        let { rule, result, numErrors } = toCheck.shift()!
+        const pathKey = getPathKey(numErrors, rule)
         const toCheckUpdate: typeof toCheck = []
-        for (const { rule, result, numErrors } of toCheck) {
-            // console.log(
-            //     "---",
-            //     rule,
-            //     result,
-            //     startIdx + result.length + numErrors,
-            //     entries.slice(startIdx + result.length + numErrors),
-            // )
-            if (result.length === rule.length) {
-                matches.push(result)
-                continue
-            }
 
-            const entryIdx = startIdx + result.length + numErrors
-            const entry = entries[entryIdx]
-            if (!entry) {
-                continue
-            }
-            if (entry.type === "error") {
-                toCheckUpdate.push({ rule, result, numErrors: numErrors + 1 })
-                continue
-            }
-            const ev = entry.event
+        rule = trySimplify(grammar, rule)
 
-            const termIdx = result.length
+        if (donePaths.has(pathKey)) {
+            debugInc("skipDone", 1, 0)
+            continue
+        }
 
-            const head = rule.slice(0, termIdx)
-            const [term, ...tail] = rule.slice(termIdx)
+        // console.log(
+        //     "---",
+        //     rule,
+        //     result,
+        //     startIdx + result.length + numErrors,
+        //     entries.slice(startIdx + result.length + numErrors),
+        // )
+        if (result.length === rule.length) {
+            matches.push(result)
+            donePaths.add(pathKey)
+            continue
+        }
 
-            let isMatch = term.keys?.includes(ev.event_type)
-            if (term.repeat) {
-                const bareMiss = {
-                    rule: [...head, ...tail],
-                    result: [...result],
-                    numErrors,
-                }
-                const bareMatch = {
-                    rule: [...head, { ...term, repeat: undefined }, ...tail],
-                    result: [...result, entryIdx],
-                    numErrors,
-                }
-                const repeatMatch = {
-                    rule: [
-                        ...head,
-                        { ...term, repeat: undefined },
-                        {
-                            ...term,
-                            repeat: {
-                                min: Math.max(term.repeat.min - 1, 0),
-                                max: Math.max(term.repeat.max - 1, 0),
-                            },
-                        },
-                        ...tail,
-                    ],
-                    result: [...result, entryIdx],
-                    numErrors,
-                }
+        const entryIdx = startIdx + result.length + numErrors
+        const entry = entries[entryIdx]
+        if (!entry) {
+            donePaths.add(pathKey)
+            continue
+        }
+        if (entry.type === "error") {
+            toCheckUpdate.push({
+                rule,
+                result,
+                numErrors: numErrors + 1,
+            })
+            continue
+        }
+        const ev = entry.event
 
-                if (term.repeat.min === 0) {
-                    if (!isMatch) {
-                        toCheckUpdate.push(bareMiss)
-                    } else if (isMatch) {
-                        toCheckUpdate.push(bareMatch)
-                        if (term.repeat.max > 1) {
-                            toCheckUpdate.push(repeatMatch)
+        const termIdx = result.length
+
+        const head = rule.slice(0, termIdx)
+        const [term, ...tail] = rule.slice(termIdx)
+
+        let isMatch = term.keys?.includes(ev.event_type)
+        if (term.repeat) {
+            if (!term.refs?.length && term.keys?.length) {
+                debugInc("peekRepeat", 1, 0)
+                const repeats = peekRepeats(
+                    term.keys,
+                    entries,
+                    entryIdx,
+                    term.repeat.max,
+                )
+
+                let minIdx = null as number | null
+                let matchCount = 0
+                for (let idx = 0; idx < repeats.length; idx++) {
+                    if (!repeats[idx].isError) {
+                        matchCount += 1
+                        if (matchCount === term.repeat.min) {
+                            minIdx = idx
+                            break
                         }
                     }
-                } else if (isMatch) {
-                    toCheckUpdate.push(repeatMatch)
-                }
-            } else if (isMatch) {
-                toCheckUpdate.push({
-                    rule,
-                    result: [...result, entryIdx],
-                    numErrors,
-                })
-            }
-
-            for (const ref of term.refs ?? []) {
-                const otherRule = grammar[ref]
-                if (!otherRule) {
-                    throw new Error(`Invalid ref ${ref} ${term}`)
                 }
 
-                if (term.repeat) {
-                    for (
-                        let i = term.repeat.min;
-                        i <= term.repeat.max;
-                        i += 1
-                    ) {
-                        const otherRuleRepeated = []
-                        for (let j = 0; j < i; j += 1) {
-                            otherRuleRepeated.push(...otherRule)
-                        }
+                if (minIdx) {
+                    const repeatRule = []
+                    const repeatResult = []
+                    let repeatErrors = 0
+                    for (let idx = 0; idx < minIdx; idx++) {
+                        repeatRule.push({ ...term, repeat: undefined })
+                        repeatResult.push(repeats[idx].entryIdx)
+                        repeatErrors += repeats[idx].isError ? 1 : 0
+                    }
+                    for (let idx = minIdx; idx < repeats.length; idx++) {
+                        repeatRule.push({ ...term, repeat: undefined })
+                        repeatResult.push(repeats[idx].entryIdx)
+                        repeatErrors += repeats[idx].isError ? 1 : 0
 
                         toCheckUpdate.push({
-                            rule: [...head, ...otherRuleRepeated, ...tail],
-                            result: [...result],
-                            numErrors,
+                            rule: [...head, ...repeatRule, ...tail],
+                            result: [...result, ...repeatResult],
+                            numErrors: numErrors + repeatErrors,
                         })
                     }
                 } else {
+                    const bareMiss = {
+                        rule: [...head, ...tail],
+                        result: [...result],
+                        numErrors,
+                    }
+                    const bareMatch = {
+                        rule: [
+                            ...head,
+                            { ...term, repeat: undefined },
+                            ...tail,
+                        ],
+                        result: [...result, entryIdx],
+                        numErrors,
+                    }
+                    const repeatMatch = {
+                        rule: [
+                            ...head,
+                            { ...term, repeat: undefined },
+                            {
+                                ...term,
+                                repeat: {
+                                    min: Math.max(term.repeat.min - 1, 0),
+                                    max: Math.max(term.repeat.max - 1, 0),
+                                },
+                            },
+                            ...tail,
+                        ],
+                        result: [...result, entryIdx],
+                        numErrors,
+                    }
+
+                    if (term.repeat.min === 0) {
+                        if (!isMatch || term.repeat.max === 0) {
+                            debugInc("bareMiss", 1, 0)
+                            toCheckUpdate.push(bareMiss)
+                        } else if (isMatch) {
+                            debugInc("bareMatch", 1, 0)
+                            toCheckUpdate.push(bareMatch)
+                            if (term.repeat.max > 1) {
+                                debugInc("repeatMatch.1", 1, 0)
+                                toCheckUpdate.push(repeatMatch)
+                            }
+                        }
+                    } else if (isMatch) {
+                        debugInc("repeatMatch.2", 1, 0)
+                        toCheckUpdate.push(repeatMatch)
+                    }
+                }
+            }
+        } else if (isMatch) {
+            debugInc("match_no_rep", 1, 0)
+            toCheckUpdate.push({
+                rule,
+                result: [...result, entryIdx],
+                numErrors,
+            })
+        }
+
+        for (const ref of term.refs ?? []) {
+            const otherRule = grammar[ref]
+            if (!otherRule) {
+                throw new Error(`Invalid ref ${ref} ${term}`)
+            }
+
+            if (term.repeat) {
+                const otherRuleRepeated = []
+                for (let i = 0; i < term.repeat.min; i += 1) {
+                    otherRuleRepeated.push(...otherRule)
+                }
+
+                debugInc("ref_rep_curr", 1, 0)
+                toCheckUpdate.push({
+                    rule: [...head, ...otherRuleRepeated, ...tail],
+                    result: [...result],
+                    numErrors,
+                })
+
+                if (term.repeat.min < term.repeat.max) {
+                    debugInc("ref_rep_next", 1, 0)
                     toCheckUpdate.push({
-                        rule: [...head, ...otherRule, ...tail],
+                        rule: [
+                            ...head,
+                            {
+                                ...term,
+                                repeat: {
+                                    min: term.repeat.min + 1,
+                                    max: term.repeat.max,
+                                },
+                            },
+                            ...tail,
+                        ],
                         result: [...result],
                         numErrors,
                     })
                 }
+            } else {
+                debugInc("ref_no_rep", 1, 0)
+                toCheckUpdate.push({
+                    rule: [...head, ...otherRule, ...tail],
+                    result: [...result],
+                    numErrors,
+                })
             }
         }
 
-        toCheck = toCheckUpdate
+        toCheck = [...toCheckUpdate, ...toCheck]
     }
 
     // console.log("matches", matches)
@@ -138,6 +243,25 @@ export function takeEvents<TEvent extends BaseHvEvent>(
     matches = sort(matches, (xs) => xs.length, greedy)
     const best = matches[0]
 
+    if (debug && debug.n > 1000) {
+        console.debug(
+            "takeEvents",
+            debug,
+            matches,
+            donePaths,
+            entries.slice(startIdx, startIdx + 100),
+            root,
+            greedy,
+        )
+    }
+
+    // if (best.some((idx) => idx === 33787)) {
+    //     console.debug(
+    //         root,
+    //         matches.map((seq) => seq.map((idx) => ({ ...entries[idx], idx }))),
+    //     )
+    // }
+
     return [
         best.map(
             (idx) =>
@@ -145,6 +269,73 @@ export function takeEvents<TEvent extends BaseHvEvent>(
         ),
         best,
     ]
+}
+
+function trySimplify<TEvent extends BaseHvEvent>(
+    grammar: EventGrammar<TEvent["event_type"]>,
+    rule: GrammarRule<TEvent["event_type"]>,
+): GrammarRule<TEvent["event_type"]> {
+    const hasRefs = rule.some((term) => !!term.refs?.length)
+    if (!hasRefs) {
+        return rule
+    }
+
+    const rewrite = rule // JSON.parse(JSON.stringify(rule))
+    for (const term of rewrite) {
+        let fail = false
+        const keys = [...(term.keys ?? [])]
+        for (const ref of term?.refs ?? []) {
+            const otherRule = grammar[ref]
+            if (otherRule.length > 1) {
+                fail = true
+                break
+            }
+            if (otherRule[0].refs?.length) {
+                fail = true
+                break
+            }
+
+            keys.push(...(otherRule[0].keys ?? []))
+        }
+
+        if (!fail) {
+            term.keys = keys
+            term.refs = []
+        }
+    }
+
+    return rewrite
+}
+
+function peekRepeats<TEvent extends BaseHvEvent>(
+    keys: Readonly<Array<TEvent["event_type"]>>,
+    entries: CompleteLog<TEvent>["entries"],
+    startIdx: number,
+    max: number,
+): Array<{ entryIdx: number; isError: boolean }> {
+    let result = []
+    let matchCount = 0
+    while (matchCount < max) {
+        const entryIdx: number = startIdx + result.length
+        const entry = entries[entryIdx]
+        if (!entry) {
+            break
+        }
+        if (entry.type !== "event") {
+            result.push({ entryIdx, isError: true })
+            continue
+        }
+
+        if (keys.some((k) => k === entry.event.event_type)) {
+            result.push({ entryIdx, isError: false })
+            matchCount += 1
+            continue
+        } else {
+            break
+        }
+    }
+
+    return result
 }
 
 /**

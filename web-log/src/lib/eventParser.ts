@@ -15,7 +15,7 @@ export class EventParser<
         raw_patt: string,
         public schema: TSchema,
     ) {
-        this.patt = new RegExp(raw_patt)
+        this.patt = new RegExp("^" + raw_patt + "$")
 
         // @todo: move to test
         // this.groupCount =
@@ -40,9 +40,10 @@ export class EventParser<
 
                     if (d === undefined) {
                         if (!term.isOptional) {
-                            throw new Error(
-                                `Schema property ${k} for event ${this.name} was not captured in ${this.patt}. Line ${line}`,
-                            )
+                            const msg = `Schema property ${k} for event ${this.name} was not captured in ${this.patt}. Line ${line}`
+                            console.error(line)
+                            console.error(msg)
+                            throw new Error(msg)
                         }
 
                         // @ts-ignore

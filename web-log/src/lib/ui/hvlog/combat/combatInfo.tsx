@@ -1,6 +1,5 @@
 import { CombatSummary, CombatSummaryEventMap } from "@/lib/stats/combatStats"
-import { IndexMap } from "@/lib/stats/indexMap"
-import { MetaSummary } from "@/lib/stats/summaryStats"
+import { AllSummaryStats } from "@/lib/summary"
 import { avg, formatNumber, sortBy } from "@/lib/utils/miscUtils"
 import { groupBy, sort, sum, ValueOf } from "myutils"
 import { useEffect, useRef } from "react"
@@ -8,7 +7,6 @@ import { EventSummaryData } from "../eventSummary"
 import { TallyTable, TallyTableProps } from "../tallyTable"
 import { CastChart } from "./castChart"
 import { HealChart } from "./healChart"
-import { AllSummaryStats } from "@/lib/summary"
 
 export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
     return (

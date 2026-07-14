@@ -7,6 +7,7 @@ import { MetaSummary, parseBattleType } from "../stats/summaryStats"
 import {
     BUBBLE_VASE,
     CONSUMABLES,
+    DEBUG,
     HEALTH_ITEMS,
     MANA_ITEMS,
     MATERIALS,
@@ -83,7 +84,9 @@ function _summarizeMeta(
 
         let roundMax = starts[0]?.max ? starts[0].max : null
 
-        const roundEnds = starts.map((ev) => ev.max).filter((x) => x !== null)
+        const roundEnds = starts
+            .map((ev) => ev.current)
+            .filter((x) => x !== null)
         let roundEnd = roundEnds.length ? Math.max(...roundEnds) : null
 
         const inconsistentBattleTypes = starts
@@ -201,6 +204,14 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                         count: ev.credits,
                         isEquip: false,
                     } as const)
+
+                    if (ev.item2 && ev.value2) {
+                        xs.push({
+                            name: ev.item2,
+                            count: ev.value2,
+                            isEquip: false,
+                        } as const)
+                    }
                     return xs
                 }
                 case "AUTO_SELL": {
@@ -377,15 +388,20 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
         {
             start: [],
             end: [],
+            flee: [],
             unknown: [],
         } as any as v91.LogPartition,
     )
 
+    let parseTimes = (DEBUG ? {} : null) as any
     const pushSequencedEvents = (
         actionKey: keyof v91.LogPartition,
         logIdx: number,
         rootRef: any,
     ) => {
+        let start, end
+        if (parseTimes) start = performance.now()
+
         const result = takeEvents(ACTION_GRAMMAR, log.entries, logIdx, rootRef)
         if (!result[0]) {
             return null
@@ -395,6 +411,13 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
             event: event as any,
             logIdx,
         })) as PartitionSequence<any, any>
+
+        if (parseTimes) {
+            end = performance.now()
+            parseTimes[actionKey] = parseTimes[actionKey] ?? { t: 0, n: 0 }
+            parseTimes[actionKey].t += end - start!
+            parseTimes[actionKey].n += 1
+        }
 
         //  @ts-ignore
         partition[actionKey].push(seq)
@@ -417,9 +440,11 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
         if (!seq) {
             seq = pushSequencedEvents("start", logIdx, [{ refs: ["start"] }])
         }
-
         if (!seq) {
-            seq = pushSequencedEvents("start", logIdx, [{ refs: ["start"] }])
+            seq = pushSequencedEvents("end", logIdx, [{ refs: ["end"] }])
+        }
+        if (!seq) {
+            seq = pushSequencedEvents("flee", logIdx, [{ refs: ["flee"] }])
         }
 
         if (seq) {
@@ -434,6 +459,26 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
                     event: x.event,
                 },
             ])
+        }
+    }
+
+    if (partition.unknown.length > 0) {
+        console.warn("Unknowns in log partition", partition)
+    }
+
+    const errors = log.entries.flatMap((x, logIdx) =>
+        x.type === "error" ? [{ logIdx, ...x }] : [],
+    )
+    if (errors.length > 0) {
+        console.error("Parser errors", errors)
+    }
+
+    if (parseTimes) {
+        for (const [k, x] of Object.entries(parseTimes)) {
+            console.debug(
+                // @ts-ignore
+                `Partitioned ${k} in ${Math.round(10 * (x.t / x.n)) / 10}ms (${x.n})`,
+            )
         }
     }
 
@@ -473,6 +518,7 @@ export namespace v91 {
         item: Array<PartitionSequence<AGKeys<"item", 0>, AGKeys<"item", 1>>>
         start: Array<PartitionSequence<AGKeys<"start", 0>, AGKeys<"start", 1>>>
         end: Array<PartitionSequence<AGKeys<"end", 0>, AGKeys<"end", 1>>>
+        flee: Array<PartitionSequence<AGKeys<"flee", 0>, AGKeys<"flee", 1>>>
         unknown: PartitionEntry[][]
     }
     export type LogPartitionEntry<T extends string> = {
@@ -488,6 +534,7 @@ const ACTION_GRAMMAR = {
             refs: ["hit"],
             keys: [
                 "P_SPELL_MISS",
+                "P_SPELL_RESIST",
                 "P_ABSORB",
                 "P_BUFF_EFFECT",
                 "P_EXPLOSION",
@@ -497,7 +544,7 @@ const ACTION_GRAMMAR = {
             ],
             repeat: {
                 min: 1,
-                max: 99,
+                max: 50,
             },
         },
     ],
@@ -518,7 +565,7 @@ const ACTION_GRAMMAR = {
             ],
             repeat: {
                 min: 1,
-                max: 99,
+                max: 50,
             },
         },
     ],
@@ -529,10 +576,16 @@ const ACTION_GRAMMAR = {
         {
             refs: ["hit"],
             // @fixme: what does miss / absorb look like for skills?
-            keys: ["P_MELEE_PARRY", "P_MELEE_MISS", "P_SPELL_MISS", "P_ABSORB"],
+            keys: [
+                "P_MELEE_PARRY",
+                "P_MELEE_MISS",
+                "P_SPELL_MISS",
+                "P_SPELL_RESIST",
+                "P_ABSORB",
+            ],
             repeat: {
                 min: 1,
-                max: 99,
+                max: 50,
             },
         },
     ],
@@ -549,17 +602,22 @@ const ACTION_GRAMMAR = {
             keys: ["P_BUFF_EFFECT", "P_ITEM_RESTORE", "DISPEL"],
             repeat: {
                 min: 1,
-                max: 99,
+                max: 50,
             },
         },
     ],
     hit: [
         {
-            keys: ["P_HIT", "P_DEBUFF_HIT", "P_DEBUFF_RESIST", "P_DEBUFF_MISS"],
-            repeat: {
-                min: 1,
-                max: 99,
-            },
+            keys: [
+                "P_HIT",
+                "P_DEBUFF_HIT",
+                "P_DEBUFF_RESIST",
+                "P_DEBUFF_MISS",
+                "MONSTER_DEATH",
+                "GEM",
+                // Channeling
+                "P_BUFF_EFFECT",
+            ],
         },
     ],
     enemy: [
@@ -567,7 +625,6 @@ const ACTION_GRAMMAR = {
             keys: [
                 "P_COUNTER",
                 "P_SPIKE_SHIELD",
-                "MONSTER_DEATH",
                 "SPIRIT_SHIELD",
                 "E_ATTACK",
                 "E_ATTACK_PARTIAL",
@@ -580,7 +637,33 @@ const ACTION_GRAMMAR = {
                 "E_SKILL_MISS",
                 "E_SKILL_MISS_2",
                 "E_SKILL_GLANCE",
+                // Spike shields can debuff
+                "P_DEBUFF_HIT",
+                // Spark + Cloak of the Fallen buff
+                "SPARK_TRIGGER",
+                "P_BUFF_EFFECT",
             ],
+            repeat: {
+                min: 0,
+                max: 50,
+            },
+        },
+        {
+            keys: [
+                "EFFECT_RESTORE",
+                "EFFECT_EXPIRE",
+                "P_STANCE_END",
+                "P_CD_EXPIRE",
+                // Status effects cause damage outside of enemy attack phase
+                // Ripened Soul hits Emerald Giant for 14646 damage.
+                "P_NAMED_HIT_2",
+                "MONSTER_DEATH",
+                "GEM",
+            ],
+            repeat: {
+                min: 0,
+                max: 50,
+            },
         },
     ],
     start: [
@@ -588,10 +671,10 @@ const ACTION_GRAMMAR = {
             keys: ["ROUND_START"],
         },
         {
-            keys: ["SPAWN", "RIDDLE_MASTER", "RIDDLE_RESTORE"],
+            keys: ["SPAWN", "RIDDLE_MASTER", "RIDDLE_RESTORE", "P_BUFF_EFFECT"],
             repeat: {
                 min: 1,
-                max: 99,
+                max: 50,
             },
         },
     ],
@@ -601,7 +684,6 @@ const ACTION_GRAMMAR = {
         },
         {
             keys: [
-                "GEM",
                 "CREDITS",
                 "DROP",
                 "DROP_EVENT",
@@ -617,21 +699,23 @@ const ACTION_GRAMMAR = {
                 "MASTERY_GAIN",
                 "POTENCY_GAIN",
                 "ENCHANT_GAIN",
-                "P_STANCE_END",
-                "P_CD_EXPIRE",
                 "MB_USAGE",
                 "JPX_TURN_DIVIDER",
                 "JPX_ROUND_DIVIDER",
-                "FLEE",
-                "EFFECT_RESTORE",
-                "EFFECT_EXPIRE",
                 "DEFEAT",
-                "SPARK_TRIGGER",
             ],
             repeat: {
                 min: 1,
-                max: 99,
+                max: 50,
             },
+        },
+    ],
+    flee: [
+        {
+            keys: ["P_BUFF_EFFECT"],
+        },
+        {
+            keys: ["FLEE"],
         },
     ],
 } as const satisfies EventGrammar<parsers.HvEvent["event_type"]>

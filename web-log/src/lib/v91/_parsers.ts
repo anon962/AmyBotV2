@@ -35,10 +35,10 @@ const PARSERS = {
     // Erling Braut Haaland was crit for 200632 Dark damage
     P_HIT: new EventParser(
         "P_HIT",
-        `${Monster()}(?:(${Group('resist', ' resists, and')}))? was ${Mult("hit", "crit", "glanced")} for ${Num("value")} (?:${Word("damage_type")} )?damage\\.?`,
+        `${Monster()}(?:${Group('resist', ' resists, and')})? was ${Mult("hit", "crit", "glanced")} for ${Num("value")} (?:${Word("damage_type")} )?damage\\.?`,
         {
             monster: t("string"),
-            resist: t("boolean"),
+            resist: t("boolean").optional(),
             multiplier_type: t("string"),
             damage_type: t("string").optional(),
             value: t("number"),
@@ -46,7 +46,14 @@ const PARSERS = {
     ),
     P_SPELL_MISS: new EventParser(
         "P_SPELL_MISS",
-        `${Monster()} deftly evades your spell.`,
+        `${Monster()} deftly evades your spell\\.`,
+        {
+            monster: t("string")
+        }
+    ),
+    P_SPELL_RESIST: new EventParser(
+        "P_SPELL_RESIST",
+        `${Monster()} shrugs off the effects of your spell\\.`,
         {
             monster: t("string")
         }
@@ -359,7 +366,7 @@ const PARSERS = {
     ),
     SPARK_TRIGGER: new EventParser(
         "SPARK_TRIGGER",
-        `Spark of Life restores you from the brink of defeat!`,
+        `Spark of Life saves you from the brink of defeat!`,
         {}
     ),
     DISPEL: new EventParser(
@@ -415,7 +422,7 @@ const PARSERS = {
     ),
     MONSTER_DEATH: new EventParser(
         "MONSTER_DEATH",
-        `^(?!You)${Monster()} has been defeated\\.$`,
+        `${Monster()} has been defeated\\.`,
         {
             monster: t("string"),
         }
@@ -481,10 +488,12 @@ const PARSERS = {
     ),
     AUTO_SALVAGE: new EventParser(
         "AUTO_SALVAGE",
-        `A traveling salesmoogle salvages it into ${Num("value")}x \\[${Words("item")}\\], plus \\[${Num("credits")} Credits\\] for the remains\\.`,
+        `A traveling salesmoogle salvages it into ${Num("value")}x \\[${Words("item")}\\](?: and ${Num("value2")}x \\[${Words("item2")}\\])?, plus \\[${Num("credits")} Credits\\] for the remains\\.`,
         {
             value: t("number"),
             item: t("string"),
+            value2: t("number").optional(),
+            item2: t("string").optional(),
             credits: t("number"),
         }
     ),

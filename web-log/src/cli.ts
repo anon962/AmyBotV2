@@ -19,11 +19,12 @@ const logFile = path.join(
     "logs",
     "web_cli.log",
 )
-const logStream = createWriteStream(logFile, { flags: "a" })
+const logStream = createWriteStream(logFile, { flags: "a", flush: true })
 
 for (const level of ["log", "info", "warn", "debug", "error"] as const) {
-    const now = new Date().toISOString()
     console[level] = (...args: unknown[]) => {
+        const now = new Date().toISOString()
+
         logStream.write(
             `[${level.toUpperCase().padEnd(5)}] [${now}] - ` +
                 args
@@ -58,7 +59,7 @@ async function main() {
             }
 
             const cmd = JSON.parse(stdin)
-            console.log(cmd["type"])
+            console.log(cmd["type"], "start")
             switch (cmd.type) {
                 case "parse":
                     await _parseLog(cmd)
@@ -70,9 +71,11 @@ async function main() {
                     console.error(process.argv)
                     throw new Error(`Unknown command ${cmd}`)
             }
+            console.log(cmd["type"], "end")
         }
     } catch (e) {
         console.error(e)
+        write("")
         throw e
     }
 }
@@ -127,18 +130,6 @@ async function _summarizeLog(opts: {
             // finances,
         }),
     )
-}
-
-async function readStdIn(): Promise<string> {
-    return await new Promise((resolve) => {
-        const chunks: Buffer[] = []
-        process.stdin.on("data", (c) => {
-            chunks.push(c)
-        })
-        process.stdin.on("end", () => {
-            resolve(Buffer.concat(chunks).toString("utf-8"))
-        })
-    })
 }
 
 async function readLine(): Promise<string> {
