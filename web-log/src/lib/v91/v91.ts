@@ -442,6 +442,21 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
             }
         }
 
+        {
+            // Also can't distinguish between debuff proc'd by cast and one proc'd by attack
+            // (Because debuffs for attack occur before the actual hit lol)
+            const lastEvent = last(seq)!
+            const nextSeqStart = log.entries[lastEvent.logIdx + 1]
+            const nextSeqStartEvent =
+                nextSeqStart?.type === "event" ? nextSeqStart.event : null
+            if (
+                lastEvent.event.event_type === "P_DEBUFF_HIT" &&
+                new Set(["P_ATTACK"]).has(nextSeqStartEvent?.event_type ?? "")
+            ) {
+                seq = seq.slice(0, seq.length - 1) as any
+            }
+        }
+
         if (parseTimes) {
             end = performance.now()
             parseTimes[actionKey] = parseTimes[actionKey] ?? { t: 0, n: 0 }

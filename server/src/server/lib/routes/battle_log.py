@@ -256,7 +256,7 @@ def create_log(
 
 
 @log_router.get("/logs/{id:str}/hvlog.js")
-def view_log_js(
+def view_log_js_data(
     id: str,
     id_user: str | None = None,
     key_user: str | None = None,
@@ -291,12 +291,53 @@ def view_log_js(
     )
 
 
-@log_router.get("/logs/hvlog.css")
-def view_log_css():
-    css = (paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text()
+@log_router.get("/logs/{id:str}/data.js")
+def view_log_data(
+    id: str,
+    id_user: str | None = None,
+    key_user: str | None = None,
+    password: str | None = None,
+):
+    log = _select_log(
+        id=id,
+        id_user=id_user,
+        key_user=key_user,
+        password=password,
+        regenerate=True,
+    )
+
+    prices = load_prices()
+
+    js = f"""
+        var process = {{
+            env: {{
+                NODE_ENV: "production"
+            }}
+        }};
+
+        var apiLog = ({json.dumps(log)});
+
+        var prices = ({json.dumps(prices)});
+        """
 
     return responses.Response(
-        content=css,
+        content=js,
+        media_type="text/javascript",
+    )
+
+
+@log_router.get("/logs/hvlog.js")
+def view_log_js():
+    return responses.Response(
+        content=(paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text(),
+        media_type="text/javascript",
+    )
+
+
+@log_router.get("/logs/hvlog.css")
+def view_log_css():
+    return responses.Response(
+        content=(paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text(),
         media_type="text/css",
     )
 

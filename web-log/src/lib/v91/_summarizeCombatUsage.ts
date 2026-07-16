@@ -21,6 +21,12 @@ const enemyActions = new Set([
     "E_SKILL_HIT",
 ])
 
+const debuffEvents = new Set([
+    "P_DEBUFF_HIT",
+    "P_DEBUFF_RESIST",
+    // P_SPELL_RESIST
+])
+
 export function _summarizeCombatUsage(
     partition: v91.LogPartition,
 ): CombatSummary {
@@ -42,110 +48,97 @@ export function _summarizeCombatUsage(
     const spell = partition.cast.flatMap((seq) => {
         const [root, ...effects] = seq
 
-        const mobs: Record<
-            string,
-            {
-                value: number
-                miss: boolean
-                kill: boolean
-                crit: boolean
-                resist: boolean
-                glance: boolean
-                absorb: boolean
-            }
-        > = {}
+        let hits: Array<{
+            value: number
+            miss: boolean
+            kill: boolean
+            crit: boolean
+            resist: boolean
+            glance: boolean
+            absorb: boolean
+        }> = []
 
+        const pushNewHit = (
+            hit: Partial<(typeof hits)[number]> & {
+                value: number
+                kill: boolean
+            },
+        ) => {
+            hits.push({
+                miss: false,
+                crit: false,
+                resist: false,
+                glance: false,
+                absorb: false,
+                ...hit,
+            })
+        }
+
+        let isEnemyPhase = false
         let newPassiveAttacks: typeof passiveAttack = []
         for (let idx = 0; idx < effects.length; idx += 1) {
             const { event, logIdx } = effects[idx]
 
             if (enemyActions.has(event.event_type)) {
-                break
+                isEnemyPhase = true
             }
+
+            const kill = effects[idx + 1]?.event.event_type === "MONSTER_DEATH"
 
             switch (event.event_type) {
                 case "P_HIT":
-                    mobs[event.monster] = {
-                        value: event.value,
-                        miss: false,
-                        kill: false,
-                        crit: event.multiplier_type === "crit",
-                        resist: !!event.resist,
-                        glance: event.multiplier_type === "glanced",
-                        absorb: false,
-                    }
+                    if (!isEnemyPhase)
+                        pushNewHit({
+                            value: event.value,
+                            miss: false,
+                            kill,
+                            crit: event.multiplier_type === "crit",
+                            resist: !!event.resist,
+                            glance: event.multiplier_type === "glanced",
+                            absorb: false,
+                        })
                     break
                 case "P_SPELL_MISS":
-                    mobs[event.monster] = {
-                        value: 0,
-                        miss: true,
-                        kill: false,
-                        crit: false,
-                        resist: false,
-                        glance: false,
-                        absorb: false,
-                    }
+                    if (!isEnemyPhase)
+                        pushNewHit({
+                            value: 0,
+                            miss: true,
+                            kill,
+                            crit: false,
+                            resist: false,
+                            glance: false,
+                            absorb: false,
+                        })
                     break
                 case "P_SPELL_RESIST":
-                    mobs[event.monster] = {
-                        value: 0,
-                        miss: false,
-                        kill: false,
-                        crit: false,
-                        resist: true,
-                        glance: false,
-                        absorb: false,
-                    }
+                    if (!isEnemyPhase)
+                        pushNewHit({
+                            value: 0,
+                            miss: false,
+                            kill,
+                            crit: false,
+                            resist: true,
+                            glance: false,
+                            absorb: false,
+                        })
                     break
                 case "P_ABSORB":
-                    mobs[event.monster] = {
-                        value: 0,
-                        miss: false,
-                        kill: false,
-                        crit: false,
-                        resist: false,
-                        glance: false,
-                        absorb: true,
-                    }
-                    break
-                case "P_NAMED_HIT_2":
-                    newPassiveAttacks.push({
-                        key: event.name,
-                        logIdx,
-                        damage: event.value,
-                        kill: false,
-                        monster: event.monster,
-                    })
-                    break
-                case "P_EXPLOSION":
-                    let monster = ""
-                    let prevEffect = effects[idx - 1]
-                    if (prevEffect?.event.event_type === "P_HIT") {
-                        monster = prevEffect.event.monster
-                    }
-
-                    newPassiveAttacks.push({
-                        key: `${event.explosion} (explosion)`,
-                        logIdx,
-                        damage: event.value,
-                        kill: false,
-                        monster: monster,
-                    })
+                    if (!isEnemyPhase)
+                        pushNewHit({
+                            value: 0,
+                            miss: false,
+                            kill,
+                            crit: false,
+                            resist: false,
+                            glance: false,
+                            absorb: true,
+                        })
                     break
             }
         }
 
-        for (const { event } of effects) {
-            if (event.event_type === "MONSTER_DEATH" && event.monster in mobs) {
-                mobs[event.monster].kill = true
-            }
-        }
-        for (const hit of passiveAttack) {
-            hit.kill = !!mobs[hit.monster ?? ""]?.kill
-        }
         passiveAttack.push(...newPassiveAttacks)
 
-        const hits = Object.values(mobs)
         if (hits.length === 0) {
             return []
         }
@@ -153,7 +146,7 @@ export function _summarizeCombatUsage(
         return {
             logIdx: root.logIdx,
             key: root.event.spell,
-            hits: hits,
+            hits,
         }
     })
 
@@ -449,7 +442,6 @@ export function _summarizeCombatUsage(
             switch (event.event_type) {
                 // Domino
                 case "P_ATTACK":
-                    console.log("wtf", seq)
                     secondaryHits.push(
                         newHit({
                             type: "Domino Strike",
@@ -536,62 +528,53 @@ export function _summarizeCombatUsage(
     const skill = partition.skill.flatMap((seq) => {
         const [root, ...effects] = seq
 
-        const mobs = {} as Record<string, { kill: boolean }>
-
         type Hit = CombatSummaryEventMap["skill"]["hits"][number] & {
             monster: string
         }
-        const hits = effects.flatMap(({ event }): Hit[] => {
+        const hits: Array<Hit> = []
+
+        let isEnemyPhase = false
+
+        for (let idx = 0; idx < effects.length; idx++) {
+            const kill = effects[idx + 1]?.event.event_type === "MONSTER_DEATH"
+
+            const event = effects[idx].event
             if (enemyActions.has(event.event_type)) {
-                return []
+                isEnemyPhase = true
             }
 
             switch (event.event_type) {
                 case "P_HIT":
-                    mobs[event.monster] = { kill: false }
-                    return [
-                        {
+                    if (!isEnemyPhase)
+                        hits.push({
                             value: event.value,
                             monster: event.monster,
                             crit: event.multiplier_type === "crit",
-                            kill: false,
+                            kill,
                             absorb: false,
-                        },
-                    ]
+                        })
+                    break
                 case "P_ABSORB":
-                    mobs[event.monster] = { kill: false }
-                    return [
-                        {
+                    if (!isEnemyPhase)
+                        hits.push({
                             value: 0,
                             monster: event.monster,
                             crit: false,
-                            kill: false,
+                            kill,
                             absorb: true,
-                        },
-                    ]
+                        })
+                    break
                 case "P_MERCY":
-                    mobs[event.monster] = { kill: false }
-                    return [
-                        {
+                    if (!isEnemyPhase)
+                        hits.push({
                             value: event.value,
                             monster: event.monster,
                             crit: false,
-                            kill: false,
+                            kill,
                             absorb: false,
-                        },
-                    ]
-                default:
-                    return []
+                        })
+                    break
             }
-        })
-
-        for (const { event } of effects) {
-            if (event.event_type === "MONSTER_DEATH" && event.monster in mobs) {
-                mobs[event.monster].kill = true
-            }
-        }
-        for (const hit of hits) {
-            hit.kill = !!mobs[hit.monster ?? ""]?.kill
         }
 
         return [
@@ -611,7 +594,10 @@ export function _summarizeCombatUsage(
                 ),
             )
 
-            for (const { event, logIdx } of seq) {
+            for (let idx = 0; idx < seq.length; idx++) {
+                const { event, logIdx } = seq[idx]
+                const kill = seq[idx + 1]?.event.event_type === "MONSTER_DEATH"
+
                 switch (event.event_type) {
                     case "P_SPIKE_SHIELD":
                         passiveAttack.push({
@@ -620,6 +606,30 @@ export function _summarizeCombatUsage(
                             damage: event.value,
                             kill: deaths.has(event.monster),
                             monster: event.monster,
+                        })
+                        break
+                    case "P_NAMED_HIT_2":
+                        passiveAttack.push({
+                            key: event.name,
+                            logIdx,
+                            damage: event.value,
+                            kill,
+                            monster: event.monster,
+                        })
+                        break
+                    case "P_EXPLOSION":
+                        let monster = ""
+                        let prevEffect = seq[idx - 1]
+                        if (prevEffect?.event.event_type === "P_HIT") {
+                            monster = prevEffect.event.monster
+                        }
+
+                        passiveAttack.push({
+                            key: `${event.explosion} (explosion)`,
+                            logIdx,
+                            damage: event.value,
+                            kill,
+                            monster: monster,
                         })
                         break
                 }

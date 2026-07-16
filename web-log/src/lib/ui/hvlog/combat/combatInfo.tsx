@@ -298,7 +298,7 @@ function DamageTable({ combat }: AllSummaryStats) {
     }
 
     const rows: DamageTableData["rows"] = sort(
-        hitData.map((x) => {
+        hitData.flatMap((x) => {
             let hitRate = 1
             hitRate -= x.fails / x.hitCount
             if (x.fails !== undefined) {
@@ -314,27 +314,41 @@ function DamageTable({ combat }: AllSummaryStats) {
                 hitRate -= x.parries / x.hitCount
             }
 
-            return {
-                label: x.name,
-                value: {
-                    count: x.count,
-                    hitCount: x.hitCount,
-                    hitCountAvg: x.hitCount / x.count,
-                    damage: avg(x.hitValues),
-                    hitRate,
-                    critRate:
-                        x.crits !== undefined ? x.crits / x.hitCount : null,
-                    killRate: x.kills / x.hitCount,
-                    failRate:
-                        x.fails !== undefined ? x.fails / x.hitCount : null,
-                    glanceRate:
-                        x.glances !== undefined ? x.glances / x.hitCount : null,
-                    resistRate:
-                        x.resists !== undefined ? x.resists / x.hitCount : null,
-                    parryRate:
-                        x.parries !== undefined ? x.parries / x.hitCount : null,
-                },
+            // Hard to tell if a cast that was always fully resisted is a spell or debuff
+            // So just assume the more likely case of debuff when zero damage
+            if (x.hitValues.every((v) => v === 0)) {
+                return []
             }
+
+            return [
+                {
+                    label: x.name,
+                    value: {
+                        count: x.count,
+                        hitCount: x.hitCount,
+                        hitCountAvg: x.hitCount / x.count,
+                        damage: avg(x.hitValues),
+                        hitRate,
+                        critRate:
+                            x.crits !== undefined ? x.crits / x.hitCount : null,
+                        killRate: x.kills / x.hitCount,
+                        failRate:
+                            x.fails !== undefined ? x.fails / x.hitCount : null,
+                        glanceRate:
+                            x.glances !== undefined
+                                ? x.glances / x.hitCount
+                                : null,
+                        resistRate:
+                            x.resists !== undefined
+                                ? x.resists / x.hitCount
+                                : null,
+                        parryRate:
+                            x.parries !== undefined
+                                ? x.parries / x.hitCount
+                                : null,
+                    },
+                },
+            ]
         }),
         (r) => r.value.damage * r.value.hitCount,
         true,
@@ -439,13 +453,13 @@ function DamageTable({ combat }: AllSummaryStats) {
                   label: "Partial Resists",
                   get: (x) => x.resistRate ?? -1,
                   format: fmtPercentage,
-                  tooltip: (
-                      <span>
-                          Percentage of spell hits that were partially resisted.
-                          <br />
-                          (Failed 1 of 2 rolls.)
-                      </span>
-                  ),
+                  //   tooltip: (
+                  //       <span>
+                  //           Percentage of spell hits that were partially resisted.
+                  //           <br />
+                  //           (Failed 1 of 2 rolls.)
+                  //       </span>
+                  //   ),
               }
             : null,
         hasParries
@@ -453,13 +467,13 @@ function DamageTable({ combat }: AllSummaryStats) {
                   label: "Partial Parries",
                   get: (x) => x.parryRate ?? -1,
                   format: fmtPercentage,
-                  tooltip: (
-                      <span>
-                          Percentage of hits that were partially parried.
-                          <br />
-                          (Failed 1 of 2 rolls.)
-                      </span>
-                  ),
+                  //   tooltip: (
+                  //       <span>
+                  //           Percentage of hits that were partially parried.
+                  //           <br />
+                  //           (Failed 1 of 2 rolls.)
+                  //       </span>
+                  //   ),
               }
             : null,
     ]
@@ -582,7 +596,6 @@ function DebuffTable({ combat }: AllSummaryStats) {
             const resists = sum(casts.map((cast) => cast.resistCount))
             const misses = sum(casts.map((cast) => cast.missCount))
             const total = hits + misses + partialResists + resists
-            console.log(casts[0].key, hits, partialResists, resists, misses)
 
             return {
                 label: casts[0].key,
@@ -616,17 +629,17 @@ function DebuffTable({ combat }: AllSummaryStats) {
         // {
         //     label: "Misses",
         //     get: (x) => x.missRate,
-        //     format: (x) => `${x.toFixed(2)}%`,
+        //     format: (x) => `${(100 * x).toFixed(2)}%`,
         // },
         {
             label: "Partial\nResists",
             get: (x) => x.partialResistRate,
-            format: (x) => `${x.toFixed(2)}%`,
+            format: (x) => `${(100 * x).toFixed(2)}%`,
         },
         {
             label: "Resists",
             get: (x) => x.resistRate,
-            format: (x) => `${x.toFixed(2)}%`,
+            format: (x) => `${(100 * x).toFixed(2)}%`,
         },
     ]
 
