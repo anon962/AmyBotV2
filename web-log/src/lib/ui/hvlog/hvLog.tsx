@@ -9,28 +9,24 @@ import { IndexMap } from "@/lib/stats/indexMap"
 import { humanizeBattleType } from "@/lib/stats/summaryStats"
 import { AllSummaryStats } from "@/lib/summary"
 
-// @todo: per round / avgs (config?)
-// @todo: new avoidance rate
-// @todo: fix spell cast grammar
-// @todo: uptime
-// @todo: log pagination
-// @todo: log search
-// @todo: log list filter
-// @todo: errors instead of unknown
-// @todo: fix parsers
-// @todo: enemy cast rate
+// @fixme: insufficient spirit
+// @fixme: damage taken
+//    enemy cast rate
+// @fixme: log list
+//    filter
+//    pagination
+//    search
 // @todo: mob leaderboard
-//        appearance (per million)
-//        survival rate
-//        damage
-//        cast rate
-//        attack rate
-// @todo: effect blame
+//    appearance (per million)
+//    survival rate
+//    damage
+//    cast rate
+//    attack rate
+
+// @todo: income per round
 // @todo: spell availability
-// @todo: damage taken
-// @todo: turns per round
-// @todo: normalize casts to per round
-// @todo: insufficient
+// @todo: per round / avgs (config?)
+// @todo: effect blame
 
 export const HvLog: RootComponent = ({}) => {
     return (

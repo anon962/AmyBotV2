@@ -665,7 +665,7 @@ const ACTION_GRAMMAR = {
                 "P_HIT",
                 "P_DEBUFF_HIT",
                 "P_DEBUFF_RESIST",
-                "P_DEBUFF_MISS",
+                // "P_DEBUFF_MISS",
                 "MONSTER_DEATH",
                 "GEM",
                 // Channeling

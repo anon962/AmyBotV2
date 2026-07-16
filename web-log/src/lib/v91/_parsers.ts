@@ -77,13 +77,13 @@ const PARSERS = {
             monster: t("string")
         }
     ),
-    P_DEBUFF_MISS: new EventParser(
-        "P_DEBUFF_MISS",
-        `${Monster()} resists your spell\\.`,
-        {
-            monster: t("string"),
-        }
-    ),
+    // P_DEBUFF_MISS: new EventParser(
+    //     "P_DEBUFF_MISS",
+    //     `${Monster()} resists your spell\\.`,
+    //     {
+    //         monster: t("string"),
+    //     }
+    // ),
     P_DEBUFF_EXPIRE: new EventParser(
         "P_DEBUFF_EXPIRE",
         `The effect ${Words("effect")} on ${Monster()} has worn off\\.`,

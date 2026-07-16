@@ -1,3 +1,4 @@
+import { BaseHvEvent } from "../eventParser"
 import {
     CombatSummary,
     CombatSummaryEventMap,
@@ -23,6 +24,9 @@ const enemyActions = new Set([
 export function _summarizeCombatUsage(
     partition: v91.LogPartition,
 ): CombatSummary {
+    const effectBlame: Record<string, string> = {}
+    const blamedCasts = new Set<string>()
+
     const allEvents = Object.values(partition).flatMap((cat) =>
         cat.flatMap((seq) => seq),
     )
@@ -228,10 +232,21 @@ export function _summarizeCombatUsage(
     const debuff = partition.cast.flatMap((seq) => {
         const [root, ...effects] = seq
 
+        if (!(root.event.spell in blamedCasts)) {
+            const firstHit = effects.find(
+                ({ event }) => event.event_type === "P_DEBUFF_HIT",
+            ) as v91.LogPartitionEntry<"P_DEBUFF_HIT">
+            if (firstHit) {
+                blamedCasts.add(root.event.spell)
+                effectBlame[firstHit.event.name] = root.event.spell
+            }
+        }
+
         let hitCount = 0
+        let partialResistCount = 0
         let resistCount = 0
         let missCount = 0
-        for (const { event } of effects) {
+        for (const { event, logIdx } of effects) {
             if (enemyActions.has(event.event_type)) {
                 break
             }
@@ -243,18 +258,26 @@ export function _summarizeCombatUsage(
 
             switch (event.event_type) {
                 case "P_DEBUFF_HIT":
+                    // Ignore secondary debuffs like Coalesced Mana
+                    if (root.event.spell !== effectBlame[event.name]) {
+                        break
+                    }
+
                     hitCount += 1
                     break
                 case "P_DEBUFF_RESIST":
-                    resistCount += 1
+                    partialResistCount += 1
                     break
-                case "P_DEBUFF_MISS":
-                    missCount += 1
+                // case "P_DEBUFF_MISS":
+                //     resistCount += 1
+                //     break
+                case "P_SPELL_RESIST":
+                    resistCount += 1
                     break
             }
         }
 
-        if (hitCount + resistCount + missCount === 0) {
+        if (hitCount + partialResistCount + resistCount + missCount === 0) {
             return []
         }
 
@@ -263,6 +286,7 @@ export function _summarizeCombatUsage(
             key: root.event.spell,
             hitCount,
             missCount,
+            partialResistCount,
             resistCount,
         }
     })
@@ -616,6 +640,7 @@ export function _summarizeCombatUsage(
 
     return {
         style: summarizeStyle(spell, attack, skill) as CombatSummary["style"],
+        effectBlame,
         spell,
         skill,
         attack,

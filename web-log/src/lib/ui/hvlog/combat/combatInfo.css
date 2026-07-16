@@ -1,9 +1,5 @@
-.offensive.tally-table .row {
-    grid-template-columns: minmax(20ch, 1fr) repeat(11, minmax(6ch, 1fr)) !important;
-}
-
 .casts.tally-table {
-    max-width: 50ch;
+    max-width: 60ch;
 }
 .casts.tally-table .row {
     grid-template-columns: minmax(8ch, 1fr) repeat(2, minmax(8ch, 1fr)) !important;

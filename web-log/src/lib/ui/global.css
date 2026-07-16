@@ -237,3 +237,7 @@ a {
 a:hover {
     color: hsl(216 80% 80% / 1);
 }
+
+figure span {
+    white-space: nowrap;
+}

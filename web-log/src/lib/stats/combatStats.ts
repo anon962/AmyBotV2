@@ -110,6 +110,8 @@ export type CombatSummary = {
     ) & {
         isImperil: boolean
     }
+} & {
+    effectBlame: Record<string, string>
 }
 
 export type CombatSummaryEventMap = {
@@ -153,6 +155,7 @@ type PassiveHealEvent = {
 type DebuffEvent = {
     key: string
     hitCount: number
+    partialResistCount: number
     resistCount: number
     missCount: number
 }

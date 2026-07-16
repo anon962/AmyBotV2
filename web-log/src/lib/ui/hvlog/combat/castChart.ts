@@ -1,21 +1,10 @@
 import { DataSeries } from "@/lib/charts/dataSeries"
-import { CombatSummary, CombatSummaryEventMap } from "@/lib/stats/combatStats"
-import { setDefault } from "@/lib/utils/miscUtils"
-import * as Plot from "@observablehq/plot"
-import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
-import { MetaSummary } from "@/lib/stats/summaryStats"
-import {
-    alphabetical,
-    groupBy,
-    last,
-    mapEntries,
-    sort,
-    sortBy,
-    sum,
-    ValueOf,
-} from "myutils"
+import { CombatSummary } from "@/lib/stats/combatStats"
 import { IndexMap } from "@/lib/stats/indexMap"
-import { EventSummaryData } from "../eventSummary"
+import { MetaSummary } from "@/lib/stats/summaryStats"
+import * as Plot from "@observablehq/plot"
+import { alphabetical, groupBy, last, mapEntries, sort, sum } from "myutils"
+import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
 
 interface PointData {
     value: number

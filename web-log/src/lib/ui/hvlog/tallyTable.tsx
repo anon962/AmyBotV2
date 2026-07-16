@@ -1,12 +1,12 @@
 import { enumerate, formatNumber } from "@/lib/utils/miscUtils"
-import { ReactElement, useState } from "react"
+import { CSSProperties, ReactElement, useState } from "react"
 import {
     Tooltip,
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
 } from "../shadcn/tooltip"
-import { range } from "myutils"
+import { range, zip } from "myutils"
 
 export interface TallyTableProps<TItem = any, TSubItem = any> {
     label: string
@@ -16,6 +16,7 @@ export interface TallyTableProps<TItem = any, TSubItem = any> {
     subColumns?: TallyTableSubColumn<TSubItem>[]
     className?: string
     hideTotal?: boolean
+    rowStyle?: CSSProperties
 }
 
 export interface TallyTableColumn<TItem = any> {
@@ -52,6 +53,7 @@ export function TallyTable({
     subColumns,
     className,
     hideTotal,
+    rowStyle,
 }: TallyTableProps) {
     // Handle row selection
     const [active, setActive] = useState(new Set<number>())
@@ -108,27 +110,54 @@ export function TallyTable({
         )
     })
 
+    const cells: string[][] = []
+    for (const row of rows) {
+        setColWidth(0, row.label.length)
+
+        const cs = []
+        for (let idx = 0; idx < columns.length; idx++) {
+            const col = columns[idx]
+            const value = col.get(row.value)
+
+            let valueStr
+            if (col.format) {
+                valueStr = col.format?.(value, row.value)
+            } else if (value >= 1000) {
+                valueStr = formatNumber(value)
+            } else {
+                valueStr = Number.isInteger(value)
+                    ? value.toFixed(0)
+                    : value.toFixed(1)
+            }
+
+            cs.push(valueStr)
+            setColWidth(idx + 1, valueStr.length)
+        }
+        cells.push(cs)
+    }
+
+    const colStyles = []
+    for (const w of colWidths) {
+        colStyles.push(`minmax(${(w * 1.0).toFixed(1)}ch, 1fr)`)
+        // colStyles.push(`${(w * 1.0).toFixed(1)}ch`)
+    }
+    const gridStyles = {
+        gridTemplateColumns: `${colStyles.join(" ")}`,
+    }
+
     // Rows
-    const { rowEls, totals } = rows.reduce(
-        (acc, row, idx) => {
+    const { rowEls, totals } = zip(rows, cells).reduce(
+        (acc, [row, cs], idx) => {
             acc.rowEls.push(
-                // <Row
-                //     onClick={() => toggleActive(idx)}
-                //     notifyColWidth={setColWidth}
-                //     row={row}
-                //     columns={columns}
-                //     subColumns={subColumns ?? []}
-                //     isActive={active.has(idx)}
-                //     isNextActive={active.has(idx + 1)}
-                // />,
                 Row({
                     onClick: () => toggleActive(idx),
-                    notifyColWidth: setColWidth,
+                    cells: cs,
                     row: row,
                     columns: columns,
                     subColumns: subColumns ?? [],
                     isActive: active.has(idx),
                     isNextActive: active.has(idx + 1),
+                    style: { ...gridStyles, ...rowStyle },
                 }),
             )
 
@@ -143,16 +172,6 @@ export function TallyTable({
             totals: columns.map((col) => 0),
         },
     )
-
-    const colStyles = []
-    for (const w of colWidths) {
-        colStyles.push(`minmax(${(w * 1.0).toFixed(1)}ch, 1fr)`)
-        // colStyles.push(`${(w * 1.0).toFixed(1)}ch`)
-    }
-
-    const gridStyles = {
-        gridTemplateColumns: `${colStyles.join(" ")}`,
-    }
 
     // Column totals
     let totalRow: ReactElement | null = null
@@ -177,7 +196,7 @@ export function TallyTable({
         }`
 
         totalRow = (
-            <div className={footerClass} style={gridStyles}>
+            <div className={footerClass} style={{ ...gridStyles, ...rowStyle }}>
                 <span className="category footer">Total</span>
                 {...totalEls}
             </div>
@@ -189,7 +208,10 @@ export function TallyTable({
             <h1 className={titleClasses}>{label}</h1>
 
             <div className={layoutClasses}>
-                <div className={titleRowClasses} style={gridStyles}>
+                <div
+                    className={titleRowClasses}
+                    style={{ ...gridStyles, ...rowStyle }}
+                >
                     <span className="category header">
                         {categoryLabel ?? "Category"}
                     </span>
@@ -206,24 +228,27 @@ export function TallyTable({
 
 interface RowProps<TItem = any, TSubItem = any> {
     onClick: () => void
-    notifyColWidth: (idx: number, charLength: number) => void
 
     row: TallyTableRow
+    cells: string[]
     columns: TallyTableColumn<TItem>[]
     subColumns: TallyTableSubColumn<TSubItem>[]
 
     isActive: boolean
     isNextActive: boolean
+
+    style?: CSSProperties
 }
 
 function Row({
     onClick,
-    notifyColWidth,
     row,
+    cells,
     columns,
     subColumns,
     isActive,
     isNextActive,
+    style,
 }: RowProps) {
     const hasSubtable = !!row.subValues?.length
 
@@ -246,23 +271,7 @@ function Row({
         )
     }
 
-    notifyColWidth(0, row.label.length)
-
-    const cells = columns.map((col, idx) => {
-        const value = col.get(row.value)
-
-        let valueStr
-        if (col.format) {
-            valueStr = col.format?.(value, row.value)
-        } else if (value >= 1000) {
-            valueStr = formatNumber(value)
-        } else {
-            valueStr = Number.isInteger(value)
-                ? value.toFixed(0)
-                : value.toFixed(1)
-        }
-
-        notifyColWidth(idx + 1, valueStr.length)
+    const cellEls = cells.map((cell) => {
         return (
             <div
                 className="cell"
@@ -272,7 +281,7 @@ function Row({
                     }
                 }
             >
-                {valueStr}
+                {cell}
             </div>
         )
     })
@@ -282,12 +291,13 @@ function Row({
             onClick={() => (hasSubtable ? onClick() : "")}
             className={rowClass}
             style={{
-                gridTemplateColumns: `minmax(10rem, 1fr) repeat(${columns.length}, minmax(min-content, 1fr))`,
+                // gridTemplateColumns: `minmax(10rem, 1fr) repeat(${columns.length}, minmax(min-content, 1fr))`,
+                ...style,
             }}
         >
             <span className="category cell">{row.label}</span>
 
-            {...cells}
+            {...cellEls}
 
             {subTable}
         </div>
