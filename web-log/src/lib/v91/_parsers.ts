@@ -16,11 +16,6 @@ const Word = (name: string) => Group(name, "[\\w\\s\\-]+")
 const Words = (name: string) => Group(name, "[\\w\\s\\- ]+?")
 const Monster = () => Group("monster", "[\\w\\s\\-+]+") // "New Game +" is a valid monster name
 
-const EnemySpell = `${Monster()} ${Group(
-    "spell_verb",
-    "casts|uses",
-)} ${Words("spell")}`
-
 const CritMult = () => `(?:${Num("crit_mult")}x-)?`
 
 // @todo: override order and frequency order
@@ -35,11 +30,12 @@ const PARSERS = {
     // Erling Braut Haaland was crit for 200632 Dark damage
     P_HIT: new EventParser(
         "P_HIT",
-        `${Monster()}(?:${Group('resist', ' resists, and')})? was ${Mult("hit", "crit", "glanced")} for ${Num("value")} (?:${Word("damage_type")} )?damage\\.?`,
+        `${Monster()}(?:${Group('resist', ' resists, and')})? was ${CritMult()}${Mult("hit", "crit", "glanced")} for ${Num("value")} (?:${Word("damage_type")} )?damage\\.?`,
         {
             monster: t("string"),
             resist: t("boolean").optional(),
             multiplier_type: t("string"),
+            crit_mult: t("number").optional(),
             damage_type: t("string").optional(),
             value: t("number"),
         }
@@ -108,6 +104,15 @@ const PARSERS = {
             name: t("string"),
         }
     ),
+    P_MERCY: new EventParser(
+        "P_MERCY",
+        `${Monster()} is eviscerated for ${Num('value')} ${Word('damage_type')} damage, putting it out of its misery`,
+        {
+            monster: t("string"),
+            value: t("number"),
+            damage_type: t("string"),
+        }
+    ),
     // You 2x-crit Rippling Ophelia, which partially parries, causing 60212 points of Void damage.
     P_ATTACK: new EventParser(
         "P_ATTACK",
@@ -155,8 +160,10 @@ const PARSERS = {
     ),
     P_MELEE_MISS: new EventParser(
         "P_MELEE_MISS",
-        `Your attack misses its mark\\.`,
-        {}
+        `${Monster()} dodges your attack\\.`,
+        {
+            monster: t("string"),
+        }
     ),
     P_COUNTER: new EventParser(
         "P_COUNTER",
@@ -243,7 +250,7 @@ const PARSERS = {
     // Eosinophils crits you; you partially block the attack, and take 1185 points of Piercing damage.
     E_ATTACK_PARTIAL: new EventParser(
         "E_ATTACK_PARTIAL",
-        `${Monster()} ${Mult("hits", "crits", "glances")} you; you(${Group("block", " partially block")})?(?: and)?(${Group("parry", " partially parry")})? the attack, and take ${Num("value")} points of ${Word("damage_type")} damage\\.`,
+        `${Monster()} ${Mult("hits", "crits", "glances")} you; you(?:${Group("block", " partially block")})?(?: and)?(?:${Group("parry", " partially parry")})? the attack, and take ${Num("value")} points of ${Word("damage_type")} damage\\.`,
         {
             monster: t("string"),
             multiplier_type: t("string"),
@@ -255,34 +262,29 @@ const PARSERS = {
     ),
     // You partially block and parry the attack from Peerlesssss2 Katana.
     // You block and partially parry the attack from Runick Fountain.
-    E_ATTACK_FAIL: new EventParser(
-        "E_ATTACK_FAIL",
-        `You (?:${Group("partial_block", "partially ")})?block and (?:${Group("partial_parry", "partially ")})?parry the attack from ${Monster()}`,
+    E_MISS: new EventParser(
+        "E_MISS",
+        `You (?:${Group("partial_block", "partially ")})?block and (?:${Group("partial_parry", "partially ")})?parry the attack(?: from ${Monster()})?\\.`,
         {
             partial_parry: t("boolean").optional(),
             partial_block: t("boolean").optional(),
-        }
-    ),
-    E_MISS: new EventParser(
-        "E_MISS",
-        `You (?:${Group("partial", "partially ")})?${Mult("parry", "block")} the attack from ${Monster()}\\.`,
-        {
-            partial: t("boolean").optional(),
-            multiplier_type: t("string"),
-            monster: t("string"),
+            monster: t('string').optional(),
         }
     ),
     E_MISS_2: new EventParser(
         "E_MISS_2",
-        `${Monster()} vigorously whiffs at a shadow, missing you completely\\.`,
+        `You ${Group('multiplier_type', "block|parry")} the attack(?: from ${Monster()})?\\.`,
         {
-            monster: t("string"),
+            multiplier_type: t('string'),
+            monster: t('string').optional(),
         }
     ),
     E_MISS_3: new EventParser(
         "E_MISS_3",
-        `You parry the attack\\.`,
-        {}
+        `${Monster()} vigorously whiffs at a shadow, missing you completely\\.`,
+        {
+            monster: t("string"),
+        }
     ),
     E_MISS_4: new EventParser(
         "E_MISS_4",
@@ -291,46 +293,69 @@ const PARSERS = {
             monster: t("string"),
         }
     ),
-    E_SKILL_ABSORB: new EventParser(
-        "E_SKILL_ABSORB",
-        `${EnemySpell}, but it is ${Mult("absorb")}ed\\. You gain ${Word("mp")} points of mana.`,
+    // You partially block and parry the attack from Peerlesssss2 Katana.
+    // You block and partially parry the attack from Runick Fountain.
+    E_MISS_5: new EventParser(
+        "E_MISS_5",
+        `You (?:${Group("partial_block", "partially ")})?block and (?:${Group("partial_resist", "partially ")})?resist the attack(?: from ${Monster()})?\\.`,
+        {
+            partial_parry: t("boolean").optional(),
+            partial_block: t("boolean").optional(),
+            monster: t('string').optional(),
+        }
+    ),
+    E_S_ABSORB: new EventParser(
+        "E_S_ABSORB",
+        `${Monster()} ${Group("verb","casts|uses")} ${Words("name")}, but it is ${Mult("absorb")}ed\\. You gain ${Word("mp")} points of mana.`,
         {
             monster: t("string"),
-            spell_verb: t("string"),
-            spell: t("string"),
+            verb: t("string"),
+            name: t("string"),
             multiplier_type: t("string"),
             mp: t("number"),
         }
     ),
-    E_SKILL_MISS: new EventParser(
-        "E_SKILL_MISS",
-        `${EnemySpell} in the general direction of a shadow, missing you completely.`,
+    E_S_MISS: new EventParser(
+        "E_S_MISS",
+        `${Monster()} ${Group("verb","casts|uses")} ${Words("name")} in the general direction of a shadow, missing you completely.`,
         {
             monster: t("string"),
-            spell_verb: t("string"),
-            spell: t("string"),
+            verb: t("string"),
+            name: t("string"),
         }
     ),
-    E_SKILL_MISS_2: new EventParser(
-        "E_SKILL_MISS_2",
-        `${EnemySpell}, but misses the attack\\.`,
+    E_S_MISS_2: new EventParser(
+        "E_S_MISS_2",
+        `${Monster()} ${Group("verb","casts|uses")} ${Words("name")}, but misses the attack\\.`,
         {
             monster: t("string"),
-            spell_verb: t("string"),
-            spell: t("string"),
+            verb: t("string"),
+            name: t("string"),
         }
     ),
     // P-killer casts kore ha bokuno oinarisanda, which glances! You resist the attack, and take 1062 Holy damage.
-    E_SKILL_GLANCE: new EventParser(
-        "E_SKILL_GLANCE",
-        `${EnemySpell}, which ${Mult("glances", "crits", "hits")}! You (?:${Group("resist", "resist the attack, and ")})?(?:${Group("parry", "partially parry the attack, and ")})?take ${Num("value")} ${Word("damage_type")} damage.`,
+    E_SPELL_HIT: new EventParser(
+        "E_SPELL_HIT",
+        `${Monster()} casts ${Words("spell")}, which ${Mult("glances", "crits", "hits")}! You (?:${Group("block", "partially block ")})?(?:and )?(?:${Group("resist", "resist ")})?(?:the attack, and )?take ${Num("value")} ${Word("damage_type")} damage\\.`,
         {
             monster: t("string"),
-            spell_verb: t("string"),
             spell: t("string"),
             multiplier_type: t("string"),
+            block: t("boolean").optional(),
             resist: t("boolean").optional(),
+            value: t("number"),
+            damage_type: t("string"),
+        }
+    ),
+    E_SKILL_HIT: new EventParser(
+        "E_SKILL_HIT",
+        `${Monster()} uses ${Words("skill")}, which ${Mult("glances", "crits", "hits")}! You (?:${Group("block", "partially block ")})?(?:and )?(?:${Group("parry", "partially parry ")})?(?:the attack, and )?take ${Num("value")} ${Word("damage_type")} damage\\.`,
+        {
+            monster: t("string"),
+            skill: t("string"),
+            multiplier_type: t("string"),
             parry: t("boolean").optional(),
+            block: t("boolean").optional(),
             value: t("number"),
             damage_type: t("string"),
         }

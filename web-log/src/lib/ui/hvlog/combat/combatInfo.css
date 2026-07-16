@@ -1,0 +1,3 @@
+.offensive.tally-table .row {
+    grid-template-columns: minmax(20ch, 1fr) repeat(11, minmax(6ch, 1fr)) !important;
+}

@@ -8,15 +8,16 @@ import { type v91 } from "./v91"
 const enemyActions = new Set([
     "E_ATTACK",
     "E_ATTACK_PARTIAL",
-    "E_ATTACK_FAIL",
     "E_MISS",
     "E_MISS_2",
     "E_MISS_3",
     "E_MISS_4",
-    "E_SKILL_ABSORB",
-    "E_SKILL_MISS",
-    "E_SKILL_MISS_2",
-    "E_SKILL_GLANCE",
+    "E_MISS_5",
+    "E_S_ABSORB",
+    "E_S_MISS",
+    "E_S_MISS_2",
+    "E_SPELL_HIT",
+    "E_SKILL_HIT",
 ])
 
 export function _summarizeCombatUsage(
@@ -66,7 +67,7 @@ export function _summarizeCombatUsage(
                         kill: false,
                         crit: event.multiplier_type === "crit",
                         resist: !!event.resist,
-                        glance: event.multiplier_type === "glance",
+                        glance: event.multiplier_type === "glanced",
                         absorb: false,
                     }
                     break
@@ -344,25 +345,29 @@ export function _summarizeCombatUsage(
             }
         > = {}
 
+        let realRoot = root as any as v91.PartitionEntry<
+            Exclude<(typeof root)["event"]["event_type"], "P_DEBUFF_HIT">
+        >
+        if (root.event.event_type === "P_DEBUFF_HIT") {
+            // @ts-ignore
+            realRoot = effects.find(
+                ({ event }) => event.event_type !== "P_DEBUFF_HIT",
+            )!
+        }
+
         type PHit = CombatSummaryEventMap["attack"]["primaryHit"]
         type SHit = CombatSummaryEventMap["attack"]["secondaryHits"][number]
         const hitTemplate = {
-            type: "primary",
+            type: "Attack",
             monster: null as string | null,
             value: 0,
             kill: false,
-            crit: false,
-            miss: false,
-            parry: false,
-            glance: false,
         } as (PHit | SHit) & {
             monster: null | string
         }
-        const newHit = <T extends "primary" | "secondary" = "secondary">(
-            overrides: Partial<typeof hitTemplate> & {
-                type: T extends "primary" ? "primary" : SHit["type"]
-            },
-        ): (T extends "primary" ? PHit : SHit) & {
+        const newHit = (
+            overrides: Partial<typeof hitTemplate>,
+        ): (PHit | SHit) & {
             monster: null | string
         } => {
             const x = {
@@ -379,30 +384,32 @@ export function _summarizeCombatUsage(
         }
 
         let primaryHit
-        switch (root.event.event_type) {
+        switch (realRoot.event.event_type) {
             case "P_ATTACK":
-                primaryHit = newHit<"primary">({
-                    type: "primary",
-                    monster: root.event.monster,
-                    value: root.event.value,
-                    crit: root.event.multiplier_type === "crit",
-                    glance: root.event.multiplier_type === "glance",
+                primaryHit = newHit({
+                    type: "Main Hand",
+                    monster: realRoot.event.monster,
+                    value: realRoot.event.value,
+                    crit: realRoot.event.multiplier_type === "crit",
+                    glance: realRoot.event.multiplier_type === "glance",
                 })
                 break
             case "P_MELEE_PARRY":
-                primaryHit = newHit<"primary">({
-                    type: "primary",
-                    monster: root.event.monster,
+                primaryHit = newHit({
+                    type: "Main Hand",
+                    monster: realRoot.event.monster,
                     parry: true,
                 })
                 break
             case "P_MELEE_MISS":
-                primaryHit = newHit<"primary">({
-                    type: "primary",
+                primaryHit = newHit({
+                    type: "Main Hand",
                     monster: null,
                     parry: true,
                 })
                 break
+            default:
+                throw new Error()
         }
 
         const secondaryHits: Array<
@@ -410,13 +417,18 @@ export function _summarizeCombatUsage(
                 monster: null | string
             }
         > = []
-        for (const { event } of effects) {
+        for (const { event, logIdx } of effects) {
+            if (logIdx === realRoot.logIdx) {
+                continue
+            }
+
             switch (event.event_type) {
                 // Domino
                 case "P_ATTACK":
+                    console.log("wtf", seq)
                     secondaryHits.push(
                         newHit({
-                            type: "domino",
+                            type: "Domino Strike",
                             monster: event.monster,
                             value: event.value,
                             crit: event.multiplier_type === "crit",
@@ -427,7 +439,7 @@ export function _summarizeCombatUsage(
                 case "P_MELEE_PARRY":
                     secondaryHits.push(
                         newHit({
-                            type: "domino",
+                            type: "Domino Strike",
                             monster: event.monster,
                             parry: true,
                         }),
@@ -436,7 +448,7 @@ export function _summarizeCombatUsage(
                 case "P_MELEE_MISS":
                     secondaryHits.push(
                         newHit({
-                            type: "domino",
+                            type: "Domino Strike",
                             miss: true,
                         }),
                     )
@@ -449,7 +461,7 @@ export function _summarizeCombatUsage(
                 case "P_NAMED_HIT":
                     secondaryHits.push(
                         newHit({
-                            type: "strike",
+                            type: event.name,
                             monster: event.monster,
                             value: event.value,
                             glance: event.multiplier_type === "glances",
@@ -460,7 +472,7 @@ export function _summarizeCombatUsage(
                 case "P_COUNTER":
                     secondaryHits.push(
                         newHit({
-                            type: "counter",
+                            type: "Counter",
                             value: event.value,
                             monster: event.monster,
                         }),
@@ -469,7 +481,7 @@ export function _summarizeCombatUsage(
                 case "P_OFFHAND":
                     secondaryHits.push(
                         newHit({
-                            type: "offhand",
+                            type: "Offhand",
                             value: event.value,
                             monster: event.monster,
                         }),
@@ -490,7 +502,7 @@ export function _summarizeCombatUsage(
         return [
             {
                 logIdx: root.logIdx,
-                key: root.event.event_type,
+                key: "",
                 primaryHit,
                 secondaryHits,
             },
@@ -512,55 +524,36 @@ export function _summarizeCombatUsage(
 
             switch (event.event_type) {
                 case "P_HIT":
+                    mobs[event.monster] = { kill: false }
                     return [
                         {
                             value: event.value,
                             monster: event.monster,
-                            resist: !!event.resist,
                             crit: event.multiplier_type === "crit",
-                            glance: event.multiplier_type === "glance",
                             kill: false,
                             absorb: false,
-                            miss: false,
-                        },
-                    ]
-                case "P_SPELL_MISS":
-                    return [
-                        {
-                            value: 0,
-                            monster: event.monster,
-                            resist: false,
-                            crit: false,
-                            glance: false,
-                            kill: false,
-                            absorb: false,
-                            miss: true,
-                        },
-                    ]
-                case "P_SPELL_RESIST":
-                    return [
-                        {
-                            value: 0,
-                            monster: event.monster,
-                            resist: true,
-                            crit: false,
-                            glance: false,
-                            kill: false,
-                            absorb: false,
-                            miss: false,
                         },
                     ]
                 case "P_ABSORB":
+                    mobs[event.monster] = { kill: false }
                     return [
                         {
                             value: 0,
                             monster: event.monster,
-                            resist: false,
                             crit: false,
-                            glance: false,
                             kill: false,
                             absorb: true,
-                            miss: false,
+                        },
+                    ]
+                case "P_MERCY":
+                    mobs[event.monster] = { kill: false }
+                    return [
+                        {
+                            value: event.value,
+                            monster: event.monster,
+                            crit: false,
+                            kill: false,
+                            absorb: false,
                         },
                     ]
                 default:
@@ -580,7 +573,7 @@ export function _summarizeCombatUsage(
         return [
             {
                 logIdx: root.logIdx,
-                key: root.event.event_type,
+                key: root.event.name,
                 hits,
             },
         ]

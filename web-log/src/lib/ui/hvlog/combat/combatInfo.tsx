@@ -16,7 +16,7 @@ export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
                 {MiscTable(stats)}
             </div>
 
-            {OffensiveTable(stats)}
+            {DamageTable(stats)}
 
             {DebuffTable(stats)}
 
@@ -37,13 +37,13 @@ type CastTableData = TallyTableProps<
 function CastTable({ combat }: AllSummaryStats) {
     let rows = [] as CastTableData["rows"]
 
-    for (const { label, data } of [
-        { label: "Heals", data: combat.heal },
-        { label: "Buffs", data: combat.buff },
-        { label: "Debuffs", data: combat.debuff },
-        { label: "Spells", data: combat.spell },
-        { label: "Melee Attacks", data: combat.attack },
-        { label: "Melee Casts", data: combat.skill },
+    for (const { label, data, showSub } of [
+        { label: "Heals", data: combat.heal, showSub: true },
+        { label: "Buffs", data: combat.buff, showSub: true },
+        { label: "Debuffs", data: combat.debuff, showSub: true },
+        { label: "Spells", data: combat.spell, showSub: true },
+        { label: "Attacks", data: combat.attack, showSub: false },
+        { label: "Skills", data: combat.skill, showSub: true },
     ]) {
         const binned = sortBy(
             [
@@ -62,8 +62,8 @@ function CastTable({ combat }: AllSummaryStats) {
         rows.push({
             label,
             value: { count: data.length },
-            subValues: binned,
-            selectable: binned.length > 0,
+            subValues: showSub ? binned : undefined,
+            selectable: showSub ? binned.length > 0 : false,
             disabled: binned.length === 0,
         })
     }
@@ -97,18 +97,33 @@ function CastTable({ combat }: AllSummaryStats) {
     )
 }
 
-type OffensiveTableData = TallyTableProps<{
-    damage: number
-    killRate: number
-    hitRate: number
+type DamageTableData = TallyTableProps<{
+    count: number
     hitCount: number
     hitCountAvg: number
-    count: number
-    critRate: number
+    damage: number
+    hitRate: number
+    critRate: number | null
+    killRate: number
+    failRate: number | null
+    resistRate: number | null
+    glanceRate: number | null
+    parryRate: number | null
 }>
 
-function OffensiveTable({ combat }: AllSummaryStats) {
-    const hitData = []
+function DamageTable({ combat }: AllSummaryStats) {
+    const hitData = [] as Array<{
+        name: string
+        count: number
+        hitCount: number
+        hitValues: number[]
+        crits?: number
+        kills: number
+        fails: number
+        glances?: number
+        resists?: number
+        parries?: number
+    }>
     for (const k of Object.keys(combat) as Array<keyof CombatSummary>) {
         switch (k) {
             case "spell": {
@@ -119,36 +134,39 @@ function OffensiveTable({ combat }: AllSummaryStats) {
                             return {
                                 name: casts[0].key,
                                 count: casts.length,
+                                hitCount: hits.length,
                                 hitValues: hits.map((h) => h.value),
-                                misses: hits.filter((h) => h.miss).length,
-                                kills: hits.filter((h) => h.kill).length,
                                 crits: hits.filter((h) => h.crit).length,
+                                kills: hits.filter((h) => h.kill).length,
+                                fails: hits.filter((h) => h.value === 0).length,
+                                glances: hits.filter((h) => h.glance).length,
+                                resists: hits.filter((h) => h.resist).length,
                             }
                         },
                     ),
                 )
                 break
             }
-            case "attack":
-                hitData.push(
-                    ...[...groupBy(combat.attack, (x) => x.key).values()].map(
-                        (xs) => {
-                            const hits = xs.flatMap((x) => [
-                                x.primaryHit,
-                                ...x.secondaryHits,
-                            ])
-                            return {
-                                name: xs[0].key,
-                                count: xs.length,
-                                hitValues: hits.map((h) => h.value),
-                                misses: hits.filter((h) => h.miss).length,
-                                kills: hits.filter((h) => h.kill).length,
-                                crits: hits.filter((h) => h.crit).length,
-                            }
-                        },
-                    ),
-                )
-                break
+            // case "attack":
+            //     hitData.push(
+            //         ...[...groupBy(combat.attack, (x) => x.key).values()].map(
+            //             (xs) => {
+            //                 const hits = xs.flatMap((x) => [
+            //                     x.primaryHit,
+            //                     ...x.secondaryHits,
+            //                 ])
+            //                 return {
+            //                     name: xs[0].key,
+            //                     count: xs.length,
+            //                     hitValues: hits.map((h) => h.value),
+            //                     misses: hits.filter((h) => h.miss).length,
+            //                     kills: hits.filter((h) => h.kill).length,
+            //                     crits: hits.filter((h) => h.crit).length,
+            //                 }
+            //             },
+            //         ),
+            //     )
+            //     break
             case "passiveAttack":
                 hitData.push(
                     ...[
@@ -157,10 +175,10 @@ function OffensiveTable({ combat }: AllSummaryStats) {
                         return {
                             name: xs[0].key,
                             count: xs.length,
+                            hitCount: xs.length,
                             hitValues: xs.map((x) => x.damage),
-                            misses: 0,
                             kills: xs.filter((x) => x.kill).length,
-                            crits: 0,
+                            fails: xs.filter((x) => x.damage === 0).length,
                         }
                     }),
                 )
@@ -173,43 +191,177 @@ function OffensiveTable({ combat }: AllSummaryStats) {
                             return {
                                 name: xs[0].key,
                                 count: xs.length,
+                                hitCount: hits.length,
                                 hitValues: hits.map((h) => h.value),
-                                misses: 0,
-                                kills: hits.filter((h) => h.kill).length,
                                 crits: hits.filter((h) => h.crit).length,
+                                kills: hits.filter((h) => h.kill).length,
+                                fails: hits.filter((h) => h.value === 0).length,
                             }
                         },
                     ),
                 )
                 break
+            case "attack": {
+                const attacks: Record<string, (typeof hitData)[number]> = {}
+
+                const increment = (
+                    d2: Omit<(typeof hitData)[number], "count">,
+                ) => {
+                    attacks[d2.name] ??= {
+                        name: d2.name,
+                        count: 0,
+                        hitCount: 0,
+                        hitValues: [],
+                        kills: 0,
+                        fails: 0,
+                    }
+                    const d = attacks[d2.name]
+
+                    d.count += 1
+                    d.hitCount += d2.hitCount
+                    d.hitValues.push(...d2.hitValues)
+                    d.kills += d2.kills
+                    d.fails += d2.fails
+                    if (d2.crits !== undefined) {
+                        d.crits ??= 0
+                        d.crits += d2.crits
+                    }
+                    if (d2.fails !== undefined) {
+                        d.fails ??= 0
+                        d.fails += d2.fails
+                    }
+                    if (d2.glances !== undefined) {
+                        d.glances ??= 0
+                        d.glances += d2.glances
+                    }
+                    if (d2.parries !== undefined) {
+                        d.parries ??= 0
+                        d.parries += d2.parries
+                    }
+                }
+
+                for (const x of combat.attack) {
+                    const binned = [
+                        ...groupBy(
+                            [x.primaryHit, ...x.secondaryHits],
+                            (h) => h.type,
+                        ).values(),
+                    ]
+
+                    for (const hits of binned) {
+                        increment({
+                            name: hits[0].type,
+                            hitCount: hits.length,
+                            hitValues: hits.map((h) => h.value),
+                            crits: hits.filter((h) => h.crit).length,
+                            kills: hits.filter((h) => h.kill).length,
+                            glances: hits.filter((h) => h.glance).length,
+                            parries: hits.filter((h) => h.parry).length,
+                            fails: hits.filter((h) => h.value === 0).length,
+                        })
+                    }
+                }
+
+                hitData.push(...Object.values(attacks))
+
+                // hitData.push(
+                //     ...[
+                //         ...groupBy(
+                //             combat.attack.flatMap((x) => [
+                //                 x.primaryHit,
+                //                 ...x.secondaryHits,
+                //             ]),
+                //             (h) => h.type,
+                //         ).values(),
+                //     ].map((hits) => {
+                //         return {
+                //             name: hits[0].type,
+                //             count: hits.length, // @fixme: domino count = phit count
+                //             hitCount: hits.length,
+                //             hitValues: hits.map((h) => h.value),
+                //             crits: hits.filter((h) => h.crit).length,
+                //             kills: hits.filter((h) => h.kill).length,
+                //             glances: hits.filter((h) => h.glance).length,
+                //             parries: hits.filter((h) => h.parry).length,
+                //         }
+                //     }),
+                // )
+                break
+            }
         }
     }
 
-    const rows: OffensiveTableData["rows"] = sort(
-        hitData.map((x) => ({
-            label: x.name,
-            value: {
-                count: x.count,
-                damage: avg(x.hitValues),
-                hitRate: 1 - x.misses / x.hitValues.length,
-                killRate: x.kills / x.hitValues.length,
-                hitCount: x.hitValues.length,
-                hitCountAvg: x.hitValues.length / x.count,
-                critRate: x.crits / x.hitValues.length,
-            },
-        })),
-        (r) => r.value.damage,
+    const rows: DamageTableData["rows"] = sort(
+        hitData.map((x) => {
+            let hitRate = 1
+            hitRate -= x.fails / x.hitCount
+            if (x.fails !== undefined) {
+                hitRate -= x.fails / x.hitCount
+            }
+            if (x.glances !== undefined) {
+                hitRate -= x.glances / x.hitCount
+            }
+            if (x.resists !== undefined) {
+                hitRate -= x.resists / x.hitCount
+            }
+            if (x.parries !== undefined) {
+                hitRate -= x.parries / x.hitCount
+            }
+
+            return {
+                label: x.name,
+                value: {
+                    count: x.count,
+                    hitCount: x.hitCount,
+                    hitCountAvg: x.hitCount / x.count,
+                    damage: avg(x.hitValues),
+                    hitRate,
+                    critRate:
+                        x.crits !== undefined ? x.crits / x.hitCount : null,
+                    killRate: x.kills / x.hitCount,
+                    failRate:
+                        x.fails !== undefined ? x.fails / x.hitCount : null,
+                    glanceRate:
+                        x.glances !== undefined ? x.glances / x.hitCount : null,
+                    resistRate:
+                        x.resists !== undefined ? x.resists / x.hitCount : null,
+                    parryRate:
+                        x.parries !== undefined ? x.parries / x.hitCount : null,
+                },
+            }
+        }),
+        (r) => r.value.damage * r.value.hitCount,
         true,
     )
 
-    const columns: OffensiveTableData["columns"] = [
+    const totalDamage = rows.reduce(
+        (acc, r) => acc + r.value.damage * r.value.hitCount,
+        0,
+    )
+
+    const fmtPercentage = (x: number) => {
+        if (x < 0) {
+            return "-"
+        }
+
+        const p = x * 100
+        if (p < 0.1) {
+            return "0%"
+        } else if (p < 10) {
+            return `${p.toFixed(1)}%`
+        } else {
+            return `${p.toFixed(0)}%`
+        }
+    }
+
+    const columns: DamageTableData["columns"] = [
         {
             label: "Dmg",
             get: (x) => x.damage,
             format: (x) => {
-                if (x >= 100_000) {
+                if (x >= 10_000) {
                     return `${(x / 1000).toFixed(0)}k`
-                } else if (x >= 1000) {
+                } else if (x >= 1_000) {
                     return `${(x / 1000).toFixed(1)}k`
                 } else {
                     return formatNumber(x)
@@ -228,6 +380,12 @@ function OffensiveTable({ combat }: AllSummaryStats) {
             get: (x) => x.count,
         },
         {
+            label: "Weight",
+            get: (x) => (x.damage * x.hitCount) / totalDamage,
+            format: fmtPercentage,
+            tooltip: <span>Percentage of total damage.</span>,
+        },
+        {
             label: "Target Count",
             get: (x) => x.hitCountAvg,
             format: (x) => `${x.toFixed(1)}`,
@@ -236,18 +394,60 @@ function OffensiveTable({ combat }: AllSummaryStats) {
         {
             label: "Kill Rate",
             get: (x) => x.killRate,
-            format: (x) => `${Math.round(x * 100)}%`,
+            format: fmtPercentage,
             tooltip: <span>Percentage of hits that killed the target.</span>,
         },
         {
             label: "Crit Rate",
-            get: (x) => x.critRate,
-            format: (x) => `${Math.round(x * 100)}%`,
+            get: (x) => x.critRate ?? -1,
+            format: fmtPercentage,
         },
         {
-            label: "Miss Rate",
-            get: (x) => 1 - x.hitRate,
-            format: (x) => `${Math.round(x * 100)}%`,
+            label: "Success Rate",
+            get: (x) => x.hitRate,
+            format: fmtPercentage,
+            tooltip: <span>Percentage of hits that dealt full damage.</span>,
+        },
+        {
+            label: "Fail Rate",
+            get: (x) => x.failRate ?? -1,
+            format: fmtPercentage,
+            tooltip: (
+                <span>
+                    Percentage of hits that dealt zero damage.
+                    <br />
+                    (Failed both accuracy rolls or both parry / resist rolls)
+                </span>
+            ),
+        },
+        {
+            label: "Glance Rate",
+            get: (x) => x.glanceRate ?? -1,
+            format: fmtPercentage,
+        },
+        {
+            label: "Partial Resist",
+            get: (x) => x.resistRate ?? -1,
+            format: fmtPercentage,
+            tooltip: (
+                <span>
+                    Percentage of spell hits that were partially resisted.
+                    <br />
+                    (Failed 1 of 2 rolls.)
+                </span>
+            ),
+        },
+        {
+            label: "Partial Parry",
+            get: (x) => x.parryRate ?? -1,
+            format: fmtPercentage,
+            tooltip: (
+                <span>
+                    Percentage of hits that were partially parried.
+                    <br />
+                    (Failed 1 of 2 rolls.)
+                </span>
+            ),
         },
     ]
 
@@ -256,7 +456,7 @@ function OffensiveTable({ combat }: AllSummaryStats) {
             label="Damage"
             rows={rows}
             columns={columns}
-            className="offensive max-w-[50rem]"
+            className="offensive"
             hideTotal
         />
     )
@@ -338,7 +538,7 @@ function MiscTable({ combat, meta }: AllSummaryStats) {
             rows={rows}
             columns={columns}
             subColumns={subColumns}
-            className="offensive w-max"
+            className="misc w-max"
             hideTotal
         />
     )

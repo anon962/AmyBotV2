@@ -161,33 +161,30 @@ type SparkEvent = { key: string }
 type AttackEvent = {
     key: string
     primaryHit: {
-        type: "primary"
+        type: string
         value: number
         kill: boolean
-        crit: boolean
-        miss: boolean
-        parry: boolean
-        glance: boolean
+        crit?: boolean
+        miss?: boolean
+        parry?: boolean
+        glance?: boolean
     }
     secondaryHits: Array<{
-        type: "domino" | "strike" | "counter" | "offhand"
+        type: string
         value: number
         kill: boolean
-        crit: boolean
-        miss: boolean
-        parry: boolean
-        glance: boolean
+        crit?: boolean
+        miss?: boolean
+        parry?: boolean
+        glance?: boolean
     }>
 }
 type SkillEvent = {
     key: string
     hits: Array<{
         value: number
-        miss: boolean
         kill: boolean
         crit: boolean
-        resist: boolean
-        glance: boolean
         absorb: boolean
     }>
 }

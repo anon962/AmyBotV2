@@ -1,4 +1,4 @@
-import { findNext, sort, zip } from "myutils"
+import { findNext, last, sort, zip } from "myutils"
 import { EventGrammar, filterEvents, takeEvents } from "../eventGrammar"
 import { CompleteLog } from "../logDb/schema"
 import { summarizeItemDrops } from "../stats/dropStats"
@@ -407,10 +407,40 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
             return null
         }
 
-        const seq = zip(...result).map(([event, logIdx]) => ({
+        let seq = zip(...result).map(([event, logIdx]) => ({
             event: event as any,
             logIdx,
-        })) as PartitionSequence<any, any>
+        })) as v91.PartitionSequence<any, any>
+
+        // Cant distinguish between domino procs and rapid attacks (attacks not separated by monster actions / effects)
+        // The only tell (afaik) is that domino procs dont trigger Strikes
+        // But grammar doesnt support lookaheads so have to hack something in here
+        // This doesnt even handle the pathological case of successive one-hit kills because if main hit kills, theres no strike
+        if (actionKey === "attack") {
+            const firstAttackIdx = seq.findIndex(
+                (x) => x.event.event_type === "P_ATTACK",
+            )
+
+            let cutIdx = null as number | null
+            for (let idx = firstAttackIdx + 2; idx < seq.length; idx++) {
+                const prev = seq[idx - 1].event
+                if (prev.event_type !== "P_ATTACK") {
+                    continue
+                }
+
+                const curr = seq[idx].event
+                if (curr.event_type !== "P_NAMED_HIT") {
+                    continue
+                }
+
+                cutIdx = idx - 1
+                break
+            }
+
+            if (cutIdx !== null) {
+                seq = seq.slice(0, cutIdx) as any
+            }
+        }
 
         if (parseTimes) {
             end = performance.now()
@@ -424,15 +454,18 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
         return seq
     }
 
+    let prevSeq: any = null
     for (let logIdx = 0; logIdx < log.entries.length; logIdx += 1) {
         let seq = null
         let _ = null
-        for (const actionKey of actionKeys) {
+        let seqAction = null
+        for (let actionKey of actionKeys) {
             seq = pushSequencedEvents(actionKey, logIdx, [
                 { refs: [actionKey] },
                 { refs: ["enemy"] },
             ])
             if (seq) {
+                seqAction = actionKey
                 break
             }
         }
@@ -448,11 +481,19 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
         }
 
         if (seq) {
-            logIdx += seq.length - 1
+            logIdx = last(seq)!.logIdx
         }
 
         const x = log.entries[logIdx]
         if (!seq && x.type === "event") {
+            const pp = (xs: any[]) => (xs ? xs.map((x) => x.event) : null)
+            console.debug(
+                logIdx,
+                // @ts-ignore
+                log.entries[logIdx].event,
+                pp(prevSeq),
+                pp(log.entries.slice(logIdx, logIdx + 30)),
+            )
             partition["unknown"].push([
                 {
                     logIdx,
@@ -460,6 +501,8 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
                 },
             ])
         }
+
+        prevSeq = seq
     }
 
     if (partition.unknown.length > 0) {
@@ -486,15 +529,6 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
 }
 
 type TEvent = parsers.HvEvent["event_type"]
-type PartitionEntry<T extends TEvent = TEvent> = {
-    event: parsers.HvEvent & { event_type: T }
-    logIdx: number
-}
-
-type PartitionSequence<
-    TRoot extends TEvent = TEvent,
-    TEffect extends TEvent = TEvent,
-> = [PartitionEntry<TRoot>, ...PartitionEntry<TEffect | AGKeys<"enemy">>[]]
 
 type AG = typeof ACTION_GRAMMAR
 type AGKeys<
@@ -504,12 +538,25 @@ type AGKeys<
 type P_HIT = AGKeys<"hit">
 
 export namespace v91 {
+    export type PartitionEntry<T extends TEvent = TEvent> = {
+        event: parsers.HvEvent & { event_type: T }
+        logIdx: number
+    }
+
+    export type PartitionSequence<
+        TRoot extends TEvent = TEvent,
+        TEffect extends TEvent = TEvent,
+    > = [PartitionEntry<TRoot>, ...PartitionEntry<TEffect | AGKeys<"enemy">>[]]
+
     export type LogPartition = {
         cast: Array<
             PartitionSequence<AGKeys<"cast", 0>, AGKeys<"cast", 1> | P_HIT>
         >
         attack: Array<
-            PartitionSequence<AGKeys<"attack", 0>, AGKeys<"attack", 1> | P_HIT>
+            PartitionSequence<
+                AGKeys<"attack", 0> | AGKeys<"attack", 1>,
+                AGKeys<"attack", 2> | AGKeys<"attack", 3> | P_HIT
+            >
         >
         skill: Array<
             PartitionSequence<AGKeys<"skill", 0>, AGKeys<"skill", 1> | P_HIT>
@@ -549,6 +596,14 @@ const ACTION_GRAMMAR = {
         },
     ],
     attack: [
+        // Melee debuffs can show up just before the actual hit
+        {
+            keys: ["P_DEBUFF_HIT"],
+            repeat: {
+                min: 0,
+                max: 3,
+            },
+        },
         {
             keys: ["P_ATTACK", "P_MELEE_PARRY", "P_MELEE_MISS"],
         },
@@ -558,13 +613,17 @@ const ACTION_GRAMMAR = {
                 "P_ATTACK",
                 "P_MELEE_PARRY",
                 "P_MELEE_MISS",
-
-                "P_NAMED_HIT",
-                "P_NAMED_HIT_2",
-                "P_OFFHAND",
+                // "P_NAMED_HIT_2",
             ],
             repeat: {
-                min: 1,
+                min: 0,
+                max: 50,
+            },
+        },
+        {
+            keys: ["P_NAMED_HIT", "P_OFFHAND"],
+            repeat: {
+                min: 0,
                 max: 50,
             },
         },
@@ -575,16 +634,10 @@ const ACTION_GRAMMAR = {
         },
         {
             refs: ["hit"],
-            // @fixme: what does miss / absorb look like for skills?
-            keys: [
-                "P_MELEE_PARRY",
-                "P_MELEE_MISS",
-                "P_SPELL_MISS",
-                "P_SPELL_RESIST",
-                "P_ABSORB",
-            ],
+            // @todo: what does absorb look like for skills?
+            keys: ["P_ABSORB", "P_MERCY"],
             repeat: {
-                min: 1,
+                min: 0,
                 max: 50,
             },
         },
@@ -628,15 +681,17 @@ const ACTION_GRAMMAR = {
                 "SPIRIT_SHIELD",
                 "E_ATTACK",
                 "E_ATTACK_PARTIAL",
-                "E_ATTACK_FAIL",
                 "E_MISS",
                 "E_MISS_2",
                 "E_MISS_3",
                 "E_MISS_4",
-                "E_SKILL_ABSORB",
-                "E_SKILL_MISS",
-                "E_SKILL_MISS_2",
-                "E_SKILL_GLANCE",
+                "E_MISS_5",
+                "E_S_ABSORB",
+                "E_S_MISS",
+                "E_S_MISS_2",
+                "E_SPELL_HIT",
+                "E_SKILL_HIT",
+                "MONSTER_DEATH",
                 // Spike shields can debuff
                 "P_DEBUFF_HIT",
                 // Spark + Cloak of the Fallen buff
@@ -671,7 +726,13 @@ const ACTION_GRAMMAR = {
             keys: ["ROUND_START"],
         },
         {
-            keys: ["SPAWN", "RIDDLE_MASTER", "RIDDLE_RESTORE", "P_BUFF_EFFECT"],
+            keys: [
+                "SPAWN",
+                "RIDDLE_MASTER",
+                "RIDDLE_RESTORE",
+                "P_BUFF_EFFECT",
+                "P_STANCE_END",
+            ],
             repeat: {
                 min: 1,
                 max: 50,

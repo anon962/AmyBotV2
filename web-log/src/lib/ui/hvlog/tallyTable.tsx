@@ -238,7 +238,7 @@ function Row({
             onClick={() => (hasSubtable ? onClick() : "")}
             className={rowClass}
             style={{
-                gridTemplateColumns: `minmax(125px, 1fr) repeat(${columns.length}, minmax(min-content, 1fr))`,
+                gridTemplateColumns: `minmax(10rem, 1fr) repeat(${columns.length}, minmax(min-content, 1fr))`,
             }}
         >
             <span className="category cell">{row.label}</span>
