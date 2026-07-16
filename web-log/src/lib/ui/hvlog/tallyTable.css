@@ -47,6 +47,10 @@
         border-top: 2px solid var(--border);
     }
 
+    .row > * {
+        min-width: 0;
+    }
+
     .header,
     .footer {
         font-weight: bold;
@@ -89,11 +93,7 @@
     }
 
     .row:hover:not(.active):not(.disabled) {
-        background-color: color-mix(
-            in oklab,
-            var(--muted) 100%,
-            var(--card)
-        );
+        background-color: color-mix(in oklab, var(--muted) 100%, var(--card));
     }
 
     .row.disabled {
@@ -114,11 +114,7 @@
             bottom: -0.3rem;
             width: 100%;
             border-bottom: 3px dashed
-                color-mix(
-                    in oklab,
-                    var(--muted-foreground) 75%,
-                    transparent
-                );
+                color-mix(in oklab, var(--muted-foreground) 75%, transparent);
             left: 0;
             right: 0;
         }
@@ -134,19 +130,11 @@
         padding-bottom: 1rem;
 
         border-top: 1px dashed
-            color-mix(
-                in oklab,
-                var(--muted-foreground) 50%,
-                transparent
-            );
+            color-mix(in oklab, var(--muted-foreground) 50%, transparent);
 
         .subheader {
             padding-top: 0.5rem;
-            color: color-mix(
-                in oklab,
-                var(--foreground) 75%,
-                transparent
-            );
+            color: color-mix(in oklab, var(--foreground) 75%, transparent);
         }
 
         .subcell,

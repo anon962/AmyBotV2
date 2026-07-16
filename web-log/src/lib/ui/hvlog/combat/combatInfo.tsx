@@ -30,11 +30,11 @@ export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
 }
 
 type CastTableData = TallyTableProps<
-    { count: number },
-    { label: string; count: number }
+    { count: number; countRound: number },
+    { label: string; count: number; countRound: number }
 >
 
-function CastTable({ combat }: AllSummaryStats) {
+function CastTable({ meta, combat }: AllSummaryStats) {
     let rows = [] as CastTableData["rows"]
 
     for (const { label, data, showSub } of [
@@ -55,13 +55,17 @@ function CastTable({ combat }: AllSummaryStats) {
             ].map((xs) => ({
                 label: xs[0].key,
                 count: xs.length,
+                countRound: xs.length / (meta.round?.end ?? 1),
             })),
             [{ fn: (r) => r.count }, { fn: (r) => r.label, reverse: true }],
         ).reverse()
 
         rows.push({
             label,
-            value: { count: data.length },
+            value: {
+                count: data.length,
+                countRound: sum(binned.map((d) => d.countRound)),
+            },
             subValues: showSub ? binned : undefined,
             selectable: showSub ? binned.length > 0 : false,
             disabled: binned.length === 0,
@@ -79,10 +83,12 @@ function CastTable({ combat }: AllSummaryStats) {
 
     const columns: CastTableData["columns"] = [
         { label: "Turns", get: (x) => x.count },
+        { label: "Per Round", get: (x) => x.countRound },
     ]
     const subColumns: CastTableData["subColumns"] = [
         { label: "Spell", get: (x) => x.label, align: "left" },
         { label: "Turns", get: (x) => x.count },
+        { label: "Per Round", get: (x) => x.countRound },
     ]
 
     return (
@@ -597,7 +603,7 @@ function DebuffTable({ combat }: AllSummaryStats) {
             label="Debuffs"
             rows={rows}
             columns={columns}
-            className="casts w-max"
+            className="debuffs w-max"
             hideTotal
         />
     ) : (

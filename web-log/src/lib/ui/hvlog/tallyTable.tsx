@@ -6,6 +6,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "../shadcn/tooltip"
+import { range } from "myutils"
 
 export interface TallyTableProps<TItem = any, TSubItem = any> {
     label: string
@@ -74,9 +75,20 @@ export function TallyTable({
     const titleRowClasses = `row ${active.has(0) ? "next-active" : ""}`
     const layoutClasses = `min-w-min rounded-md`
 
+    // Col widths
+    const colWidths = range(columns.length + 1).map(() => 0)
+    const setColWidth = (idx: number, charLength: number) => {
+        colWidths[idx] = Math.max(charLength, colWidths[idx])
+    }
+    setColWidth(0, (categoryLabel ?? "Category").length)
+
     // Headers
-    const columnHeaderEls = columns.map((col) => {
+    const columnHeaderEls = columns.map((col, idx) => {
         const className = `header text-right ${col.tooltip ? "tooltip" : ""}`
+
+        const { labelEl, maxWidth } = formatLabel(col.label)
+
+        setColWidth(idx + 1, maxWidth)
 
         return (
             <span className={className}>
@@ -84,13 +96,13 @@ export function TallyTable({
                     <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger style={{ textAlign: "inherit" }}>
-                                {col.label}
+                                {labelEl}
                             </TooltipTrigger>
                             <TooltipContent>{col.tooltip}</TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
                 ) : (
-                    col.label
+                    labelEl
                 )}
             </span>
         )
@@ -100,14 +112,24 @@ export function TallyTable({
     const { rowEls, totals } = rows.reduce(
         (acc, row, idx) => {
             acc.rowEls.push(
-                <Row
-                    onClick={() => toggleActive(idx)}
-                    row={row}
-                    columns={columns}
-                    subColumns={subColumns ?? []}
-                    isActive={active.has(idx)}
-                    isNextActive={active.has(idx + 1)}
-                />,
+                // <Row
+                //     onClick={() => toggleActive(idx)}
+                //     notifyColWidth={setColWidth}
+                //     row={row}
+                //     columns={columns}
+                //     subColumns={subColumns ?? []}
+                //     isActive={active.has(idx)}
+                //     isNextActive={active.has(idx + 1)}
+                // />,
+                Row({
+                    onClick: () => toggleActive(idx),
+                    notifyColWidth: setColWidth,
+                    row: row,
+                    columns: columns,
+                    subColumns: subColumns ?? [],
+                    isActive: active.has(idx),
+                    isNextActive: active.has(idx + 1),
+                }),
             )
 
             for (const [colIdx, col] of enumerate(columns)) {
@@ -122,8 +144,14 @@ export function TallyTable({
         },
     )
 
-    const gridCss = {
-        gridTemplateColumns: `minmax(125px, 1fr) repeat(${columns.length}, minmax(min-content, 1fr))`,
+    const colStyles = []
+    for (const w of colWidths) {
+        colStyles.push(`minmax(${(w * 1.0).toFixed(1)}ch, 1fr)`)
+        // colStyles.push(`${(w * 1.0).toFixed(1)}ch`)
+    }
+
+    const gridStyles = {
+        gridTemplateColumns: `${colStyles.join(" ")}`,
     }
 
     // Column totals
@@ -149,7 +177,7 @@ export function TallyTable({
         }`
 
         totalRow = (
-            <div className={footerClass} style={gridCss}>
+            <div className={footerClass} style={gridStyles}>
                 <span className="category footer">Total</span>
                 {...totalEls}
             </div>
@@ -161,7 +189,7 @@ export function TallyTable({
             <h1 className={titleClasses}>{label}</h1>
 
             <div className={layoutClasses}>
-                <div className={titleRowClasses} style={gridCss}>
+                <div className={titleRowClasses} style={gridStyles}>
                     <span className="category header">
                         {categoryLabel ?? "Category"}
                     </span>
@@ -178,6 +206,7 @@ export function TallyTable({
 
 interface RowProps<TItem = any, TSubItem = any> {
     onClick: () => void
+    notifyColWidth: (idx: number, charLength: number) => void
 
     row: TallyTableRow
     columns: TallyTableColumn<TItem>[]
@@ -189,6 +218,7 @@ interface RowProps<TItem = any, TSubItem = any> {
 
 function Row({
     onClick,
+    notifyColWidth,
     row,
     columns,
     subColumns,
@@ -216,7 +246,9 @@ function Row({
         )
     }
 
-    const cells = columns.map((col) => {
+    notifyColWidth(0, row.label.length)
+
+    const cells = columns.map((col, idx) => {
         const value = col.get(row.value)
 
         let valueStr
@@ -230,7 +262,19 @@ function Row({
                 : value.toFixed(1)
         }
 
-        return <div className="cell">{valueStr}</div>
+        notifyColWidth(idx + 1, valueStr.length)
+        return (
+            <div
+                className="cell"
+                style={
+                    {
+                        // width: "100%",
+                    }
+                }
+            >
+                {valueStr}
+            </div>
+        )
     })
 
     return (
@@ -302,4 +346,26 @@ function SubTable({ subValues, subColumns, span }: SubRowProps) {
             {...cells}
         </div>
     )
+}
+
+function formatLabel(x: string) {
+    const lines = x.trim().split("\n")
+
+    const parts = []
+    let maxWidth = 0
+    for (let idx = 0; idx < lines.length; idx++) {
+        const ln = lines[idx]
+
+        maxWidth = Math.max(ln.length, maxWidth)
+
+        parts.push(<>{ln}</>)
+        if (idx !== lines.length - 1) {
+            parts.push(<br />)
+        }
+    }
+
+    return {
+        labelEl: <span>{...parts}</span>,
+        maxWidth,
+    }
 }

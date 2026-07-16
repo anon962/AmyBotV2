@@ -1,6 +1,5 @@
 from server.lib.parse_log.parse_log import (
     parse_logs_cached,
-    parse_logs,
     humanize_battle_type,
     humanize_fighting_style,
     load_prices,
@@ -9,7 +8,7 @@ import random
 import re
 from config.paths import DATA_DIR
 import json
-from fastapi.responses import HTMLResponse
+from fastapi import responses
 from config import paths
 from server.utils.sql import WhereBuilder
 from server.utils.http import validate_user
@@ -33,7 +32,6 @@ def list_logs(
     )
 
 
-@log_router.get("/battle_logs")
 def _select_all_logs(
     id_user: str | None = None,
     key_user: str | None = None,
@@ -257,8 +255,8 @@ def create_log(
     return r
 
 
-@log_router.get("/logs/{id:str}", response_class=HTMLResponse)
-def view_log(
+@log_router.get("/logs/{id:str}/hvlog.js")
+def view_log_js(
     id: str,
     id_user: str | None = None,
     key_user: str | None = None,
@@ -274,33 +272,59 @@ def view_log(
 
     prices = load_prices()
 
-    template = (paths.ROOT_DIR / "web-log" / "src" / "index.html").read_text()
-
-    template = template.replace(
-        "%JS%", (paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text()
-    )
-    template = template.replace(
-        "%CSS%", (paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text()
-    )
-    template = template.replace(
-        "%DATA%",
-        f"""
+    js = f"""
         var process = {{
             env: {{
                 NODE_ENV: "production"
             }}
-        }}
+        }};
 
-        var apiLog = ({json.dumps(log)})
+        var apiLog = ({json.dumps(log)});
 
-        var prices = ({json.dumps(prices)})
-        """,
+        var prices = ({json.dumps(prices)});
+        """
+    js += (paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text()
+
+    return responses.Response(
+        content=js,
+        media_type="text/javascript",
     )
 
-    return template
+
+@log_router.get("/logs/hvlog.css")
+def view_log_css():
+    css = (paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text()
+
+    return responses.Response(
+        content=css,
+        media_type="text/css",
+    )
 
 
-@log_router.get("/logs/", response_class=HTMLResponse)
+@log_router.get("/logs/{id:str}")
+def view_log(
+    id: str,
+    id_user: str | None = None,
+    key_user: str | None = None,
+    password: str | None = None,
+):
+    template = (paths.ROOT_DIR / "web-log" / "src" / "index.html").read_text()
+
+    template = template.replace("%ID%", id)
+
+    query = f""
+    if id_user:
+        query += f"id_user={id_user}"
+    if key_user:
+        query += f"key_user={key_user}"
+    if password:
+        query += f"password={password}"
+    template = template.replace("%QUERY%", "?" + query if query else "")
+
+    return responses.HTMLResponse(template)
+
+
+@log_router.get("/logs/")
 def view_all_logs(
     id_user: str | None = None,
     key_user: str | None = None,
@@ -344,7 +368,7 @@ def view_all_logs(
         "%CSS%", (paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text()
     )
 
-    return template
+    return responses.HTMLResponse(template)
 
 
 def _validate_user_name(name: str):
@@ -480,3 +504,7 @@ def delete_user(
         [id],
     )
     db.commit()
+
+
+for r in log_router.routes:
+    print(r)
