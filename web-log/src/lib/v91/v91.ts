@@ -44,7 +44,7 @@ export const v91 = {
                     { name: "Last Elixir", items: new Set(["Last Elixir"]) },
                 ],
             ),
-            combat: _summarizeCombatUsage(partition),
+            combat: _summarizeCombatUsage(log, partition),
         }
     },
 }

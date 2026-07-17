@@ -31,7 +31,7 @@ export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
 
 type CastTableData = TallyTableProps<
     { count: number; countRound: number },
-    { label: string; count: number; countRound: number }
+    { label: string; count: number; countRound: number; uptime: number }
 >
 
 function CastTable({ meta, combat }: AllSummaryStats) {
@@ -56,6 +56,12 @@ function CastTable({ meta, combat }: AllSummaryStats) {
                 label: xs[0].key,
                 count: xs.length,
                 countRound: xs.length / (meta.round?.end ?? 1),
+                uptime:
+                    xs[0].key in combat.downtime
+                        ? ((meta.round?.end ?? 1) -
+                              (combat.downtime[xs[0].key] ?? 0)) /
+                          (meta.round?.end ?? 1)
+                        : -1,
             })),
             [{ fn: (r) => r.count }, { fn: (r) => r.label, reverse: true }],
         ).reverse()
@@ -89,6 +95,11 @@ function CastTable({ meta, combat }: AllSummaryStats) {
         { label: "Spell", get: (x) => x.label, align: "left" },
         { label: "Turns", get: (x) => x.count },
         { label: "Per Round", get: (x) => x.countRound },
+        {
+            label: "Uptime",
+            get: (x) => x.uptime,
+            format: ((x: number) => (x >= 0 ? fmtPercentage(x) : "-")) as any,
+        },
     ]
 
     return (
@@ -358,21 +369,6 @@ function DamageTable({ combat }: AllSummaryStats) {
         (acc, r) => acc + r.value.damage * r.value.hitCount,
         0,
     )
-
-    const fmtPercentage = (x: number) => {
-        if (x < 0) {
-            return "-"
-        }
-
-        const p = x * 100
-        if (p < 0.1) {
-            return "0%"
-        } else if (p < 10) {
-            return `${p.toFixed(1)}%`
-        } else {
-            return `${p.toFixed(0)}%`
-        }
-    }
 
     const hasParries = hitData.some((x) => "parries" in x)
     const hasResists = hitData.some((x) => "resists" in x)
@@ -815,4 +811,19 @@ function CastChartWrapper({ stats }: { stats: AllSummaryStats }) {
             <div ref={container} className="w-full flex"></div>
         </div>
     )
+}
+
+function fmtPercentage(x: number) {
+    if (x < 0) {
+        return "-"
+    }
+
+    const p = x * 100
+    if (p < 0.1) {
+        return "0%"
+    } else if (p < 10) {
+        return `${p.toFixed(1)}%`
+    } else {
+        return `${p.toFixed(0)}%`
+    }
 }

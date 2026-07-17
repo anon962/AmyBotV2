@@ -80,7 +80,8 @@ class PreviewCog(commands.Cog):
         if not links:
             return
 
-        async with msg.channel.typing():
+        # async with msg.channel.typing():
+        if True:
             prefer_percentiles = False
             print(
                 msg.author.id,

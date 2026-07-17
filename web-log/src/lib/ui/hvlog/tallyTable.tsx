@@ -348,7 +348,7 @@ function SubTable({ subValues, subColumns, span }: SubRowProps) {
             className="subtable"
             style={{
                 gridColumn: `auto / span ${span}`,
-                gridTemplateColumns: `repeat(${span}, max-content)`,
+                gridTemplateColumns: `repeat(${subColumns.length}, max-content)`,
             }}
         >
             {...headers}

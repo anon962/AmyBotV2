@@ -1,10 +1,12 @@
-import { BaseHvEvent } from "../eventParser"
+import { CompleteLog } from "../logDb/schema"
 import {
     CombatSummary,
     CombatSummaryEventMap,
     summarizeStyle,
 } from "../stats/combatStats"
 import { type v91 } from "./v91"
+import { type v91 as parsers } from "./_parsers"
+import { enumerate } from "myutils"
 
 const enemyActions = new Set([
     "E_ATTACK",
@@ -21,13 +23,8 @@ const enemyActions = new Set([
     "E_SKILL_HIT",
 ])
 
-const debuffEvents = new Set([
-    "P_DEBUFF_HIT",
-    "P_DEBUFF_RESIST",
-    // P_SPELL_RESIST
-])
-
 export function _summarizeCombatUsage(
+    log: CompleteLog<parsers.HvEvent>,
     partition: v91.LogPartition,
 ): CombatSummary {
     const effectBlame: Record<string, string> = {}
@@ -637,6 +634,54 @@ export function _summarizeCombatUsage(
         }
     }
 
+    const cds = new Set<string>()
+    const noCd = new Set<string>()
+    const confirmedCd = new Set<string>()
+    const downtime: Record<string, number> = {}
+    for (const [idx, x] of enumerate(log.entries)) {
+        if (x.type === "error") {
+            continue
+        }
+
+        const { event } = x
+        if (
+            event.event_type === "P_CAST" ||
+            event.event_type === "P_ITEM_OR_SKILL"
+        ) {
+            const k = event.event_type === "P_CAST" ? event.spell : event.name
+
+            if (noCd.has(k)) {
+            } else if (cds.has(k)) {
+                cds.delete(k)
+                noCd.add(k)
+                delete downtime[k]
+                // console.log(
+                //     "del",
+                //     k,
+                //     log.entries.slice(idx - 50, idx + 50).map((x) => x.event),
+                // )
+            } else {
+                cds.add(k)
+            }
+        } else if (event.event_type === "P_CD_EXPIRE") {
+            cds.delete(event.spell)
+            confirmedCd.add(event.spell)
+        } else if (event.event_type === "ROUND_START") {
+            for (const k of cds) {
+                downtime[k] ??= 0
+                downtime[k] += 1
+            }
+        }
+    }
+
+    for (const k of Object.keys(downtime)) {
+        if (!confirmedCd.has(k)) {
+            delete downtime[k]
+        }
+    }
+
+    console.log(downtime, noCd)
+
     const riddlemaster = partition.start.flatMap((seq) =>
         seq.some(({ event }) => event.event_type === "RIDDLE_MASTER")
             ? [
@@ -651,6 +696,7 @@ export function _summarizeCombatUsage(
     return {
         style: summarizeStyle(spell, attack, skill) as CombatSummary["style"],
         effectBlame,
+        downtime,
         spell,
         skill,
         attack,

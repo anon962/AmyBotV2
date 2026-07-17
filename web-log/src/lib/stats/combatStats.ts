@@ -112,6 +112,7 @@ export type CombatSummary = {
     }
 } & {
     effectBlame: Record<string, string>
+    downtime: Record<string, number>
 }
 
 export type CombatSummaryEventMap = {
