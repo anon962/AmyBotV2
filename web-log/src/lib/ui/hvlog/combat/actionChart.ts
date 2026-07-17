@@ -113,7 +113,7 @@ export class ActionChart {
 
         const percs = toPercentages(allPoints, this.endRound, this.sparks)
 
-        const absoluteMax = Math.max(...allPoints.map(({ y }) => y)) ?? 0
+        const absoluteMax = Math.max(1, ...allPoints.map(({ y }) => y)) ?? 0
 
         const plotEl = Plot.plot({
             x: {
@@ -123,7 +123,7 @@ export class ActionChart {
             y: {
                 label: "Turn Per Round",
                 grid: true,
-                domain: [0, Math.max(1, absoluteMax)],
+                domain: [0, absoluteMax],
             },
             marks: [
                 Plot.ruleY([0]),

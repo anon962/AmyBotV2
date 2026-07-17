@@ -26,7 +26,7 @@ const enemyActions = new Set([
 export function _summarizeCombatUsage(
     log: CompleteLog<parsers.HvEvent>,
     partition: v91.LogPartition,
-): CombatSummary {
+): CombatSummary & { hasDupeError: boolean } {
     const effectBlame: Record<string, string> = {}
     const blamedCasts = new Set<string>()
 
@@ -638,6 +638,7 @@ export function _summarizeCombatUsage(
     const noCd = new Set<string>()
     const confirmedCd = new Set<string>()
     const downtime: Record<string, number> = {}
+    let hasDupeError = false
     for (const [idx, x] of enumerate(log.entries)) {
         if (x.type === "error") {
             continue
@@ -655,11 +656,14 @@ export function _summarizeCombatUsage(
                 cds.delete(k)
                 noCd.add(k)
                 delete downtime[k]
-                // console.log(
-                //     "del",
-                //     k,
-                //     log.entries.slice(idx - 50, idx + 50).map((x) => x.event),
-                // )
+                if (confirmedCd.has(k)) {
+                    hasDupeError = true
+                    // console.log(
+                    //     "del",
+                    //     k,
+                    //     log.entries.slice(idx - 50, idx + 50).map((x) => x.event),
+                    // )
+                }
             } else {
                 cds.add(k)
             }
@@ -707,5 +711,6 @@ export function _summarizeCombatUsage(
         spark,
         passiveAttack,
         riddlemaster,
+        hasDupeError,
     }
 }

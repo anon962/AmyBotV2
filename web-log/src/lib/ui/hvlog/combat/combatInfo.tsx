@@ -22,9 +22,8 @@ export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
 
             {HealTable(stats)}
 
-            <HealChartWrapper stats={stats} />
-
             <ActionChartWrapper stats={stats} />
+            <HealChartWrapper stats={stats} />
         </div>
     )
 }
@@ -99,6 +98,12 @@ function CastTable({ meta, combat }: AllSummaryStats) {
             label: "Uptime",
             get: (x) => x.uptime,
             format: ((x: number) => (x >= 0 ? fmtPercentage(x) : "-")) as any,
+            tooltip: (
+                <span>
+                    Percentage of rounds that were started with this action
+                    ready.
+                </span>
+            ),
         },
     ]
 

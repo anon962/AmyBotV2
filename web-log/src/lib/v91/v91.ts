@@ -25,8 +25,16 @@ export const v91 = {
     summarize: (log: CompleteLog<parsers.HvEvent>) => {
         const partition = partitionLog(log)
 
+        const meta = _summarizeMeta(log, partition)
+
+        const { hasDupeError, ...combat } = _summarizeCombatUsage(
+            log,
+            partition,
+        )
+        meta.errors.dupes ||= hasDupeError
+
         return {
-            meta: _summarizeMeta(log, partition),
+            meta,
             drops: _summarizeItemDrops(log),
             usage: summarizeItemUsage(
                 log,
@@ -44,7 +52,7 @@ export const v91 = {
                     { name: "Last Elixir", items: new Set(["Last Elixir"]) },
                 ],
             ),
-            combat: _summarizeCombatUsage(log, partition),
+            combat,
         }
     },
 }
@@ -70,6 +78,7 @@ function _summarizeMeta(
         enchants: [],
         errors: {
             ...battleTypeErrors,
+            dupes: false,
             parsing: log.entries.some((x) => x.type === "error"),
         },
     }
@@ -124,6 +133,7 @@ function _summarizeMeta(
                     "attack",
                     "skill",
                     "stance",
+                    "skillError",
                     // "unknown",
                     // "start",
                     // "end",
@@ -222,6 +232,15 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                         {
                             name: ev.item,
                             count: 1,
+                            isEquip: true,
+                        },
+                    ]
+                }
+                case "EXTRA_BONUS": {
+                    return [
+                        {
+                            name: ev.item,
+                            count: ev.value,
                             isEquip: true,
                         },
                     ]
@@ -366,6 +385,7 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
         "attack",
         "skill",
         "stance",
+        "skillError",
         // "start",
         // "end",
         // "enemy",
@@ -383,6 +403,7 @@ function partitionLog(log: CompleteLog<parsers.HvEvent>): v91.LogPartition {
             end: [],
             flee: [],
             unknown: [],
+            other: [],
         } as any as v91.LogPartition,
     )
 
@@ -574,6 +595,7 @@ export namespace v91 {
         start: Array<PartitionSequence<AGKeys<"start", 0>, AGKeys<"start", 1>>>
         end: Array<PartitionSequence<AGKeys<"end", 0>, AGKeys<"end", 1>>>
         flee: Array<PartitionSequence<AGKeys<"flee", 0>, AGKeys<"flee", 1>>>
+        skillError: Array<PartitionSequence<AGKeys<"skillError", 0>, never>>
         unknown: PartitionEntry[][]
     }
     export type LogPartitionEntry<T extends string> = {
@@ -700,6 +722,7 @@ const ACTION_GRAMMAR = {
                 "E_SPELL_HIT",
                 "E_SKILL_HIT",
                 "MONSTER_DEATH",
+                "GEM",
                 // Spike shields can debuff
                 "P_DEBUFF_HIT",
                 // Spark + Cloak of the Fallen buff
@@ -762,6 +785,7 @@ const ACTION_GRAMMAR = {
                 "AUTO_SALVAGE",
                 "AUTO_SELL",
                 "CLEAR_BONUS",
+                "EXTRA_BONUS",
                 "TOKEN_BONUS",
                 "EVENT_ITEM",
                 "LEVEL_UP",
@@ -779,6 +803,7 @@ const ACTION_GRAMMAR = {
             },
         },
     ],
+    skillError: [{ keys: ["SKILL_ERROR"], repeat: { min: 0, max: 10 } }],
     flee: [
         {
             keys: ["P_BUFF_EFFECT"],

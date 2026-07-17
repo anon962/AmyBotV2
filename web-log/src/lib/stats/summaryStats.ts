@@ -60,6 +60,7 @@ export interface MetaSummary {
         inconsistentBattleTypes: boolean
         missingStart: boolean
         missingEnd: boolean
+        dupes: boolean
     }
 }
 

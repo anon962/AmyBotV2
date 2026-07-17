@@ -409,6 +409,13 @@ const PARSERS = {
             monster: t("string").optional()
         }
     ),
+    SKILL_ERROR: new EventParser(
+        "SKILL_ERROR",
+        `Insufficient overcharge to use ${Words("skill")}.`,
+        {
+            skill: t("string")
+        }
+    ),
     // Info
     ROUND_START: new EventParser(
         "ROUND_START",
@@ -533,6 +540,14 @@ const PARSERS = {
         "CLEAR_BONUS",
         `Battle Clear Bonus! \\[\\(?${Words("item")}\\)?\\]`,
         {
+            item: t("string"),
+        }
+    ),
+    EXTRA_BONUS: new EventParser(
+        "EXTRA_BONUS",
+        `Arena Extra Bonus! You obtained ${Num("value")}x \\[${Words("item")}\\]`,
+        {
+            value: t("number"),
             item: t("string"),
         }
     ),

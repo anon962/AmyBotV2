@@ -175,7 +175,7 @@ def _select_log(
     r["parsed"] = parse_logs_cached(
         db,
         [r["id"]],
-        # regenerate=regenerate,
+        regenerate=regenerate,
     )[0]
 
     log = r["log"]

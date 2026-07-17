@@ -119,6 +119,12 @@
             right: 0;
         }
     }
+    .subheader.tooltip button {
+        &::after {
+            bottom: -0.15rem;
+            border-bottom-width: 1.5px;
+        }
+    }
 
     .subtable {
         display: grid;

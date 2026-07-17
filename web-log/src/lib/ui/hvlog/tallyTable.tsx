@@ -43,6 +43,7 @@ export interface TallyTableSubColumn<
     get: (x: TSubItem) => TValue
     format?: (x: TValue) => string
     align?: "left" | "right"
+    tooltip?: ReactElement | string
 }
 
 export function TallyTable({
@@ -306,7 +307,7 @@ function Row({
 
 interface SubRowProps<TSubItem = any> {
     subValues: TSubItem[]
-    subColumns: TallyTableSubColumn<TSubItem>[]
+    subColumns: Array<TallyTableSubColumn<TSubItem>>
     span: number
 }
 
@@ -316,8 +317,24 @@ function SubTable({ subValues, subColumns, span }: SubRowProps) {
     )
 
     const headers = subColumns.map((subCol, idx) => {
-        const cls = `subheader ${alignClass[idx]}`
-        return <div className={cls}>{subCol.label}</div>
+        const cls = `subheader ${alignClass[idx]} ${subCol.tooltip ? "tooltip" : ""}`
+
+        return (
+            <div className={cls}>
+                {subCol.tooltip ? (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger style={{ textAlign: "inherit" }}>
+                                {subCol.label}
+                            </TooltipTrigger>
+                            <TooltipContent>{subCol.tooltip}</TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                ) : (
+                    <>{subCol.label}</>
+                )}
+            </div>
+        )
     })
 
     const cells = subValues.flatMap((subValue) =>
