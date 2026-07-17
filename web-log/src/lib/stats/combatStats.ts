@@ -131,6 +131,7 @@ export type CombatSummary = {
             absorbs?: number
         }
     >
+    critMults: Array<{ count: number }>
 }
 
 export type CombatSummaryEventMap = {

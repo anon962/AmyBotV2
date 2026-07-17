@@ -119,6 +119,7 @@ export class ActionChart {
             x: {
                 label: "Round",
                 grid: true,
+                domain: [0, (this.meta.round?.end ?? 1) * 1.02],
             },
             y: {
                 label: "Turn Per Round",

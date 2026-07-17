@@ -12,11 +12,13 @@ export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
     return (
         <div className="combat-info p-8 overflow-auto h-full flex flex-col gap-12">
             <div className="flex gap-8">
-                {CastTable(stats)}
                 {MiscTable(stats)}
+                {CastTable(stats)}
             </div>
 
             {DamageTable(stats)}
+
+            {stats.combat.critMults.length > 0 ? CritTable(stats) : null}
 
             <div className="flex gap-8">
                 {HealTable(stats)}
@@ -983,5 +985,38 @@ function DamageTakenTable({ meta, combat }: AllSummaryStats) {
         />
     ) : (
         <></>
+    )
+}
+
+type CritData = TallyTableProps<{
+    count: number
+}>
+function CritTable({ combat }: AllSummaryStats) {
+    const totalCrits = sum(combat.critMults.map((x) => x.count))
+    const rows: CritData["rows"] = combat.critMults.map(({ count }, idx) => ({
+        label: `${idx + 1}-Crit`,
+        value: {
+            count,
+        },
+    }))
+    const columns: CritData["columns"] = [
+        {
+            label: "Count",
+            get: (v) => v.count,
+        },
+        {
+            label: "Frequency",
+            get: (v) => v.count / totalCrits,
+            format: fmtPercentage,
+        },
+    ]
+    return (
+        <TallyTable
+            label="Melee Crits"
+            rows={rows}
+            columns={columns}
+            className="crits max-w-[20em]"
+            hideTotal
+        />
     )
 }

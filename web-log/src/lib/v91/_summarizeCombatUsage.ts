@@ -841,6 +841,31 @@ export function _summarizeCombatUsage(
         }
     }
 
+    const critMults: CombatSummary["critMults"] = []
+    {
+        const push = (n: number) => {
+            for (let idx = 0; idx < n; idx++) {
+                critMults[idx] ??= {
+                    count: 0,
+                }
+            }
+            critMults[n - 1].count += 1
+        }
+
+        for (const seq of [...partition.attack, ...partition.skill]) {
+            for (const entry of seq) {
+                const { event: ev } = entry
+                switch (ev.event_type) {
+                    case "P_HIT":
+                    case "P_ATTACK":
+                    case "P_OFFHAND":
+                        push(ev.crit_mult ?? 1)
+                        break
+                }
+            }
+        }
+    }
+
     return {
         style: summarizeStyle(spell, attack, skill) as CombatSummary["style"],
         effectBlame,
@@ -857,5 +882,6 @@ export function _summarizeCombatUsage(
         riddlemaster,
         hasDupeError,
         damageTaken,
+        critMults,
     }
 }
