@@ -27,6 +27,7 @@ import { AllSummaryStats } from "@/lib/summary"
 // @todo: spell availability
 // @todo: per round / avgs (config?)
 // @todo: effect blame
+// @todo: monsters killed
 
 export const HvLog: RootComponent = ({}) => {
     return (

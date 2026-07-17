@@ -266,8 +266,8 @@ const PARSERS = {
         "E_MISS",
         `You (?:${Group("partial_block", "partially ")})?block and (?:${Group("partial_parry", "partially ")})?parry the attack(?: from ${Monster()})?\\.`,
         {
-            partial_parry: t("boolean").optional(),
             partial_block: t("boolean").optional(),
+            partial_parry: t("boolean").optional(),
             monster: t('string').optional(),
         }
     ),
@@ -299,8 +299,8 @@ const PARSERS = {
         "E_MISS_5",
         `You (?:${Group("partial_block", "partially ")})?block and (?:${Group("partial_resist", "partially ")})?resist the attack(?: from ${Monster()})?\\.`,
         {
-            partial_parry: t("boolean").optional(),
             partial_block: t("boolean").optional(),
+            partial_resist: t("boolean").optional(),
             monster: t('string').optional(),
         }
     ),

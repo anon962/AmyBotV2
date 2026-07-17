@@ -1,11 +1,11 @@
 .tally-table {
-    font-size: 0.9rem;
+    font-size: 0.9em;
     line-height: 1.25;
     overflow-x: auto;
     height: max-content;
 
     h1 {
-        font-size: 1rem;
+        font-size: 1em;
         font-weight: bold;
     }
 
@@ -17,18 +17,18 @@
     .cell,
     .header,
     .footer {
-        padding: 0.75rem 0.5rem;
+        padding: 0.75em 0.5em;
     }
 
     .header {
-        padding-top: 1rem;
+        padding-top: 1em;
     }
     .footer {
-        padding-bottom: 1rem;
+        padding-bottom: 1em;
     }
     .row {
-        padding-right: 1rem;
-        padding-left: 1rem;
+        padding-right: 1em;
+        padding-left: 1em;
     }
 
     .row {
@@ -111,7 +111,7 @@
         &::after {
             content: "";
             position: absolute;
-            bottom: -0.3rem;
+            bottom: -0.3em;
             width: 100%;
             border-bottom: 3px dashed
                 color-mix(in oklab, var(--muted-foreground) 75%, transparent);
@@ -121,7 +121,7 @@
     }
     .subheader.tooltip button {
         &::after {
-            bottom: -0.15rem;
+            bottom: -0.15em;
             border-bottom-width: 1.5px;
         }
     }
@@ -132,25 +132,25 @@
         width: 100%;
         max-height: 20vh;
         overflow: auto;
-        font-size: 0.8rem;
-        padding-bottom: 1rem;
+        font-size: 0.8em;
+        padding-bottom: 1em;
 
         border-top: 1px dashed
             color-mix(in oklab, var(--muted-foreground) 50%, transparent);
 
         .subheader {
-            padding-top: 0.5rem;
+            padding-top: 0.5em;
             color: color-mix(in oklab, var(--foreground) 75%, transparent);
         }
 
         .subcell,
         .subheader {
-            padding-left: 0.5rem;
-            padding-right: 2rem;
+            padding-left: 0.5em;
+            padding-right: 2em;
         }
 
         .subcell {
-            padding-top: 0.5rem;
+            padding-top: 0.5em;
         }
     }
 }

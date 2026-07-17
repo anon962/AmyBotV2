@@ -695,7 +695,151 @@ export function _summarizeCombatUsage(
             : [],
     )
 
-    const damageTaken = log.entries.map
+    const damageTaken: CombatSummary["damageTaken"] = {}
+    {
+        const push = (
+            k: string,
+            v: {
+                damage?: { value: number; type: string }
+                crits?: boolean
+                glances?: boolean
+                evades?: boolean
+                partialParries?: boolean
+                parries?: boolean
+                partialBlocks?: boolean
+                blocks?: boolean
+                partialResists?: boolean
+                resists?: boolean
+                whiffs?: boolean
+                absorbs?: boolean
+            },
+        ) => {
+            damageTaken[k] ??= {
+                types: {},
+                hitCount: 0,
+                glances: 0,
+                evades: 0,
+                crits: 0,
+            }
+            const tgt = damageTaken[k]
+
+            v["crits"] ??= false
+            v["glances"] ??= false
+            v["evades"] ??= false
+
+            tgt["hitCount"] += 1
+
+            if ("damage" in v) {
+                tgt["types"][v.damage!.type] ??= 0
+                tgt["types"][v.damage!.type] += v.damage!.value
+            }
+
+            for (const kv of Object.entries(v)) {
+                switch (kv[0]) {
+                    case "damage":
+                        break
+                    default:
+                        // @ts-ignore
+                        tgt[kv[0]] ??= 0
+                        // @ts-ignore
+                        tgt[kv[0]] += kv[1] ? 1 : 0
+                }
+            }
+        }
+
+        for (const [idx, entry] of enumerate(log.entries)) {
+            if (entry.type === "error") {
+                continue
+            }
+            const { event: ev } = entry
+
+            switch (ev.event_type) {
+                case "SPIRIT_SHIELD":
+                    break
+                case "E_ATTACK":
+                    push("Attack", {
+                        damage: { value: ev.value, type: ev.damage_type },
+                        crits: ev.multiplier_type === "crits",
+                        glances: ev.multiplier_type === "glances",
+                    })
+                    break
+                case "E_ATTACK_PARTIAL":
+                    push("Attack", {
+                        damage: { value: ev.value, type: ev.damage_type },
+                        crits: ev.multiplier_type === "crits",
+                        glances: ev.multiplier_type === "glances",
+                        partialBlocks: !!ev.block,
+                        partialParries: !!ev.parry,
+                    })
+                    break
+                case "E_MISS":
+                    push("Attack", {
+                        partialBlocks: !!ev.partial_block,
+                        blocks: !ev.partial_block,
+                        partialParries: !!ev.partial_parry,
+                        parries: !ev.partial_parry,
+                    })
+                    break
+                case "E_MISS_2":
+                    push("Attack", {
+                        blocks: ev.multiplier_type === "block",
+                        parries: ev.multiplier_type === "parry",
+                    })
+                    break
+                case "E_MISS_3":
+                    push("Attack", {
+                        whiffs: true,
+                    })
+                    break
+                case "E_MISS_4":
+                    push("Attack", {
+                        evades: true,
+                    })
+                    break
+                case "E_MISS_5":
+                    push("Attack", {
+                        partialBlocks: !!ev.partial_block,
+                        blocks: !ev.partial_block,
+                        partialResists: !!ev.partial_resist,
+                        resists: !ev.partial_resist,
+                    })
+                    break
+                case "E_S_ABSORB":
+                    push(ev.verb === "casts" ? "Spell" : "Skill", {
+                        absorbs: true,
+                    })
+                    break
+                case "E_S_MISS":
+                    push(ev.verb === "casts" ? "Spell" : "Skill", {
+                        whiffs: true,
+                    })
+                    break
+                case "E_S_MISS_2":
+                    push(ev.verb === "casts" ? "Spell" : "Skill", {
+                        evades: true,
+                    })
+                    break
+                case "E_SPELL_HIT":
+                    push("Spell", {
+                        damage: { value: ev.value, type: ev.damage_type },
+                        crits: ev.multiplier_type === "crits",
+                        glances: ev.multiplier_type === "glances",
+                        partialBlocks: !!ev.block,
+                        partialResists: !!ev.resist,
+                    })
+                    break
+                case "E_SKILL_HIT":
+                    push("Skill", {
+                        damage: { value: ev.value, type: ev.damage_type },
+                        crits: ev.multiplier_type === "crits",
+                        glances: ev.multiplier_type === "glances",
+                        partialBlocks: !!ev.block,
+                        partialParries: !!ev.parry,
+                    })
+                    break
+            }
+        }
+    }
 
     return {
         style: summarizeStyle(spell, attack, skill) as CombatSummary["style"],
@@ -712,5 +856,6 @@ export function _summarizeCombatUsage(
         passiveAttack,
         riddlemaster,
         hasDupeError,
+        damageTaken,
     }
 }

@@ -11,9 +11,9 @@ import { range, zip } from "myutils"
 export interface TallyTableProps<TItem = any, TSubItem = any> {
     label: string
     categoryLabel?: string
-    rows: TallyTableRow<TItem, TSubItem>[]
-    columns: TallyTableColumn<TItem>[]
-    subColumns?: TallyTableSubColumn<TSubItem>[]
+    rows: Array<TallyTableRow<TItem, TSubItem>>
+    columns: Array<TallyTableColumn<TItem>>
+    subColumns?: Array<TallyTableSubColumn<TSubItem>>
     className?: string
     hideTotal?: boolean
     rowStyle?: CSSProperties

@@ -18,9 +18,12 @@ export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
 
             {DamageTable(stats)}
 
-            {DebuffTable(stats)}
+            <div className="flex gap-8">
+                {HealTable(stats)}
+                {DebuffTable(stats)}
+            </div>
 
-            {HealTable(stats)}
+            {DamageTakenTable(stats)}
 
             <ActionChartWrapper stats={stats} />
             <HealChartWrapper stats={stats} />
@@ -169,26 +172,6 @@ function DamageTable({ combat }: AllSummaryStats) {
                 )
                 break
             }
-            // case "attack":
-            //     hitData.push(
-            //         ...[...groupBy(combat.attack, (x) => x.key).values()].map(
-            //             (xs) => {
-            //                 const hits = xs.flatMap((x) => [
-            //                     x.primaryHit,
-            //                     ...x.secondaryHits,
-            //                 ])
-            //                 return {
-            //                     name: xs[0].key,
-            //                     count: xs.length,
-            //                     hitValues: hits.map((h) => h.value),
-            //                     misses: hits.filter((h) => h.miss).length,
-            //                     kills: hits.filter((h) => h.kill).length,
-            //                     crits: hits.filter((h) => h.crit).length,
-            //                 }
-            //             },
-            //         ),
-            //     )
-            //     break
             case "passiveAttack":
                 hitData.push(
                     ...[
@@ -391,13 +374,7 @@ function DamageTable({ combat }: AllSummaryStats) {
                     return formatNumber(x)
                 }
             },
-            tooltip: (
-                <span>
-                    Average damage per monster hit
-                    {/* <br />
-                    <pre>(total_damage / total_monsters_hit)</pre> */}
-                </span>
-            ),
+            tooltip: <span>Average damage per monster hit.</span>,
         },
         {
             label: "Count",
@@ -649,7 +626,7 @@ function DebuffTable({ combat }: AllSummaryStats) {
             label="Debuffs"
             rows={rows}
             columns={columns}
-            className="debuffs w-max"
+            className="debuffs w-max max-w-[50%]"
             hideTotal
         />
     ) : (
@@ -832,4 +809,179 @@ function fmtPercentage(x: number) {
     } else {
         return `${p.toFixed(0)}%`
     }
+}
+
+type DamageTakenData = TallyTableProps<
+    CombatSummary["damageTaken"][string] & {
+        damageTotal: number
+    },
+    {
+        label: string
+        damageTotal: number
+    }
+>
+
+function DamageTakenTable({ meta, combat }: AllSummaryStats) {
+    const rows: DamageTakenData["rows"] = sort(
+        Object.entries(combat.damageTaken).map(([k, v]) => ({
+            label: k,
+            value: {
+                ...v,
+                damageTotal: sum(Object.values(v.types)),
+            },
+            subValues: sort(
+                Object.entries(v.types).map(([k, v]) => ({
+                    label: k,
+                    damageTotal: v,
+                })),
+                (r) => r.damageTotal,
+                true,
+            ),
+            selectable: true,
+        })),
+        (r) => r.value.damageTotal,
+        true,
+    )
+
+    const damageTotalTotal = sum(rows.map((r) => r.value.damageTotal))
+
+    const columns: DamageTakenData["columns"] = [
+        {
+            label: "Per Round",
+            get: (x) => x.damageTotal / (meta.round?.end ?? 1),
+            format: (x) => {
+                if (x >= 10_000) {
+                    return `${(x / 1000).toFixed(0)}k`
+                } else if (x >= 1_000) {
+                    return `${(x / 1000).toFixed(1)}k`
+                } else {
+                    return formatNumber(x)
+                }
+            },
+            tooltip: <span>Average damage taken per round.</span>,
+        },
+        {
+            label: "Per Hit",
+            get: (x) => x.damageTotal / x.hitCount,
+            format: (x) => {
+                if (x >= 10_000) {
+                    return `${(x / 1000).toFixed(0)}k`
+                } else if (x >= 1_000) {
+                    return `${(x / 1000).toFixed(1)}k`
+                } else {
+                    return formatNumber(x)
+                }
+            },
+            tooltip: <span>Average damage taken per hit.</span>,
+        },
+        {
+            label: "Hits",
+            get: (x) => x.hitCount,
+        },
+        {
+            label: "Weight",
+            get: (v) => v.damageTotal / damageTotalTotal,
+            format: fmtPercentage,
+            tooltip: <span>Percentage of total damage taken.</span>,
+        },
+        {
+            label: "C.",
+            get: (x) => x.crits / x.hitCount,
+            format: fmtPercentage,
+            tooltip: <span>Critical hits.</span>,
+        },
+        {
+            label: "G.",
+            get: (x) => x.glances / x.hitCount,
+            format: fmtPercentage,
+            tooltip: <span>Glances.</span>,
+        },
+        {
+            label: "E.",
+            get: (x) => x.evades / x.hitCount,
+            format: fmtPercentage,
+            tooltip: <span>Evades.</span>,
+        },
+        {
+            label: "P.P.",
+            get: (x) => (x.partialParries ? x.partialParries / x.hitCount : -1),
+            format: fmtPercentage,
+            tooltip: <span>Partial parries.</span>,
+        },
+        {
+            label: "P.",
+            get: (x) => (x.parries ? x.parries / x.hitCount : -1),
+            format: fmtPercentage,
+            tooltip: <span>Parries.</span>,
+        },
+        {
+            label: "P.B.",
+            get: (x) => (x.partialBlocks ? x.partialBlocks / x.hitCount : -1),
+            format: fmtPercentage,
+            tooltip: <span>Partial blocks.</span>,
+        },
+        {
+            label: "B.",
+            get: (x) => (x.blocks ? x.blocks / x.hitCount : -1),
+            format: fmtPercentage,
+            tooltip: <span>Blocks.</span>,
+        },
+        {
+            label: "P.R.",
+            get: (x) => (x.partialResists ? x.partialResists / x.hitCount : -1),
+            format: fmtPercentage,
+            tooltip: <span>Partial Resists.</span>,
+        },
+        {
+            label: "R.",
+            get: (x) => (x.resists ? x.resists / x.hitCount : -1),
+            format: fmtPercentage,
+            tooltip: <span>Resists.</span>,
+        },
+        {
+            label: "W.",
+            get: (x) => (x.whiffs ? x.whiffs / x.hitCount : -1),
+            format: fmtPercentage,
+            tooltip: <span>Whiffs.</span>,
+        },
+        // {
+        //     label: "Absorbs",
+        //     get: (x) => (x.absorbs ? x.absorbs / x.hitCount : -1),
+        //     format: fmtPercentage,
+        // },
+    ]
+
+    const subColumns: DamageTakenData["subColumns"] = [
+        {
+            label: "Type",
+            get: (v) => v.label,
+        },
+        {
+            label: "Total",
+            get: (v) => v.damageTotal,
+            // @ts-ignore
+            format: (v: number) => {
+                if (v >= 10_000) {
+                    return `${(v / 1000).toFixed(0)}k`
+                } else if (v >= 1_000) {
+                    return `${(v / 1000).toFixed(1)}k`
+                } else {
+                    return formatNumber(v)
+                }
+            },
+        },
+    ]
+
+    return rows.length ? (
+        <TallyTable
+            label="Damage Taken"
+            rows={rows}
+            columns={columns}
+            subColumns={subColumns}
+            className="damage-taken max-w-full overflow-x-auto text-sm!"
+            hideTotal
+        />
+    ) : (
+        <></>
+    )
 }
