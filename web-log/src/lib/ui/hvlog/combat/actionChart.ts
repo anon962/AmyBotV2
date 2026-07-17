@@ -3,15 +3,7 @@ import { CombatSummary } from "@/lib/stats/combatStats"
 import { IndexMap } from "@/lib/stats/indexMap"
 import { MetaSummary } from "@/lib/stats/summaryStats"
 import * as Plot from "@observablehq/plot"
-import {
-    alphabetical,
-    enumerate,
-    groupBy,
-    last,
-    mapEntries,
-    sort,
-    sum,
-} from "myutils"
+import { last, sort, sum, zip } from "myutils"
 import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
 
 interface PointData {
@@ -55,12 +47,12 @@ export class ActionChart {
                 }),
                 [
                     { type: "sort" },
-                    // { type: "binByWidth", width: 0 },
+                    { type: "binByWidth", width: 0 },
                     {
                         type: "fill",
                         variant: "pad",
                         start: { x: 0, y: 0 },
-                        stop: this.endRound ?? undefined,
+                        stop: this.endRound ?? 1,
                     },
                     {
                         type: "average",
@@ -111,7 +103,18 @@ export class ActionChart {
             })),
         )
 
-        const percs = toPercentages(allPoints, this.endRound, this.sparks)
+        const [percLabels, percPts] = zip(
+            ...Object.entries(this.series).filter(
+                (s) => s[1].mappedPoints.length > 0,
+            ),
+        )
+        const percs = toPercentages(
+            // @ts-ignore
+            percPts,
+            percLabels,
+            this.endRound,
+            this.sparks,
+        )
 
         const absoluteMax = Math.max(1, ...allPoints.map(({ y }) => y)) ?? 0
 
@@ -178,7 +181,8 @@ export class ActionChart {
 }
 
 function toPercentages(
-    points: Array<{ x: number; y: number; label: string }>,
+    series: Array<DataSeries>,
+    labels: string[],
     endRound: number,
     sparks: number[],
 ) {
@@ -193,35 +197,17 @@ function toPercentages(
         cumulativeSparks.push(sparkCount)
     }
 
-    const byX = groupBy(points, (pt) => pt.x)
-    const byRelativeFrac: Record<
-        string,
-        { y: number; description: string; total: number }
-    > = mapEntries(byX, (x, pts) => {
-        const byLabel = groupBy(pts!, (pt) => pt.label)
-        const summed: Record<string, number> = mapEntries(
-            byLabel,
-            (label, pts) => ({
-                [label]: sum(pts.map((pt) => pt.y)),
-            }),
-        )
-
-        const total = sum(Object.values(summed))
-        const relative = mapEntries(summed, (label, value) => ({
-            [label]: value / total,
-        }))
-
-        const y = Math.max(...Object.values(summed))!
-
-        const keys = alphabetical(Object.keys(relative))
+    return zip(...series.map((s) => s.mappedPoints)).map((ptsAtX, x) => {
+        const total = sum(ptsAtX.map((pt) => pt.y))
+        const fracs = ptsAtX.map((pt) => pt.y / total)
 
         let descriptionLines = [
             `Round ${x}`,
             `Sparks: ${cumulativeSparks[x]}`,
             "",
-            ...keys.map(
-                (k) =>
-                    `${k}: ${Math.trunc(relative[k] * 100)
+            ...zip(labels, fracs).map(
+                ([k, x]) =>
+                    `${k}: ${Math.trunc(x * 100)
                         .toString()
                         .padStart(2)}%`,
             ),
@@ -231,11 +217,9 @@ function toPercentages(
             .map((ln) => ln.padStart(padLength ?? 1))
             .join("\n")
 
-        return { [x]: { y, description, total } }
+        return {
+            x,
+            description,
+        }
     })
-
-    return Object.entries(byRelativeFrac).map(([x, d]) => ({
-        x: parseInt(x),
-        ...d,
-    }))
 }

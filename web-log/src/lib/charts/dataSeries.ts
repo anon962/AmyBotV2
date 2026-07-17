@@ -196,6 +196,7 @@ export class DataSeries<T = any> {
                     curr.x += step
                     update.push({ ...curr })
                 } else {
+                    curr.x = pt.x
                     if (tfm.variant === "hold") {
                         curr.y = pt.y
                     } else {
