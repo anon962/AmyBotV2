@@ -4,6 +4,10 @@
 .casts.tally-table .row {
     grid-template-columns: minmax(8ch, 1fr) repeat(2, minmax(8ch, 1fr)) !important;
 }
-.casts.tally-table .row > *:not(:first-child) {
+.casts.tally-table .row > *:not(:first-child):not(.subtable) {
     padding-left: 1.25rem !important;
+}
+.casts .subcell,
+.casts .subheader {
+    padding-right: 0.75rem !important;
 }

@@ -5,7 +5,7 @@ import { groupBy, sort, sum, ValueOf } from "myutils"
 import { useEffect, useRef } from "react"
 import { EventSummaryData } from "../eventSummary"
 import { TallyTable, TallyTableProps } from "../tallyTable"
-import { CastChart } from "./castChart"
+import { ActionChart } from "./actionChart"
 import { HealChart } from "./healChart"
 
 export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
@@ -24,7 +24,7 @@ export function CombatInfo({ stats }: { stats: AllSummaryStats }) {
 
             <HealChartWrapper stats={stats} />
 
-            <CastChartWrapper stats={stats} />
+            <ActionChartWrapper stats={stats} />
         </div>
     )
 }
@@ -779,7 +779,7 @@ function HealChartWrapper({ stats }: { stats: AllSummaryStats }) {
         <div className="flex flex-col">
             <h1 className="text-base font-bold">Heals</h1>
             <span className="text-sm text-muted-foreground py-1">
-                Red tick marks denote Spark of Life triggers
+                Red tick marks denote Spark of Life triggers.
             </span>
 
             <div ref={container} className="w-full flex"></div>
@@ -787,10 +787,10 @@ function HealChartWrapper({ stats }: { stats: AllSummaryStats }) {
     )
 }
 
-function CastChartWrapper({ stats }: { stats: AllSummaryStats }) {
+function ActionChartWrapper({ stats }: { stats: AllSummaryStats }) {
     const { meta, combat, indexMap } = stats
 
-    const chart = new CastChart(combat, meta, meta.round?.end ?? 1, indexMap)
+    const chart = new ActionChart(combat, meta, meta.round?.end ?? 1, indexMap)
     const el = chart.render()
 
     const container = useRef<HTMLDivElement>(null)
@@ -803,9 +803,10 @@ function CastChartWrapper({ stats }: { stats: AllSummaryStats }) {
 
     return (
         <div className="flex flex-col">
-            <h1 className="text-base font-bold">Casts</h1>
+            <h1 className="text-base font-bold">Actions</h1>
             <span className="text-sm text-muted-foreground py-1">
-                Red tick marks denote Spark of Life triggers
+                Red tick marks denote Spark of Life triggers. Averaged over{" "}
+                {(meta.round?.end ?? 1) > 300 ? 30 : 10} rounds.
             </span>
 
             <div ref={container} className="w-full flex"></div>

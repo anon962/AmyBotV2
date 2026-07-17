@@ -113,6 +113,21 @@ export type CombatSummary = {
 } & {
     effectBlame: Record<string, string>
     downtime: Record<string, number>
+    danageTaken: Record<
+        string,
+        {
+            damage: number
+            hitCount: number
+            glances: number
+            evades: number
+            partialParries?: number
+            parries?: number
+            partialBlocks?: number
+            blocks?: number
+            partialResists?: number
+            resists?: number
+        }
+    >
 }
 
 export type CombatSummaryEventMap = {

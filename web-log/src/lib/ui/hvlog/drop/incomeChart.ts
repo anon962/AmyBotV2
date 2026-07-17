@@ -83,6 +83,7 @@ export class IncomeChart {
                     { type: "accumulate" },
                     {
                         type: "fill",
+                        variant: "hold",
                         start: { x: 0, y: 0 },
                         stop: this.endRound ?? undefined,
                     },

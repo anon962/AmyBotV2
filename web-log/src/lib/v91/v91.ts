@@ -137,17 +137,10 @@ function _summarizeMeta(
 
     function getRoundIndices() {
         return partition.start
-            .flatMap((seq) =>
-                seq.map(({ logIdx, event }) => ({
-                    logIdx,
-                    roundIdx:
-                        (
-                            event as parsers.HvEvent & {
-                                event_type: "ROUND_START"
-                            }
-                        ).current ?? 1,
-                })),
-            )
+            .map((seq) => ({
+                logIdx: seq[0].logIdx,
+                roundIdx: seq[0].event.current ?? 1,
+            }))
             .reduce(
                 (acc, x) => {
                     acc[x.roundIdx] = x.logIdx

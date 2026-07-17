@@ -3,7 +3,15 @@ import { CombatSummary } from "@/lib/stats/combatStats"
 import { IndexMap } from "@/lib/stats/indexMap"
 import { MetaSummary } from "@/lib/stats/summaryStats"
 import * as Plot from "@observablehq/plot"
-import { alphabetical, groupBy, last, mapEntries, sort, sum } from "myutils"
+import {
+    alphabetical,
+    enumerate,
+    groupBy,
+    last,
+    mapEntries,
+    sort,
+    sum,
+} from "myutils"
 import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
 
 interface PointData {
@@ -13,7 +21,7 @@ interface PointData {
 
 type Series = DataSeries<PointData>
 
-export class CastChart {
+export class ActionChart {
     series: Record<string, Series> = {}
     sparks: number[]
 
@@ -30,8 +38,8 @@ export class CastChart {
             { label: "Buffs", data: combat.buff },
             { label: "Debuffs", data: combat.debuff },
             { label: "Spells", data: combat.spell },
-            { label: "Melee Attacks", data: combat.attack },
-            { label: "Melee Casts", data: combat.skill },
+            { label: "Attacks", data: combat.attack },
+            { label: "Skills", data: combat.skill },
         ]) {
             toPush[label] = data.map((x) => ({
                 value: 1,
@@ -47,14 +55,18 @@ export class CastChart {
                 }),
                 [
                     { type: "sort" },
-                    { type: "binByWidth", width: 0 },
-                    { type: "accumulate" },
+                    // { type: "binByWidth", width: 0 },
                     {
                         type: "fill",
+                        variant: "pad",
                         start: { x: 0, y: 0 },
                         stop: this.endRound ?? undefined,
                     },
-                    // { type: "average", width: 5 },
+                    {
+                        type: "average",
+                        width: (this.meta.round?.end ?? 1) > 300 ? 30 : 10,
+                    },
+                    // { type: "accumulate" },
                 ],
             ) as Series
 
@@ -73,12 +85,29 @@ export class CastChart {
                 ([_, series]) => series.mappedPoints.length > 0,
             ),
             ([_, series]) => last(series.mappedPoints)!.y,
+            true,
         )
 
-        const allPoints = seriesEntries.flatMap(([label, series], idx) =>
+        const palette = [
+            ...TAILWIND_COLORS.slice(1)
+                .map((row) => row.colors[TAILWIND_SHADES[600]])
+                .filter((_, idx) => idx % 3 === 2),
+            ...TAILWIND_COLORS.slice(1)
+                .map((row) => row.colors[TAILWIND_SHADES[400]])
+                .filter((_, idx) => idx % 3 === 2),
+        ]
+        const labelColors = Object.keys(this.series).reduce(
+            (acc, k, idx) => {
+                acc[k] = palette[idx]
+                return acc
+            },
+            {} as Record<string, string>,
+        )
+
+        const allPoints = seriesEntries.flatMap(([label, series]) =>
             series.mappedPoints.map((pt) => ({
                 ...pt,
-                label: label.padStart(idx + label.length, " "),
+                label,
             })),
         )
 
@@ -92,8 +121,9 @@ export class CastChart {
                 grid: true,
             },
             y: {
-                label: "Turn Count",
+                label: "Turn Per Round",
                 grid: true,
+                domain: [0, Math.max(1, absoluteMax)],
             },
             marks: [
                 Plot.ruleY([0]),
@@ -134,14 +164,8 @@ export class CastChart {
             ],
             color: {
                 legend: true,
-                range: [
-                    ...TAILWIND_COLORS.slice(1)
-                        .map((row) => row.colors[TAILWIND_SHADES[600]])
-                        .filter((_, idx) => idx % 3 === 2),
-                    ...TAILWIND_COLORS.slice(1)
-                        .map((row) => row.colors[TAILWIND_SHADES[400]])
-                        .filter((_, idx) => idx % 3 === 2),
-                ],
+                domain: seriesEntries.map(([label]) => label),
+                range: seriesEntries.map(([label]) => labelColors[label]),
             },
             marginLeft: 75,
             marginRight: 0,

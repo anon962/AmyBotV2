@@ -100,7 +100,7 @@ export class DataSeries<T = any> {
             const a = Math.max(idx - tfm.width, 0)
             const b = Math.min(idx + tfm.width + 1, pts.length)
 
-            const items = [idx, ...range(a, b)].map((i) => pts[i].y)
+            const items = range(a, b).map((i) => pts[i].y)
             const y = sum(items) / items.length
 
             update.push({
@@ -184,19 +184,28 @@ export class DataSeries<T = any> {
 
         pts = sort(pts, (pt) => pt.x)
 
-        let curr = tfm.start ?? { ...pts[0] }
+        let curr = tfm.start ?? {
+            x: pts[0].x,
+            y: tfm.variant === "hold" ? pts[0].y : (tfm.padValue ?? 0),
+        }
         let update: Point2[] = []
 
         for (const pt of pts) {
-            while (curr.x <= pt.x) {
+            while (curr.x < pt.x) {
                 if (pt.x - curr.x > step) {
                     curr.x += step
                     update.push({ ...curr })
                 } else {
-                    curr.y = pt.y
+                    if (tfm.variant === "hold") {
+                        curr.y = pt.y
+                    } else {
+                        curr.y = tfm.padValue ?? 0
+                    }
                     break
                 }
             }
+
+            update.push({ ...pt })
         }
 
         while (tfm.stop !== undefined && curr.x < tfm.stop) {
@@ -264,6 +273,8 @@ interface AccumulateTransform {
 
 interface FillTransform {
     type: "fill"
+    variant: "hold" | "pad"
+    padValue?: number
     step?: number
     start?: Point2
     stop?: number

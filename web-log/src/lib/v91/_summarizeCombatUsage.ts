@@ -680,8 +680,6 @@ export function _summarizeCombatUsage(
         }
     }
 
-    console.log(downtime, noCd)
-
     const riddlemaster = partition.start.flatMap((seq) =>
         seq.some(({ event }) => event.event_type === "RIDDLE_MASTER")
             ? [
@@ -692,6 +690,8 @@ export function _summarizeCombatUsage(
               ]
             : [],
     )
+
+    const damageTaken = log.entries.map
 
     return {
         style: summarizeStyle(spell, attack, skill) as CombatSummary["style"],
