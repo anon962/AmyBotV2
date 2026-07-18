@@ -1,7 +1,7 @@
 import { DataSeries } from "@/lib/charts/dataSeries"
 import { CombatSummary } from "@/lib/stats/combatStats"
 import { IndexMap } from "@/lib/stats/indexMap"
-import { MetaSummary } from "@/lib/stats/summaryStats"
+import { MetaSummary } from "@/lib/stats/metaStats"
 import * as Plot from "@observablehq/plot"
 import { last, sort, sum, zip } from "myutils"
 import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"

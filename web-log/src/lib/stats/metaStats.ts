@@ -47,6 +47,7 @@ export interface MetaSummary {
               name: "Tower"
               floor: number
           }
+    battleTypeName: string
     round: {
         end: number
         max: number
@@ -83,7 +84,10 @@ export interface MetaSummary {
 //     return []
 // }
 
-export function humanizeBattleType(meta: MetaSummary) {
+export function humanizeBattleType(
+    bt: MetaSummary["battleType"],
+    roundMax: number | null,
+) {
     const ARENA_ALIASES = {
         "33": "Arena - DwD",
         "34": "Arena - PGC",
@@ -98,7 +102,6 @@ export function humanizeBattleType(meta: MetaSummary) {
         "112": "RoB - TTT",
     } as Record<string, string>
 
-    const bt = meta.battleType
     if (!bt) {
         return "???"
     }
@@ -109,7 +112,7 @@ export function humanizeBattleType(meta: MetaSummary) {
             if (name) {
                 return name
             }
-            const r = meta.round?.max ?? "???"
+            const r = roundMax ?? "???"
             return `Arena ${r}r`
         }
         case "Tower":

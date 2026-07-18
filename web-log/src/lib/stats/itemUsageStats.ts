@@ -1,7 +1,7 @@
 import { CompleteLog } from "../logDb/schema"
 import { BaseHvEvent } from "../eventParser"
 import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
-import { enumerate } from "../utils/miscUtils"
+import { enumerate } from "myutils"
 
 export function summarizeItemUsage<T extends BaseHvEvent>(
     log: CompleteLog<T>,

@@ -3,7 +3,11 @@ import { EventGrammar, filterEvents, takeEvents } from "../eventGrammar"
 import { CompleteLog } from "../logDb/schema"
 import { summarizeItemDrops } from "../stats/dropStats"
 import { summarizeItemUsage } from "../stats/itemUsageStats"
-import { MetaSummary, parseBattleType } from "../stats/summaryStats"
+import {
+    humanizeBattleType,
+    MetaSummary,
+    parseBattleType,
+} from "../stats/metaStats"
 import {
     BUBBLE_VASE,
     CONSUMABLES,
@@ -16,7 +20,7 @@ import {
     SPIRIT_ITEMS,
     TROPHIES,
 } from "../ui/constants"
-import { InferCollectionType } from "../utils/typeUtils"
+import { InferCollectionType } from "myutils"
 import { _ALL_PARSERS, v91 as parsers } from "./_parsers"
 import { _summarizeCombatUsage } from "./_summarizeCombatUsage"
 
@@ -71,6 +75,7 @@ function _summarizeMeta(
     return {
         completionType,
         battleType,
+        battleTypeName: humanizeBattleType(battleType, round?.end ?? null),
         round,
         roundIndices: getRoundIndices(),
         turnIndices: getTurnIndices(),

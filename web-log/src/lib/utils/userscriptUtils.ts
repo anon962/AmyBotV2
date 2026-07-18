@@ -1,7 +1,5 @@
 import React from "react"
 import { createRoot } from "react-dom/client"
-import { App, AppConfig } from "../app/app"
-import { LogDb } from "../logDb/logDb"
 import { ALT_DOMAIN, MAIN_DOMAIN } from "../ui/constants"
 
 export interface MountReactOptions {
@@ -64,56 +62,6 @@ export type RootComponent<T = {}> = React.FC<{} & T>
 
 export function isChrome() {
     return !!(window as any).chrome
-}
-
-export function calcStorageStrategy(config: AppConfig) {
-    let storageStrategy = config.storageStrategy
-    if (storageStrategy === "auto") {
-        storageStrategy = isChrome() ? "separate" : "syncToAlt"
-    }
-
-    const isAlt = readUrl().isAlt
-    const isMain = !isAlt
-
-    // prettier-ignore
-    const isSyncOrigin = 
-        false
-        || storageStrategy === 'syncToAlt' && isAlt
-        || storageStrategy === 'syncToMain' && isMain
-
-    // prettier-ignore
-    const isFlushOrigin = 
-        false
-        || storageStrategy === 'flushToAlt' && isAlt
-        || storageStrategy === 'flushToMain' && isMain
-        || storageStrategy === 'separate'
-
-    let preferredDomain
-    let forceRedirect
-    if (storageStrategy === "syncToMain") {
-        preferredDomain = MAIN_DOMAIN
-        forceRedirect = true
-    } else if (storageStrategy === "syncToAlt") {
-        preferredDomain = ALT_DOMAIN
-        forceRedirect = true
-    } else if (storageStrategy === "flushToMain") {
-        preferredDomain = MAIN_DOMAIN
-        forceRedirect = false
-    } else {
-        // flushToAlt
-        preferredDomain = ALT_DOMAIN
-        forceRedirect = false
-    }
-
-    return {
-        storageStrategy,
-        isSyncOrigin,
-        isFlushOrigin,
-        isAlt,
-        isMain,
-        preferredDomain,
-        forceRedirect,
-    }
 }
 
 export function readLocation() {

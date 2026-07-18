@@ -1,5 +1,5 @@
 import { BaseHvEvent, EventParser, t } from "../eventParser"
-import { ValueOf } from "../utils/typeUtils"
+import { ValueOf } from "myutils"
 
 export namespace v91 {
     export type HvEvent = ValueOf<HvEventMap>

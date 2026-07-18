@@ -1,7 +1,7 @@
 import { LogEntry } from "./logDb/schema"
 import { EventParser } from "./eventParser"
 import { BaseHvEvent, ParserSchema } from "./eventParser"
-import { Result } from "./utils/typeUtils"
+import { Result } from "myutils"
 import { v91 } from "./v91/v91"
 
 export function parseLine<TSchema extends ParserSchema, TName extends string>(

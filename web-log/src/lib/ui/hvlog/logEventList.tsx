@@ -1,7 +1,6 @@
 import { CompleteLog, LogEntry } from "@/lib/logDb/schema"
-import { enumerate } from "@/lib/utils/miscUtils"
 import JsonView from "@uiw/react-json-view"
-import { range, sleep } from "myutils"
+import { range, sleep, enumerate } from "myutils"
 import { memo, ReactElement, useEffect, useRef, useState } from "react"
 import { IndexMap } from "../../stats/indexMap"
 import { XIcon } from "../icons/tailwind"

@@ -1,12 +1,9 @@
-import { DropSummary, FinanceSummary } from "@/lib/stats/dropStats"
-import { ItemUsageSummary } from "@/lib/stats/itemUsageStats"
-import { MetaSummary } from "@/lib/stats/summaryStats"
-import { formatNumber, sortBy } from "@/lib/utils/miscUtils"
-import { range, sort, sum } from "myutils"
+import { AllSummaryStats } from "@/lib/summary"
+import { formatNumber } from "@/lib/utils/miscUtils"
+import { range, sort, sum, sortBy } from "myutils"
 import { useEffect, useRef, useState } from "react"
 import { TallyTable, TallyTableProps } from "../tallyTable"
 import { IncomeChart } from "./incomeChart"
-import { AllSummaryStats } from "@/lib/summary"
 
 export function DropInfo({
     prices,

@@ -1,5 +1,5 @@
 import { LogId } from "@/lib/logDb/schema"
-import { MetaSummary } from "@/lib/stats/summaryStats"
+import { MetaSummary } from "@/lib/stats/metaStats"
 import { enumerate, indexes } from "@/lib/utils/miscUtils"
 import { cn } from "@/lib/utils/shadcnUtils"
 import { alphabetical, sort, zip } from "radash"

@@ -1,4 +1,5 @@
-import { enumerate, formatNumber } from "@/lib/utils/miscUtils"
+import { formatNumber } from "@/lib/utils/miscUtils"
+import { enumerate } from "myutils"
 import { CSSProperties, ReactElement, useState } from "react"
 import {
     Tooltip,

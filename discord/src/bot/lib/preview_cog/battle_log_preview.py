@@ -48,12 +48,17 @@ async def format_battle_log_preview(url: str):
     p = d["parsed"]
 
     template = (DATA_DIR / "log_preview_template.html").read_text()
-    template = template.replace("%TYPE%", p["meta"]["type_alias"] or p["meta"]["type"])
+    template = template.replace("%TYPE%", p["meta"]["battleType"]["name"])
     template = template.replace("%PLAYER%", d["name"])
     template = template.replace(
         "%DATE%", datetime.fromisoformat(d["created_at"]).strftime("%Y-%m-%d")
     )
-    template = template.replace("%STYLE%", p["style"] or "???")
+    template = template.replace(
+        "%STYLE%",
+        p["combat"]["style"]["primary"]["name"]
+        + " + "
+        + (p["combat"]["style"].get("secondary") or dict()).get("name", ""),
+    )
     template = template.replace("%TURNS%", format(p["num_turns"], ","))
     template = template.replace("%PROFIT%", format(round(p["money"]["net"]), ",") + "c")
     template = template.replace(

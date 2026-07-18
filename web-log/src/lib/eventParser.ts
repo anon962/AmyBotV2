@@ -1,4 +1,4 @@
-import { Result } from "./utils/typeUtils"
+import { Result } from "myutils"
 
 export interface ParseError {
     detail: string

@@ -6,7 +6,7 @@ import { v91 } from "@/lib/v91/v91"
 import { StrictMode } from "react"
 import { LogDetailsPane } from "./logDetailsPane"
 import { IndexMap } from "@/lib/stats/indexMap"
-import { humanizeBattleType } from "@/lib/stats/summaryStats"
+import { humanizeBattleType } from "@/lib/stats/metaStats"
 import { AllSummaryStats } from "@/lib/summary"
 
 // @fixme: insufficient spirit
@@ -22,6 +22,7 @@ import { AllSummaryStats } from "@/lib/summary"
 //    damage
 //    cast rate
 //    attack rate
+// @fixme: item world
 
 // @todo: income per round
 // @todo: spell availability

@@ -9,6 +9,7 @@ export function summarizeStyle(
     primary: FightingStyle
     secondary: FightingStyle | null
     isImperil: boolean
+    name: string
 } {
     const spellsByName = groupBy(spell, (s) => s.key)
     const skillsByName = groupBy(skill, (s) => s.key)
@@ -66,7 +67,8 @@ export function summarizeStyle(
     const isImperil =
         (spellsByName.get("Imperil")?.length ?? 0) >= mageStyleWeight / 4
 
-    return {
+    const result = {
+        name: "",
         primary:
             pType === "mage"
                 ? {
@@ -91,6 +93,13 @@ export function summarizeStyle(
                   : null,
         isImperil,
     }
+
+    result.name = result.primary.name ?? "???"
+    if (result.secondary) {
+        " + " + (result.secondary.name ?? "???")
+    }
+
+    return result
 }
 
 export type CombatSummary = {
@@ -108,6 +117,7 @@ export type CombatSummary = {
               secondary: null | (FightingStyle & { type: "mage" })
           }
     ) & {
+        name: string
         isImperil: boolean
     }
 } & {

@@ -7,6 +7,7 @@ import {
 import { type v91 } from "./v91"
 import { type v91 as parsers } from "./_parsers"
 import { enumerate } from "myutils"
+import { humanizeBattleType } from "../stats/metaStats"
 
 const enemyActions = new Set([
     "E_ATTACK",
