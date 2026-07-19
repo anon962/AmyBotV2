@@ -1,5 +1,5 @@
 import { sum } from "myutils"
-import React, { useContext, useEffect, useState } from "react"
+import React from "react"
 
 export function formatNumber(x: number, alwaysShowSign?: boolean) {
     // prettier-ignore
@@ -36,24 +36,21 @@ export function concatArrays(xs: Uint8Array[]) {
     return total
 }
 
-export function newContext<T>(init: () => T) {
+export function newContext<T = unknown>(init: () => T) {
     const ctx = React.createContext<T>(null as any)
+    const value = init()
 
-    const Provider = React.memo(
-        (
-            props: {
-                children: React.ReactNode
-            } & {},
-        ) => {
-            const value = init()
-            return ctx.Provider({ value, children: props.children })
-        },
-    )
+    const Provider = React.memo((props: { children: React.ReactNode }) => {
+        return React.createElement(ctx.Provider, {
+            value,
+            children: props.children,
+        })
+    })
 
     return {
         ctx,
         Provider,
-        useContext: () => useContext(ctx),
+        useContext: () => React.useContext(ctx),
     }
 }
 
@@ -61,12 +58,12 @@ export function useAsync<TReq, TRes>(
     getter: (req: TReq) => Promise<TRes>,
     init: TReq,
 ) {
-    const [request, setRequest] = useState<TReq>(init)
+    const [request, setRequest] = React.useState<TReq>(init)
     const [data, setData] = React.useState<TRes | null>(null)
     const [isPending, setIsPending] = React.useState(true)
     const [isStale, setIsStale] = React.useState(true)
 
-    useEffect(() => {
+    React.useEffect(() => {
         let isCancelled = false
 
         const req = request

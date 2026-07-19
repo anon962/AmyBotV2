@@ -5,9 +5,6 @@ import { RootComponent } from "@/lib/utils/userscriptUtils"
 import { StrictMode } from "react"
 import { LogDetailsPane } from "./logDetailsPane"
 import { LOG_SOURCE } from "./logList/logSource"
-import { v91 } from "@/lib/v91/v91"
-import { summarizeFinances } from "@/lib/stats/dropStats"
-import { IndexMap } from "@/lib/stats/indexMap"
 
 // @fixme: log list
 //    filter
@@ -33,7 +30,9 @@ import { IndexMap } from "@/lib/stats/indexMap"
 export const HvLog: RootComponent = ({}) => {
     return (
         <StrictMode>
-            <HvLogInner />
+            <LOG_SOURCE.Provider>
+                <HvLogInner />
+            </LOG_SOURCE.Provider>
         </StrictMode>
     )
 }
@@ -41,10 +40,11 @@ export const HvLog: RootComponent = ({}) => {
 function HvLogInner() {
     const apiData = window.HV_LOG.apiData!
 
+    const logSource = LOG_SOURCE.useContext()
     const srcData = useAsync(async () => {
-        const log = await LOG_SOURCE.fetchLog(apiData.log.id)
-        const stats = await LOG_SOURCE.fetchStats(apiData.log.id)
-        const s = v91.summarize(log)
+        const log = await logSource.fetchLog(apiData.log.id)
+        const stats = await logSource.fetchStats(apiData.log.id)
+        // const s = v91.summarize(log)
         // const stats = {
         //     ...s,
         //     finances: summarizeFinances(

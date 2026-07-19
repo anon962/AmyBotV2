@@ -199,7 +199,7 @@ export function TallyTable({
             } else if (x < 1) {
                 label = x.toFixed(2)
             } else {
-                label = x.toFixed(1)
+                label = formatNumber(x)
             }
 
             return <span className="count footer text-right">{label}</span>

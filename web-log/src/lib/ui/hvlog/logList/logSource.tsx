@@ -3,6 +3,7 @@ import { summarizeFinances } from "@/lib/stats/dropStats"
 import { IndexMap } from "@/lib/stats/indexMap"
 import { MetaSummary } from "@/lib/stats/metaStats"
 import { AllSummaryStats, ListingStats } from "@/lib/summary"
+import { newContext } from "@/lib/utils/miscUtils"
 
 export interface TLogSource {
     search: (req: LogSearchRequest) => Promise<LogSearchResult>
@@ -92,6 +93,8 @@ class LogSourceRemote {
     }
 }
 
-export const LOG_SOURCE: TLogSource = window.HV_LOG.apiData
-    ? new LogSourceRemote(window.HV_LOG.apiData)
-    : (null as any)
+export const LOG_SOURCE = newContext<TLogSource>(() =>
+    window.HV_LOG.apiData
+        ? new LogSourceRemote(window.HV_LOG.apiData)
+        : (null as any),
+)
