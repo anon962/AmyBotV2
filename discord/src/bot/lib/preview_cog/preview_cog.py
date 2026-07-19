@@ -207,7 +207,7 @@ class PreviewCog(commands.Cog):
 
                     # Images from post body
                     ims = []
-                    print(target["post"]["img_urls"][:4])
+                    # print(target["post"]["img_urls"][:4])
                     ims = [
                         im
                         for im in await asyncio.gather(
@@ -261,6 +261,14 @@ class PreviewCog(commands.Cog):
                             bot=self.bot,
                             embed_kwargs=embed_kwargs,
                             author_id=msg.author.id,
+                        ).__ainit__()
+                    )
+                    self.bot.watcher_cog.register(
+                        await DeleteWatcher(
+                            trigger=msg.id,
+                            responses=[resp.id],
+                            channel=msg.channel.id,
+                            bot=self.bot,
                         ).__ainit__()
                     )
 

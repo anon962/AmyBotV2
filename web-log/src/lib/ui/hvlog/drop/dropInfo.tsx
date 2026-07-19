@@ -4,6 +4,8 @@ import { range, sort, sum, sortBy } from "myutils"
 import { useEffect, useRef, useState } from "react"
 import { TallyTable, TallyTableProps } from "../tallyTable"
 import { IncomeChart } from "./incomeChart"
+import { DROP_CATEGORIES } from "@/lib/stats/dropStats"
+import { ITEM_USAGE_CATEGORIES } from "@/lib/stats/itemUsageStats"
 
 export function DropInfo({
     prices,
@@ -94,50 +96,48 @@ function IncomeSummaryTable({
     prices: Record<string, number>
     stats: AllSummaryStats
 }) {
-    const rowMap = Object.values(drops.data).reduce(
-        (acc, xs) => {
-            const count = sum(xs.map((x) => x.count))
-            const value = sum(
-                xs.map(
-                    (x) =>
-                        x.count *
-                        (prices[x.priceKey ?? ""] ?? prices[x.name] ?? 0),
-                ),
-            )
+    const rowMap = Object.values(drops).reduce(
+        (acc, x) => {
+            const count = sum(x.events.count)
+            const value = prices[x.priceKey] ?? 0
 
-            const group = drops.groups.find((grp) => grp.has(xs[0]))
-            if (!group) {
-                return acc
-            }
+            const category = x.category ?? "Other"
 
-            acc[group.label].value.count += count
-            acc[group.label].value.value += value
-            acc[group.label].subValues!.push({
-                label: xs[0].key,
+            acc[category].value.count += count
+            acc[category].value.value += count * value
+            acc[category].subValues!.push({
+                label: x.name,
                 count,
                 value,
             })
 
+            if (x.name === "experience") {
+                acc[category].excludeFromTotal = true
+            }
+
             return acc
         },
         Object.fromEntries(
-            drops.groups.map((g) => [
-                g.label,
-                {
-                    label: g.label,
-                    value: {
-                        count: 0,
-                        value: 0,
+            Object.entries({ ...DROP_CATEGORIES, Other: "Other" }).map(
+                ([k, v]) => [
+                    k,
+                    {
+                        label: v,
+                        value: {
+                            count: 0,
+                            value: 0,
+                        },
+                        subValues: [] as Array<{
+                            label: string
+                            count: number
+                            value: number
+                        }>,
+                        disabled: true,
+                        selectable: true,
+                        excludeFromTotal: false,
                     },
-                    subValues: [] as Array<{
-                        label: string
-                        count: number
-                        value: number
-                    }>,
-                    disabled: true,
-                    selectable: true,
-                },
-            ]),
+                ],
+            ),
         ),
     )
 
@@ -194,45 +194,51 @@ function UsageSummaryTable({
     prices: Record<string, number>
     stats: AllSummaryStats
 }) {
-    const acc: Record<string, UsageTable["rows"][number]> = Object.fromEntries(
-        usage.groups.map((grp) => [
-            grp.label,
-            {
-                label: grp.label,
-                value: {
-                    count: 0,
-                    value: 0,
-                },
-                subValues: [],
-            },
-        ]),
-    )
+    const rowMap = Object.values(usage).reduce(
+        (acc, x) => {
+            const count = sum(x.events.count)
+            const value = prices[x.priceKey] ?? 0
 
-    const rowMap = Object.values(usage.data).reduce((acc, xs) => {
-        const count = sum(xs.map((x) => x.count))
-        const value = sum(xs.map((x) => x.count * (prices[x.key] ?? 0)))
+            const category = x.category ?? "Other"
 
-        const group = usage.groups.find((grp) => grp.has(xs[0].key))
-        if (!group) {
+            acc[category].value.count += count
+            acc[category].value.value += count * value
+            acc[category].subValues!.push({
+                label: x.name,
+                count,
+                value,
+            })
+
             return acc
-        }
-
-        acc[group.label].value.count += count
-        acc[group.label].value.value += value
-        acc[group.label].subValues!.push({
-            label: xs[0].key,
-            count,
-            value,
-        })
-
-        return acc
-    }, acc)
+        },
+        Object.fromEntries(
+            Object.entries({ ...ITEM_USAGE_CATEGORIES, Other: "Other" }).map(
+                ([k, v]) => [
+                    k,
+                    {
+                        label: v,
+                        value: {
+                            count: 0,
+                            value: 0,
+                        },
+                        subValues: [] as Array<{
+                            label: string
+                            count: number
+                            value: number
+                        }>,
+                        disabled: true,
+                        selectable: true,
+                    },
+                ],
+            ),
+        ),
+    )
 
     rowMap["stamina"] = {
         label: "Stamina",
         value: {
             count: staminaUsage,
-            value: (staminaUsage * window.prices["Energy Drink"]) / 10,
+            value: (staminaUsage * prices["Energy Drink"]) / 10,
         },
         subValues: [],
         selectable: false,
@@ -280,7 +286,7 @@ function UsageSummaryTable({
 
 function DropChart({
     prices,
-    stats: { meta, drops, usage },
+    stats: { meta, drops, usage, indexMap },
 }: {
     prices: Record<string, number>
     stats: AllSummaryStats
@@ -296,6 +302,7 @@ function DropChart({
                 sort(Object.entries(meta.roundIndices), (x) =>
                     parseInt(x[0]),
                 ).map((x) => ({ logIdx: x[1], roundIdx: parseInt(x[0]) })),
+                indexMap,
             ).render(),
         )
     }, [])
@@ -319,8 +326,8 @@ function EquipSummary({ stats: { drops } }: { stats: AllSummaryStats }) {
     )
 
     const equips = sort(
-        Object.values(drops.data)
-            .flatMap((grp) => (grp[0].isEquip ? grp : []))
+        Object.values(drops)
+            .filter((x) => x.isEquip)
             .map((eq) => eq.name)
             .filter((name) => patts.some((patt) => patt.test(name))),
         (name) =>

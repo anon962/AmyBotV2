@@ -1,8 +1,7 @@
 import { DataSeries } from "@/lib/charts/dataSeries"
-import { CombatSummary, CombatSummaryEventMap } from "@/lib/stats/combatStats"
+import { CombatSummary } from "@/lib/stats/combatStats"
 import { IndexMap } from "@/lib/stats/indexMap"
 import * as Plot from "@observablehq/plot"
-import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
 import {
     alphabetical,
     groupBy,
@@ -10,9 +9,9 @@ import {
     mapEntries,
     sort,
     sum,
-    ValueOf,
+    zip,
 } from "myutils"
-import { EventSummaryData } from "../eventSummary"
+import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../constants"
 
 interface PointData {
     value: number
@@ -40,16 +39,16 @@ export class HealChart {
             // ["passive", "magic", combat.passiveHeal],
             // ["passive", "spirit", combat.passiveHeal],
         ] as const) {
-            for (const source of [...groupBy(data, (x) => x.key).values()]) {
-                if (source.some((x) => x[key] > 0)) {
-                    const heals = source
-                        .filter((x) => x.health > 0)
-                        .map((x) => ({
-                            value: x.health,
-                            roundIdx: indexMap.l2r(x.logIdx),
+            for (const source of Object.values(data)) {
+                if (source.events[key].some((v) => v > 0)) {
+                    const heals = zip(source.events.logIdx, source.events[key])
+                        .filter(([logIdx, v]) => v > 0)
+                        .map(([logIdx, v]) => ({
+                            value: v,
+                            roundIdx: indexMap.l2r(logIdx),
                         }))
                     if (heals.length > 0) {
-                        toPush[source[0].key] = heals
+                        toPush[source.key] = heals
                     }
                 }
             }
@@ -80,7 +79,9 @@ export class HealChart {
             this.series[key].push(...xs)
         }
 
-        this.sparks = combat.spark.map((cast) => indexMap.l2r(cast.logIdx))
+        this.sparks = combat.spark["Spark of Life"].events.logIdx.map(
+            (logIdx) => indexMap.l2r(logIdx),
+        )
         this.sparks = sort(this.sparks, (x) => x)
     }
 

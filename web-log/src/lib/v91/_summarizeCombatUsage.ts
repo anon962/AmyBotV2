@@ -35,602 +35,613 @@ export function _summarizeCombatUsage(
         cat.flatMap((seq) => seq),
     )
 
-    const passiveAttack: Array<
-        CombatSummaryEventMap["passiveAttack"] & {
-            key: string
-            logIdx: number
-            monster: string
-        }
-    > = []
+    let spell: CombatSummary["spell"] = {}
+    {
+        for (const seq of partition.cast) {
+            const [root, ...effects] = seq
 
-    const spell = partition.cast.flatMap((seq) => {
-        const [root, ...effects] = seq
+            const buffer = new CombatEventBuffer<"spell">(
+                () => ({
+                    logIdx: [],
+                    hitCount: [],
+                    value: [],
+                    miss: [],
+                    kill: [],
+                    crit: [],
+                    partialResist: [],
+                    resist: [],
+                    glance: [],
+                    absorb: [],
+                }),
+                () => ({
+                    hitCount: 0,
+                    value: 0,
+                    miss: 0,
+                    kill: 0,
+                    crit: 0,
+                    partialResist: 0,
+                    resist: 0,
+                    glance: 0,
+                    absorb: 0,
+                }),
+            )
 
-        let hits: Array<{
-            value: number
-            miss: boolean
-            kill: boolean
-            crit: boolean
-            resist: boolean
-            glance: boolean
-            absorb: boolean
-        }> = []
+            let isEnemyPhase = false
+            for (let idx = 0; idx < effects.length; idx += 1) {
+                const { event, logIdx } = effects[idx]
 
-        const pushNewHit = (
-            hit: Partial<(typeof hits)[number]> & {
-                value: number
-                kill: boolean
-            },
-        ) => {
-            hits.push({
-                miss: false,
-                crit: false,
-                resist: false,
-                glance: false,
-                absorb: false,
-                ...hit,
-            })
-        }
+                if (enemyActions.has(event.event_type)) {
+                    isEnemyPhase = true
+                }
 
-        let isEnemyPhase = false
-        let newPassiveAttacks: typeof passiveAttack = []
-        for (let idx = 0; idx < effects.length; idx += 1) {
-            const { event, logIdx } = effects[idx]
+                const kill =
+                    effects[idx + 1]?.event.event_type === "MONSTER_DEATH"
+                        ? 1
+                        : 0
 
-            if (enemyActions.has(event.event_type)) {
-                isEnemyPhase = true
+                switch (event.event_type) {
+                    case "P_HIT":
+                        if (!isEnemyPhase)
+                            buffer.push(root.event.spell, {
+                                value: event.value,
+                                hitCount: 1,
+                                kill,
+                                crit: +(event.multiplier_type === "crit"),
+                                partialResist: +!!event.resist,
+                                glance: +(event.multiplier_type === "glanced"),
+                            })
+                        break
+                    case "P_SPELL_MISS":
+                        if (!isEnemyPhase)
+                            buffer.push(root.event.spell, {
+                                value: 0,
+                                hitCount: 1,
+                                kill,
+                                miss: 1,
+                            })
+                        break
+                    case "P_SPELL_RESIST":
+                        if (!isEnemyPhase)
+                            buffer.push(root.event.spell, {
+                                value: 0,
+                                hitCount: 1,
+                                kill,
+                                resist: 1,
+                            })
+                        break
+                    case "P_ABSORB":
+                        if (!isEnemyPhase)
+                            buffer.push(root.event.spell, {
+                                value: 0,
+                                hitCount: 1,
+                                kill,
+                                absorb: 1,
+                            })
+                        break
+                }
             }
 
-            const kill = effects[idx + 1]?.event.event_type === "MONSTER_DEATH"
+            buffer.flush(spell, root.logIdx)
+        }
+    }
 
-            switch (event.event_type) {
-                case "P_HIT":
-                    if (!isEnemyPhase)
-                        pushNewHit({
-                            value: event.value,
-                            miss: false,
-                            kill,
-                            crit: event.multiplier_type === "crit",
-                            resist: !!event.resist,
-                            glance: event.multiplier_type === "glanced",
-                            absorb: false,
-                        })
-                    break
-                case "P_SPELL_MISS":
-                    if (!isEnemyPhase)
-                        pushNewHit({
-                            value: 0,
-                            miss: true,
-                            kill,
-                            crit: false,
-                            resist: false,
-                            glance: false,
-                            absorb: false,
-                        })
-                    break
-                case "P_SPELL_RESIST":
-                    if (!isEnemyPhase)
-                        pushNewHit({
-                            value: 0,
-                            miss: false,
-                            kill,
-                            crit: false,
-                            resist: true,
-                            glance: false,
-                            absorb: false,
-                        })
-                    break
-                case "P_ABSORB":
-                    if (!isEnemyPhase)
-                        pushNewHit({
-                            value: 0,
-                            miss: false,
-                            kill,
-                            crit: false,
-                            resist: false,
-                            glance: false,
-                            absorb: true,
-                        })
-                    break
+    const heal: CombatSummary["heal"] = {}
+    {
+        const template = () => ({
+            logIdx: [],
+            type: [],
+            health: [],
+            magic: [],
+            spirit: [],
+        })
+        const template2 = () => ({
+            health: 0,
+            magic: 0,
+            spirit: 0,
+        })
+
+        for (const seq of partition.cast) {
+            const [root, ...effects] = seq
+            for (const { event } of effects) {
+                switch (event.event_type) {
+                    case "P_CURE_RESTORE":
+                        pushCombatEvent(
+                            heal,
+                            root.event.spell,
+                            root.logIdx,
+                            {
+                                type: "cast",
+                                health: event.value,
+                                magic: 0,
+                                spirit: 0,
+                            },
+                            template,
+                            template2,
+                        )
+                        break
+                }
             }
         }
 
-        passiveAttack.push(...newPassiveAttacks)
-
-        if (hits.length === 0) {
-            return []
+        for (const seq of partition.item) {
+            const [root, ...effects] = seq
+            for (const { event } of effects) {
+                switch (event.event_type) {
+                    case "P_ITEM_RESTORE":
+                        pushCombatEvent(
+                            heal,
+                            root.event.name,
+                            root.logIdx,
+                            {
+                                type: "item",
+                                health: 0,
+                                magic: 0,
+                                spirit: 0,
+                                [event.type]: event.value,
+                            },
+                            template,
+                            template2,
+                        )
+                        break
+                }
+            }
         }
+    }
 
-        return {
-            logIdx: root.logIdx,
-            key: root.event.spell,
-            hits,
-        }
-    })
+    const passiveHeal: CombatSummary["passiveHeal"] = {}
+    {
+        const template = () => ({
+            logIdx: [],
+            health: [],
+            magic: [],
+            spirit: [],
+        })
+        const template2 = () => ({
+            health: 0,
+            magic: 0,
+            spirit: 0,
+        })
 
-    const healCasts = partition.cast.flatMap((seq) => {
-        const [root, ...effects] = seq
-
-        for (const { event } of effects) {
+        for (const { event, logIdx } of allEvents) {
             switch (event.event_type) {
-                case "P_CURE_RESTORE":
-                    return [
+                case "EFFECT_RESTORE":
+                    pushCombatEvent(
+                        passiveHeal,
+                        event.effect,
+                        logIdx,
                         {
-                            logIdx: root.logIdx,
-                            key: root.event.spell,
-                            type: "cast",
-                            health: event.value,
-                            magic: 0,
-                            spirit: 0,
-                        } as const,
-                    ]
-            }
-        }
-
-        return []
-    })
-    const healItems = partition.item.flatMap((seq) => {
-        const [root, ...effects] = seq
-
-        for (const { event } of effects) {
-            switch (event.event_type) {
-                case "P_ITEM_RESTORE":
-                    return [
-                        {
-                            logIdx: root.logIdx,
-                            key: root.event.name,
-                            type: "item",
                             health: 0,
                             magic: 0,
                             spirit: 0,
                             [event.type]: event.value,
-                        } as const,
-                    ]
-            }
-        }
-
-        return []
-    })
-
-    const passiveHeal = allEvents.flatMap(({ event, logIdx }) => {
-        switch (event.event_type) {
-            case "EFFECT_RESTORE":
-                return [
-                    {
+                        },
+                        template,
+                        template2,
+                    )
+                    break
+                case "RIDDLE_RESTORE":
+                    pushCombatEvent(
+                        passiveHeal,
+                        "Riddlemaster",
                         logIdx,
-                        key: event.effect,
-                        health: 0,
-                        magic: 0,
-                        spirit: 0,
-                        [event.type]: event.value,
-                    },
-                ]
-            case "RIDDLE_RESTORE":
-                return [
-                    {
-                        logIdx,
-                        key: "Riddlemaster",
-                        health: event.hp,
-                        magic: event.mp,
-                        spirit: event.sp,
-                    },
-                ]
-            default:
-                return []
-        }
-    })
-
-    const debuff = partition.cast.flatMap((seq) => {
-        const [root, ...effects] = seq
-
-        if (!(root.event.spell in blamedCasts)) {
-            const firstHit = effects.find(
-                ({ event }) => event.event_type === "P_DEBUFF_HIT",
-            ) as v91.LogPartitionEntry<"P_DEBUFF_HIT">
-            if (firstHit) {
-                blamedCasts.add(root.event.spell)
-                effectBlame[firstHit.event.name] = root.event.spell
+                        {
+                            health: event.hp,
+                            magic: event.mp,
+                            spirit: event.sp,
+                        },
+                        template,
+                        template2,
+                    )
+                    break
+                default:
+                    break
             }
         }
+    }
 
-        let hitCount = 0
-        let partialResistCount = 0
-        let resistCount = 0
-        let missCount = 0
-        for (const { event, logIdx } of effects) {
-            if (enemyActions.has(event.event_type)) {
-                break
+    const debuff: CombatSummary["debuff"] = {}
+    {
+        const template = () => ({
+            logIdx: [],
+            hitCount: [],
+            partialResistCount: [],
+            resistCount: [],
+            missCount: [],
+        })
+        const template2 = () => ({
+            hitCount: 0,
+            partialResistCount: 0,
+            resistCount: 0,
+            missCount: 0,
+        })
+
+        for (const [root, ...effects] of partition.cast) {
+            if (!(root.event.spell in blamedCasts)) {
+                const firstHit = effects.find(
+                    ({ event }) => event.event_type === "P_DEBUFF_HIT",
+                ) as v91.LogPartitionEntry<"P_DEBUFF_HIT">
+                if (firstHit) {
+                    blamedCasts.add(root.event.spell)
+                    effectBlame[firstHit.event.name] = root.event.spell
+                }
             }
 
-            // Ignore damage spells that happen to apply debuff
-            if (event.event_type === "P_HIT") {
-                break
-            }
+            let hitCount = 0
+            let partialResistCount = 0
+            let resistCount = 0
+            let missCount = 0
+            for (const { event, logIdx } of effects) {
+                if (enemyActions.has(event.event_type)) {
+                    break
+                }
 
-            switch (event.event_type) {
-                case "P_DEBUFF_HIT":
-                    // Ignore secondary debuffs like Coalesced Mana
-                    if (root.event.spell !== effectBlame[event.name]) {
+                // Ignore damage spells that happen to apply debuff
+                if (event.event_type === "P_HIT") {
+                    break
+                }
+
+                switch (event.event_type) {
+                    case "P_DEBUFF_HIT":
+                        // Ignore secondary debuffs like Coalesced Mana
+                        if (root.event.spell !== effectBlame[event.name]) {
+                            break
+                        }
+
+                        hitCount += 1
                         break
-                    }
-
-                    hitCount += 1
-                    break
-                case "P_DEBUFF_RESIST":
-                    partialResistCount += 1
-                    break
-                // case "P_DEBUFF_MISS":
-                //     resistCount += 1
-                //     break
-                case "P_SPELL_RESIST":
-                    resistCount += 1
-                    break
-            }
-        }
-
-        if (hitCount + partialResistCount + resistCount + missCount === 0) {
-            return []
-        }
-
-        return {
-            logIdx: root.logIdx,
-            key: root.event.spell,
-            hitCount,
-            missCount,
-            partialResistCount,
-            resistCount,
-        }
-    })
-
-    const buffCasts = partition.cast.flatMap((seq) => {
-        const [root, ...effects] = seq
-
-        for (const { event } of effects) {
-            if (enemyActions.has(event.event_type)) {
-                break
+                    case "P_DEBUFF_RESIST":
+                        partialResistCount += 1
+                        break
+                    // case "P_DEBUFF_MISS":
+                    //     resistCount += 1
+                    //     break
+                    case "P_SPELL_RESIST":
+                        resistCount += 1
+                        break
+                }
             }
 
-            switch (event.event_type) {
-                case "P_BUFF_EFFECT":
-                    if (event.effect === "Channeling") {
-                        continue
-                    }
-
-                    return [
-                        {
-                            logIdx: root.logIdx,
-                            key: root.event.spell,
-                            type: "cast",
-                        } as const,
-                    ]
-            }
-        }
-
-        return []
-    })
-    const buffItems = partition.item.flatMap((seq) => {
-        const [root, ...effects] = seq
-
-        // Dont count elixirs as buffs
-        if (seq.some((ev) => ev.event.event_type === "P_ITEM_RESTORE")) {
-            return []
-        }
-
-        for (const { event } of effects) {
-            if (enemyActions.has(event.event_type)) {
-                break
-            }
-
-            switch (event.event_type) {
-                case "P_BUFF_EFFECT":
-                    return [
-                        {
-                            logIdx: root.logIdx,
-                            key: root.event.name,
-                            type: "item",
-                        } as const,
-                    ]
-            }
-        }
-
-        return []
-    })
-
-    const spark = allEvents.flatMap(({ event, logIdx }) => {
-        switch (event.event_type) {
-            case "SPARK_TRIGGER":
-                return [
-                    {
-                        logIdx,
-                        key: "Spark of Life",
-                    },
-                ]
-            default:
-                return []
-        }
-    })
-
-    const attack = partition.attack.flatMap((seq) => {
-        const [root, ...effects] = seq
-
-        const mobs: Record<
-            string,
-            {
-                kill: boolean
-            }
-        > = {}
-
-        let realRoot = root as any as v91.PartitionEntry<
-            Exclude<(typeof root)["event"]["event_type"], "P_DEBUFF_HIT">
-        >
-        if (root.event.event_type === "P_DEBUFF_HIT") {
-            // @ts-ignore
-            realRoot = effects.find(
-                ({ event }) => event.event_type !== "P_DEBUFF_HIT",
-            )!
-        }
-
-        type PHit = CombatSummaryEventMap["attack"]["primaryHit"]
-        type SHit = CombatSummaryEventMap["attack"]["secondaryHits"][number]
-        const hitTemplate = {
-            type: "Attack",
-            monster: null as string | null,
-            value: 0,
-            kill: false,
-        } as (PHit | SHit) & {
-            monster: null | string
-        }
-        const newHit = (
-            overrides: Partial<typeof hitTemplate>,
-        ): (PHit | SHit) & {
-            monster: null | string
-        } => {
-            const x = {
-                ...hitTemplate,
-                ...overrides,
-            } satisfies PHit | SHit
-
-            if (x.monster && !(x.monster in mobs)) {
-                mobs[x.monster] = { kill: false }
-            }
-
-            // @ts-ignore
-            return x
-        }
-
-        let primaryHit
-        switch (realRoot.event.event_type) {
-            case "P_ATTACK":
-                primaryHit = newHit({
-                    type: "Main Hand",
-                    monster: realRoot.event.monster,
-                    value: realRoot.event.value,
-                    crit: realRoot.event.multiplier_type === "crit",
-                    glance: realRoot.event.multiplier_type === "glance",
-                })
-                break
-            case "P_MELEE_PARRY":
-                primaryHit = newHit({
-                    type: "Main Hand",
-                    monster: realRoot.event.monster,
-                    parry: true,
-                })
-                break
-            case "P_MELEE_MISS":
-                primaryHit = newHit({
-                    type: "Main Hand",
-                    monster: null,
-                    parry: true,
-                })
-                break
-            default:
-                throw new Error()
-        }
-
-        const secondaryHits: Array<
-            SHit & {
-                monster: null | string
-            }
-        > = []
-        for (const { event, logIdx } of effects) {
-            if (logIdx === realRoot.logIdx) {
+            if (hitCount + partialResistCount + resistCount + missCount === 0) {
                 continue
             }
 
-            switch (event.event_type) {
-                // Domino
-                case "P_ATTACK":
-                    secondaryHits.push(
-                        newHit({
-                            type: "Domino Strike",
-                            monster: event.monster,
-                            value: event.value,
-                            crit: event.multiplier_type === "crit",
-                            glance: event.multiplier_type === "glance",
-                        }),
-                    )
-                    break
-                case "P_MELEE_PARRY":
-                    secondaryHits.push(
-                        newHit({
-                            type: "Domino Strike",
-                            monster: event.monster,
-                            parry: true,
-                        }),
-                    )
-                    break
-                case "P_MELEE_MISS":
-                    secondaryHits.push(
-                        newHit({
-                            type: "Domino Strike",
-                            miss: true,
-                        }),
-                    )
-                    break
-                case "P_HIT":
-                    console.error(
-                        "Unexpected P_HIT event when root is a melee attack",
-                    )
-                    break
-                case "P_NAMED_HIT":
-                    secondaryHits.push(
-                        newHit({
-                            type: event.name,
-                            monster: event.monster,
-                            value: event.value,
-                            glance: event.multiplier_type === "glances",
-                            parry: !!event.parry,
-                        }),
-                    )
-                    break
-                case "P_COUNTER":
-                    secondaryHits.push(
-                        newHit({
-                            type: "Counter",
-                            value: event.value,
-                            monster: event.monster,
-                        }),
-                    )
-                    break
-                case "P_OFFHAND":
-                    secondaryHits.push(
-                        newHit({
-                            type: "Offhand",
-                            value: event.value,
-                            monster: event.monster,
-                        }),
-                    )
-                    break
-            }
-        }
-
-        for (const { event } of effects) {
-            if (event.event_type === "MONSTER_DEATH" && event.monster in mobs) {
-                mobs[event.monster].kill = true
-            }
-        }
-        for (const hit of [primaryHit, ...secondaryHits]) {
-            hit.kill = !!mobs[hit.monster ?? ""]?.kill
-        }
-
-        return [
-            {
-                logIdx: root.logIdx,
-                key: "",
-                primaryHit,
-                secondaryHits,
-            },
-        ]
-    })
-
-    const skill = partition.skill.flatMap((seq) => {
-        const [root, ...effects] = seq
-
-        type Hit = CombatSummaryEventMap["skill"]["hits"][number] & {
-            monster: string
-        }
-        const hits: Array<Hit> = []
-
-        let isEnemyPhase = false
-
-        for (let idx = 0; idx < effects.length; idx++) {
-            const kill = effects[idx + 1]?.event.event_type === "MONSTER_DEATH"
-
-            const event = effects[idx].event
-            if (enemyActions.has(event.event_type)) {
-                isEnemyPhase = true
-            }
-
-            switch (event.event_type) {
-                case "P_HIT":
-                    if (!isEnemyPhase)
-                        hits.push({
-                            value: event.value,
-                            monster: event.monster,
-                            crit: event.multiplier_type === "crit",
-                            kill,
-                            absorb: false,
-                        })
-                    break
-                case "P_ABSORB":
-                    if (!isEnemyPhase)
-                        hits.push({
-                            value: 0,
-                            monster: event.monster,
-                            crit: false,
-                            kill,
-                            absorb: true,
-                        })
-                    break
-                case "P_MERCY":
-                    if (!isEnemyPhase)
-                        hits.push({
-                            value: event.value,
-                            monster: event.monster,
-                            crit: false,
-                            kill,
-                            absorb: false,
-                        })
-                    break
-            }
-        }
-
-        return [
-            {
-                logIdx: root.logIdx,
-                key: root.event.name,
-                hits,
-            },
-        ]
-    })
-
-    for (const [key, grp] of Object.entries(partition)) {
-        for (const seq of grp) {
-            const deaths = new Set(
-                seq.flatMap(({ event }) =>
-                    event.event_type === "MONSTER_DEATH" ? [event.monster] : [],
-                ),
+            pushCombatEvent(
+                debuff,
+                root.event.spell,
+                root.logIdx,
+                {
+                    hitCount,
+                    missCount,
+                    partialResistCount,
+                    resistCount,
+                },
+                template,
+                template2,
             )
+        }
+    }
 
-            for (let idx = 0; idx < seq.length; idx++) {
-                const { event, logIdx } = seq[idx]
-                const kill = seq[idx + 1]?.event.event_type === "MONSTER_DEATH"
+    const buff: CombatSummary["buff"] = {}
+    {
+        const template = () => ({
+            logIdx: [],
+            type: [],
+        })
+
+        for (const [root, ...effects] of partition.cast) {
+            for (const { event } of effects) {
+                if (enemyActions.has(event.event_type)) {
+                    break
+                }
 
                 switch (event.event_type) {
-                    case "P_SPIKE_SHIELD":
-                        passiveAttack.push({
-                            key: "Spike Shield",
-                            logIdx,
-                            damage: event.value,
-                            kill: deaths.has(event.monster),
-                            monster: event.monster,
-                        })
-                        break
-                    case "P_NAMED_HIT_2":
-                        passiveAttack.push({
-                            key: event.name,
-                            logIdx,
-                            damage: event.value,
-                            kill,
-                            monster: event.monster,
-                        })
-                        break
-                    case "P_EXPLOSION":
-                        let monster = ""
-                        let prevEffect = seq[idx - 1]
-                        if (prevEffect?.event.event_type === "P_HIT") {
-                            monster = prevEffect.event.monster
+                    case "P_BUFF_EFFECT":
+                        if (event.effect === "Channeling") {
+                            continue
                         }
+                        pushCombatEvent(
+                            buff,
+                            root.event.spell,
+                            root.logIdx,
+                            {
+                                type: "cast",
+                            },
+                            template,
+                            () => ({}),
+                        )
+                        break
+                }
+            }
+        }
 
-                        passiveAttack.push({
-                            key: `${event.explosion} (explosion)`,
-                            logIdx,
-                            damage: event.value,
+        for (const [root, ...effects] of partition.item) {
+            // Dont count elixirs as buffs
+            if (
+                effects.some((ev) => ev.event.event_type === "P_ITEM_RESTORE")
+            ) {
+                continue
+            }
+
+            for (const { event } of effects) {
+                if (enemyActions.has(event.event_type)) {
+                    break
+                }
+
+                switch (event.event_type) {
+                    case "P_BUFF_EFFECT":
+                        pushCombatEvent(
+                            buff,
+                            root.event.name,
+                            root.logIdx,
+                            {
+                                type: "item",
+                            },
+                            template,
+                            () => ({}),
+                        )
+                        break
+                }
+            }
+        }
+    }
+
+    const spark: CombatSummary["spark"] = {}
+    {
+        for (const { event, logIdx } of allEvents) {
+            if (event.event_type === "SPARK_TRIGGER") {
+                spark["Spark of Life"] ??= {
+                    key: "Spark of Life",
+                    events: {
+                        logIdx: [],
+                    },
+                }
+                spark["Spark of Life"].events.logIdx.push(logIdx)
+            }
+        }
+    }
+
+    const attack: CombatSummary["attack"] = {}
+    {
+        for (const [root, ...effects] of partition.attack) {
+            const buffer = new CombatEventBuffer<"attack">(
+                () => ({
+                    logIdx: [],
+                    hitCount: [],
+                    value: [],
+                    kill: [],
+                    crit: [],
+                    miss: [],
+                    partialParry: [],
+                    parry: [],
+                    glance: [],
+                }),
+                () => ({
+                    value: 0,
+                    hitCount: 0,
+                    kill: 0,
+                    crit: 0,
+                    miss: 0,
+                    partialParry: 0,
+                    parry: 0,
+                    glance: 0,
+                }),
+            )
+
+            let realRoot = root as any as v91.PartitionEntry<
+                Exclude<(typeof root)["event"]["event_type"], "P_DEBUFF_HIT">
+            >
+            let realRootIdx = -1
+            if (root.event.event_type === "P_DEBUFF_HIT") {
+                realRootIdx = effects.findIndex(
+                    ({ event }) => event.event_type !== "P_DEBUFF_HIT",
+                )
+                // @ts-ignore
+                realRoot = effects[realRootIdx]
+            }
+
+            const kill = +(
+                effects[realRootIdx + 1]?.event.event_type === "MONSTER_DEATH"
+            )
+            switch (realRoot.event.event_type) {
+                case "P_ATTACK":
+                    buffer.push("Main Hand", {
+                        value: realRoot.event.value,
+                        hitCount: 1,
+                        kill,
+                        crit: +(realRoot.event.multiplier_type === "crit"),
+                        glance: +(realRoot.event.multiplier_type === "glance"),
+                        partialParry: +!!realRoot.event.parry,
+                    })
+                    break
+                case "P_MELEE_PARRY":
+                    buffer.push("Main Hand", {
+                        hitCount: 1,
+                        parry: 1,
+                    })
+                    break
+                case "P_MELEE_MISS":
+                    buffer.push("Main Hand", {
+                        hitCount: 1,
+                        parry: 1,
+                    })
+                    break
+                default:
+                    throw new Error()
+            }
+
+            for (let idx = realRootIdx + 2; idx < effects.length; idx++) {
+                const { event } = effects[idx]
+
+                const kill = +(
+                    effects[idx + 1]?.event.event_type === "MONSTER_DEATH"
+                )
+
+                switch (event.event_type) {
+                    // Domino
+                    case "P_ATTACK":
+                        buffer.push("Domino Strike", {
+                            value: event.value,
+                            hitCount: 1,
                             kill,
-                            monster: monster,
+                            crit: +(event.multiplier_type === "crit"),
+                            glance: +(event.multiplier_type === "glance"),
+                        })
+                        break
+                    case "P_MELEE_PARRY":
+                        buffer.push("Domino Strike", {
+                            hitCount: 1,
+                            parry: 1,
+                        })
+                        break
+                    case "P_MELEE_MISS":
+                        buffer.push("Domino Strike", {
+                            hitCount: 1,
+                            miss: 1,
+                        })
+                        break
+                    case "P_HIT":
+                        console.error(
+                            "Unexpected P_HIT event when root is a melee attack",
+                        )
+                        break
+                    case "P_NAMED_HIT":
+                        buffer.push(event.name, {
+                            value: event.value,
+                            hitCount: 1,
+                            kill,
+                            glance: +(event.multiplier_type === "glances"),
+                            partialParry: +!!event.parry,
+                        })
+                        break
+                    case "P_COUNTER":
+                        buffer.push("Counter", {
+                            value: event.value,
+                            hitCount: 1,
+                            kill,
+                        })
+                        break
+                    case "P_OFFHAND":
+                        buffer.push("Offhand", {
+                            value: event.value,
+                            hitCount: 1,
+                            kill,
                         })
                         break
                 }
+            }
+
+            buffer.flush(attack, realRoot.logIdx)
+        }
+    }
+
+    const skill: CombatSummary["skill"] = {}
+    {
+        for (const [root, ...effects] of partition.skill) {
+            const buffer = new CombatEventBuffer(
+                () => ({
+                    logIdx: [],
+                    hitCount: [],
+                    value: [],
+                    kill: [],
+                    crit: [],
+                    absorb: [],
+                }),
+                () => ({
+                    hitCount: 0,
+                    value: 0,
+                    kill: 0,
+                    crit: 0,
+                    absorb: 0,
+                }),
+            )
+
+            let isEnemyPhase = false
+            for (let idx = 0; idx < effects.length; idx++) {
+                const kill =
+                    effects[idx + 1]?.event.event_type === "MONSTER_DEATH"
+
+                const event = effects[idx].event
+                if (enemyActions.has(event.event_type)) {
+                    isEnemyPhase = true
+                }
+
+                switch (event.event_type) {
+                    case "P_HIT":
+                        if (!isEnemyPhase)
+                            buffer.push(root.event.name, {
+                                value: event.value,
+                                hitCount: 1,
+                                kill,
+                                crit: +(event.multiplier_type === "crit"),
+                            })
+                        break
+                    case "P_ABSORB":
+                        if (!isEnemyPhase)
+                            buffer.push(root.event.name, {
+                                hitCount: 1,
+                                kill,
+                                absorb: 1,
+                            })
+                        break
+                    case "P_MERCY":
+                        if (!isEnemyPhase)
+                            buffer.push(root.event.name, {
+                                value: event.value,
+                                hitCount: 1,
+                                kill,
+                            })
+                        break
+                }
+            }
+        }
+    }
+
+    const passiveAttack: CombatSummary["passiveAttack"] = {}
+    {
+        for (const [key, grp] of Object.entries(partition)) {
+            for (const seq of grp) {
+                const buffer = new CombatEventBuffer(
+                    () => ({
+                        logIdx: [],
+                        damage: [],
+                        kill: [],
+                    }),
+                    () => ({
+                        damage: 0,
+                        kill: 0,
+                    }),
+                )
+
+                for (let idx = 0; idx < seq.length; idx++) {
+                    const { event, logIdx } = seq[idx]
+                    const kill =
+                        seq[idx + 1]?.event.event_type === "MONSTER_DEATH"
+                            ? 1
+                            : 0
+
+                    switch (event.event_type) {
+                        case "P_SPIKE_SHIELD":
+                            buffer.push("Spike Shield", {
+                                damage: event.value,
+                                kill,
+                            })
+                            break
+                        case "P_NAMED_HIT_2":
+                            buffer.push(event.name, {
+                                damage: event.value,
+                                kill,
+                            })
+                            break
+                        case "P_EXPLOSION":
+                            buffer.push(`${event.explosion} (explosion)`, {
+                                damage: event.value,
+                                kill,
+                            })
+                            break
+                    }
+                }
+
+                buffer.flush(passiveAttack, seq[0].logIdx)
             }
         }
     }
@@ -685,16 +696,21 @@ export function _summarizeCombatUsage(
         }
     }
 
-    const riddlemaster = partition.start.flatMap((seq) =>
-        seq.some(({ event }) => event.event_type === "RIDDLE_MASTER")
-            ? [
-                  {
-                      logIdx: seq[0].logIdx,
-                      key: "Ponies" as const,
-                  },
-              ]
-            : [],
-    )
+    const riddlemaster: CombatSummary["riddlemaster"] = {
+        Ponies: {
+            key: "Ponies",
+            events: {
+                logIdx: [],
+            },
+        },
+    }
+    {
+        for (const seq of partition.start) {
+            if (seq.some(({ event }) => event.event_type === "RIDDLE_MASTER")) {
+                riddlemaster["Ponies"].events.logIdx.push(seq[0].logIdx)
+            }
+        }
+    }
 
     const damageTaken: CombatSummary["damageTaken"] = {}
     {
@@ -874,9 +890,9 @@ export function _summarizeCombatUsage(
         spell,
         skill,
         attack,
-        buff: [...buffCasts, ...buffItems],
+        buff,
         debuff,
-        heal: [...healCasts, ...healItems],
+        heal,
         passiveHeal,
         spark,
         passiveAttack,
@@ -884,5 +900,59 @@ export function _summarizeCombatUsage(
         hasDupeError,
         damageTaken,
         critMults,
+    }
+}
+
+function pushCombatEvent<T extends keyof CombatSummaryEventMap>(
+    acc: CombatSummary[T],
+    id: string,
+    logIdx: number,
+    x: CombatSummaryEventMap[T],
+    template: () => CombatSummary[T][string]["events"],
+    template2: () => CombatSummaryEventMap[T],
+) {
+    acc[id] ??= {
+        key: id,
+        events: template(),
+    }
+
+    x = {
+        ...template2(),
+        ...x,
+        logIdx,
+    }
+
+    // @ts-ignore
+    const keys: Array<keyof CombatSummaryEventMap[T]> = Object.keys(
+        acc[id].events,
+    )
+    for (const k of keys) {
+        // @ts-ignore
+        acc[id].events[k].push(x[k])
+    }
+}
+
+class CombatEventBuffer<T extends keyof CombatSummaryEventMap> {
+    data: Record<string, CombatSummaryEventMap[T]> = {}
+
+    constructor(
+        public template: () => CombatSummary[T][string]["events"],
+        public template2: () => CombatSummaryEventMap[T],
+    ) {}
+
+    push(id: string, x: Partial<CombatSummaryEventMap[T]>) {
+        this.data[id] ??= this.template2()
+        for (const k of Object.keys(x)) {
+            // @ts-ignore
+            this.data[id][k] += x[k]
+        }
+    }
+
+    flush(acc: CombatSummary[T], logIdx: number) {
+        for (const [id, x] of Object.entries(this.data)) {
+            pushCombatEvent(acc, id, logIdx, x, this.template, this.template2)
+        }
+
+        this.data = {}
     }
 }

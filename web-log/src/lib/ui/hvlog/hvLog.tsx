@@ -1,34 +1,34 @@
-import { CompleteLog } from "@/lib/logDb/schema"
-import { summarizeFinances } from "@/lib/stats/dropStats"
+import { humanizeBattleType } from "@/lib/stats/metaStats"
 import "@/lib/ui/global.css"
+import { useAsync } from "@/lib/utils/miscUtils"
 import { RootComponent } from "@/lib/utils/userscriptUtils"
-import { v91 } from "@/lib/v91/v91"
 import { StrictMode } from "react"
 import { LogDetailsPane } from "./logDetailsPane"
+import { LOG_SOURCE } from "./logList/logSource"
+import { v91 } from "@/lib/v91/v91"
+import { summarizeFinances } from "@/lib/stats/dropStats"
 import { IndexMap } from "@/lib/stats/indexMap"
-import { humanizeBattleType } from "@/lib/stats/metaStats"
-import { AllSummaryStats } from "@/lib/summary"
 
-// @fixme: insufficient spirit
-// @fixme: damage taken
-//    enemy cast rate
 // @fixme: log list
 //    filter
 //    pagination
 //    search
 // @todo: mob leaderboard
 //    appearance (per million)
-//    survival rate
+//    survival rate (avg 1.34)
 //    damage
 //    cast rate
 //    attack rate
+//    trainer table vs mob table (searchable)
 // @fixme: item world
+// @fixme: monsters killed
+// @fixme: income per round
 
-// @todo: income per round
-// @todo: spell availability
 // @todo: per round / avgs (config?)
 // @todo: effect blame
-// @todo: monsters killed
+// @todo: chart utils
+// @todo: consistent chart colors
+// @todo: profit history
 
 export const HvLog: RootComponent = ({}) => {
     return (
@@ -39,34 +39,32 @@ export const HvLog: RootComponent = ({}) => {
 }
 
 function HvLogInner() {
-    const log: CompleteLog<any> = {
-        id: "",
-        meta: {
-            start: "",
-            lastUpdate: "",
-            version: 0,
-            world: "persistent",
-        },
-        compressed: false,
-        entries: window.apiLog.parsed.events,
-    }
+    const apiData = window.HV_LOG.apiData!
 
-    const prices = window.prices
+    const srcData = useAsync(async () => {
+        const log = await LOG_SOURCE.fetchLog(apiData.log.id)
+        const stats = await LOG_SOURCE.fetchStats(apiData.log.id)
+        const s = v91.summarize(log)
+        // const stats = {
+        //     ...s,
+        //     finances: summarizeFinances(
+        //         s.meta,
+        //         s.drops,
+        //         s.usage,
+        //         apiData.prices,
+        //     ),
+        //     indexMap: new IndexMap(
+        //         s.meta.turnIndices,
+        //         s.meta.roundIndices,
+        //         s.meta.eventCount,
+        //     ),
+        // }
+        return { log, stats }
+    }, null)
 
-    const s = v91.summarize(log)
-    const stats: AllSummaryStats = {
-        ...s,
-        finances: summarizeFinances(s.meta, s.drops, s.usage, prices),
-        indexMap: new IndexMap(
-            s.meta.turnIndices,
-            s.meta.roundIndices,
-            s.meta.eventCount,
-        ),
-    }
-
-    const d = new Date(window.apiLog.created_at)
+    const d = new Date(apiData.log.created_at)
     const zfill = (x: number, n = 2) => x.toString().padStart(n, "0")
-    const title = `${humanizeBattleType(s.meta!)} - ${window.apiLog.name || "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
+    const title = `${humanizeBattleType(apiData.log.parsed.meta!.battleType, apiData.log.parsed.meta!.round?.end ?? null)} - ${apiData.log.name || "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
 
     return (
         <div className="w-full h-full flex flex-col overflow-hidden gap-4 p-4 pb-8">
@@ -82,9 +80,9 @@ function HvLogInner() {
 
             <div className="w-full max-w-[60rem] h-full mx-auto">
                 <LogDetailsPane
-                    log={log}
-                    prices={window.prices}
-                    stats={stats}
+                    log={srcData.data?.log ?? null}
+                    prices={apiData.prices}
+                    stats={srcData.data?.stats ?? null}
                 />
             </div>
         </div>

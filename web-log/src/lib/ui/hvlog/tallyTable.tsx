@@ -34,6 +34,7 @@ export interface TallyTableRow<TItem = any, TSubItem = any> {
     subValues?: TSubItem[]
     selectable?: boolean
     disabled?: boolean
+    excludeFromTotal?: boolean
 }
 
 export interface TallyTableSubColumn<
@@ -124,6 +125,10 @@ export function TallyTable({
             let valueStr
             if (col.format) {
                 valueStr = col.format?.(value, row.value)
+            } else if (value >= 1_000_000_000) {
+                valueStr = (value / 1_000_000_000).toFixed(1) + "b"
+            } else if (value >= 1_000_000) {
+                valueStr = (value / 1_000_000).toFixed(1) + "m"
             } else if (value >= 1000) {
                 valueStr = formatNumber(value)
             } else {
@@ -163,8 +168,10 @@ export function TallyTable({
                 }),
             )
 
-            for (const [colIdx, col] of enumerate(columns)) {
-                acc.totals[colIdx] += col.get(row.value)
+            if (!row.excludeFromTotal) {
+                for (const [colIdx, col] of enumerate(columns)) {
+                    acc.totals[colIdx] += col.get(row.value)
+                }
             }
 
             return acc
@@ -175,6 +182,7 @@ export function TallyTable({
         },
     )
 
+    // @todo: to util function + more config options
     // Column totals
     let totalRow: ReactElement | null = null
     if (!hideTotal) {
@@ -182,6 +190,10 @@ export function TallyTable({
             let label
             if (columns[idx].formatTotal) {
                 label = columns[idx].formatTotal(x)
+            } else if (x >= 1_000_000_000) {
+                label = (x / 1_000_000_000).toFixed(1) + "b"
+            } else if (x >= 1_000_000) {
+                label = (x / 1_000_000).toFixed(1) + "m"
             } else if (x >= 1000) {
                 label = formatNumber(x)
             } else if (x < 1) {

@@ -409,11 +409,17 @@ const PARSERS = {
             monster: t("string").optional()
         }
     ),
-    SKILL_ERROR: new EventParser(
-        "SKILL_ERROR",
+    SKILL_FAIL: new EventParser(
+        "SKILL_FAIL",
         `Insufficient overcharge to use ${Words("skill")}.`,
         {
             skill: t("string")
+        }
+    ),
+    STANCE_FAIL: new EventParser(
+        "STANCE_FAIL",
+        `Insufficient overcharge or spirit for Spirit Stance.`,
+        {
         }
     ),
     // Info

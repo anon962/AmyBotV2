@@ -2,45 +2,90 @@ import { sum } from "myutils"
 import { CompleteLog } from "../logDb/schema"
 import { BaseHvEvent } from "../eventParser"
 import { MetaSummary } from "./metaStats"
-import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
 import { enumerate } from "myutils"
 import { ItemUsageSummary } from "./itemUsageStats"
 
-type DropEvent = {
+export const DROP_CATEGORIES = {
+    Artifacts: "Artifacts",
+    Consumables: "Consumables",
+    Credits: "Credits",
+    Materials: "Materials",
+    Shards: "Shards",
+    Trophies: "Trophies",
+    Crystals: "Crystals",
+    Figurine: "Figurine",
+    Equips: "Equips",
+} as const
+type DropCategory = keyof typeof DROP_CATEGORIES
+
+type DropInfo = {
+    key: string
     name: string
-    priceKey?: string
-    count: number
+    priceKey: string
     isEquip: boolean
 }
-export type DropSummary = EventSummary<
-    DropEvent,
-    Array<{
-        label: string
-        has: (x: DropEvent) => boolean
-    }>
+export type DropSummary = Record<
+    string,
+    DropInfo & {
+        category: DropCategory | null
+        events: {
+            logIdx: number[]
+            count: number[]
+        }
+    }
 >
 
 // Classify drops
 export function summarizeItemDrops<T extends BaseHvEvent>(
     log: CompleteLog<T>,
-    count: (ev: T) => Array<Omit<DropEvent, "value">>,
-    categories: Array<{
-        name: string
-        items: Set<string> | ((x: DropEvent) => boolean)
+    count: (ev: T) => Array<{
+        key: string
+        name?: string
+        priceKey?: string
+        count: number
+        isEquip?: boolean
     }>,
-    miscGroupName: string,
+    groups: Record<DropCategory, Set<string> | ((info: DropInfo) => boolean)>,
 ): DropSummary {
-    const drops = extractDrops(log, count)
+    const summary: DropSummary = {}
 
-    const summary: DropSummary = {
-        data: drops,
-        groups: categories.map(({ name, items }) => ({
-            label: name,
-            has: (x) => (items instanceof Set ? items.has(x.name) : items(x)),
-        })),
-        miscGroup: {
-            label: miscGroupName,
-        },
+    for (const [logIdx, entry] of enumerate(log.entries)) {
+        if (entry.type !== "event") {
+            continue
+        }
+
+        const ev = entry.event
+        const countResult = count(ev)
+        if (!countResult) {
+            continue
+        }
+
+        for (const x of countResult) {
+            if (!(x.key in summary)) {
+                summary[x.key] = {
+                    key: x.key,
+                    name: x.name ?? x.key,
+                    priceKey: x.priceKey ?? x.key,
+                    isEquip: x.isEquip ?? false,
+                    category: null,
+                    events: {
+                        logIdx: [],
+                        count: [],
+                    },
+                }
+                const info = summary[x.key]
+
+                summary[x.key].category =
+                    ((Object.entries(groups).find(([grpKey, cond]) =>
+                        cond instanceof Set ? cond.has(info.name) : cond(info),
+                    )?.[0] as DropCategory) ||
+                        undefined) ??
+                    null
+            }
+
+            summary[x.key].events.logIdx.push(logIdx)
+            summary[x.key].events.count.push(x.count)
+        }
     }
 
     return summary
@@ -60,56 +105,18 @@ export function summarizeFinances(
     }
 
     const income = sum(
-        Object.values(drops.data)
-            .flatMap((xs) => xs)
-            .map(
-                (x) =>
-                    x.count * (prices[x.priceKey ?? ""] ?? prices[x.name] ?? 0),
-            ),
+        Object.values(drops).map(
+            ({ priceKey, events }) => prices[priceKey] * sum(events.count),
+        ),
     )
 
-    const expenses =
-        sum(
-            Object.values(usage.data)
-                .flatMap((xs) => xs)
-                .map((x) => x.count * (prices[x.key] ?? 0)),
-        ) +
-        (staminaUsage * prices["Energy Drink"]) / 10
+    const expenses = sum(
+        Object.values(usage).map(
+            ({ priceKey, events }) => prices[priceKey] * sum(events.count),
+        ),
+    )
 
     const profit = income - expenses
 
     return { income, expenses, profit }
-}
-
-function extractDrops<T extends BaseHvEvent>(
-    log: CompleteLog<T>,
-    count: (ev: T) => Array<Omit<DropEvent, "value">>,
-) {
-    const drops: Record<string, Array<EventSummaryData<DropEvent>>> = {}
-
-    for (const [idx, entry] of enumerate(log.entries)) {
-        if (entry.type !== "event") {
-            continue
-        }
-
-        const ev = entry.event
-        const countResult = count(ev)
-        if (!countResult) {
-            continue
-        }
-
-        for (const { name, count, isEquip, priceKey } of countResult) {
-            drops[name] = drops[name] ?? []
-            drops[name].push({
-                key: name,
-                priceKey,
-                name,
-                count: count,
-                logIdx: idx,
-                isEquip,
-            })
-        }
-    }
-
-    return drops
 }

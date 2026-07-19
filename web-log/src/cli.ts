@@ -108,7 +108,6 @@ async function _summarizeLog(opts: {
             version: 0,
             world: "persistent",
         },
-        compressed: false,
         entries: opts.entries,
     }
 

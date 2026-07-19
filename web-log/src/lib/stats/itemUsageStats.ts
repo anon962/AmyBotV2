@@ -1,37 +1,50 @@
 import { CompleteLog } from "../logDb/schema"
 import { BaseHvEvent } from "../eventParser"
-import { EventSummary, EventSummaryData } from "../ui/hvlog/eventSummary"
 import { enumerate } from "myutils"
+
+export const ITEM_USAGE_CATEGORIES = {
+    "Gum & Vase": "Gum & Vase",
+    Scrolls: "Scrolls",
+    "Health Items": "Health Items",
+    "Mana Items": "Mana Items",
+    "Spirit Items": "Spirit Items",
+    "Last Elixir": "Last Elixir",
+} as const
+type ItemUsageCategory = keyof typeof ITEM_USAGE_CATEGORIES
+
+export type ItemUsageInfo = {
+    key: string
+    name: string
+    priceKey: string
+}
+
+export type ItemUsageSummary = Record<
+    string,
+    ItemUsageInfo & {
+        category: ItemUsageCategory | null
+        events: {
+            logIdx: number[]
+            count: number[]
+        }
+    }
+>
 
 export function summarizeItemUsage<T extends BaseHvEvent>(
     log: CompleteLog<T>,
-    count: (ev: T) => null | { name: string; count: number },
-    categories: Array<{
-        name: string
-        items: Set<string>
+    count: (ev: T) => Array<{
+        key: string
+        name?: string
+        priceKey?: string
+        count: number
     }>,
+    groups: Record<
+        ItemUsageCategory,
+        Set<string> | ((info: ItemUsageInfo) => boolean)
+    >,
 ): ItemUsageSummary {
-    const usage = extractItemUsage(log, count)
+    const summary: ItemUsageSummary = {}
 
-    const summary: ItemUsageSummary = {
-        data: usage,
-        groups: categories.map(({ name, items }) => ({
-            label: name,
-            has: (key) => items.has(key as any),
-        })),
-        miscGroup: null,
-    }
-
-    return summary
-}
-
-function extractItemUsage<T extends BaseHvEvent>(
-    log: CompleteLog<T>,
-    count: (ev: T) => null | { name: string; count: number },
-) {
-    let usage: Record<string, Array<EventSummaryData<ItemUsageEvent>>> = {}
-
-    for (const [idx, entry] of enumerate(log.entries)) {
+    for (const [logIdx, entry] of enumerate(log.entries)) {
         if (entry.type !== "event") {
             continue
         }
@@ -42,25 +55,32 @@ function extractItemUsage<T extends BaseHvEvent>(
             continue
         }
 
-        usage[countResult.name] = usage[countResult.name] ?? []
-        usage[countResult.name].push({
-            key: countResult.name,
-            count: countResult.count,
-            logIdx: idx,
-        })
+        for (const x of countResult) {
+            if (!(x.key in summary)) {
+                summary[x.key] = {
+                    key: x.key,
+                    name: x.name ?? x.key,
+                    priceKey: x.priceKey ?? x.key,
+                    category: null,
+                    events: {
+                        logIdx: [],
+                        count: [],
+                    },
+                }
+                const info = summary[x.key]
+
+                summary[x.key].category =
+                    ((Object.entries(groups).find(([grpKey, cond]) =>
+                        cond instanceof Set ? cond.has(info.name) : cond(info),
+                    )?.[0] as ItemUsageCategory) ||
+                        undefined) ??
+                    null
+            }
+
+            summary[x.key].events.logIdx.push(logIdx)
+            summary[x.key].events.count.push(x.count)
+        }
     }
 
-    return usage
+    return summary
 }
-
-export type ItemUsageEvent = {
-    count: number
-}
-
-export type ItemUsageSummary = EventSummary<
-    ItemUsageEvent,
-    Array<{
-        label: string
-        has: (key: string) => boolean
-    }>
->

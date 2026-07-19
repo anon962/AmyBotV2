@@ -52,6 +52,7 @@ GZipWrapper.endpoints = [
     "/export/sqlite",
     "/export/json",
     re.compile("/battle_logs/.+"),
+    re.compile("/logs/.*.js"),
 ]
 
 # Order matters, topmost are called first

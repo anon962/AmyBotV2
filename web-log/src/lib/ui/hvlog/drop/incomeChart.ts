@@ -1,19 +1,21 @@
 import { DataSeries } from "@/lib/charts/dataSeries"
-import { DropSummary } from "@/lib/stats/dropStats"
+import { DROP_CATEGORIES, DropSummary } from "@/lib/stats/dropStats"
 import { ItemUsageSummary } from "@/lib/stats/itemUsageStats"
-import { findNext, formatNumber } from "@/lib/utils/miscUtils"
+import { formatNumber } from "@/lib/utils/miscUtils"
 import * as Plot from "@observablehq/plot"
 import { TAILWIND_COLORS, TAILWIND_SHADES } from "../../../ui/constants"
-import { EventSummaryData } from "../eventSummary"
 import {
     alphabeticalBy,
+    findNext,
     groupBy,
     last,
     mapEntries,
     range,
     sort,
     sum,
+    zip,
 } from "myutils"
+import { IndexMap } from "@/lib/stats/indexMap"
 
 type Series = DataSeries<{
     value: number
@@ -33,35 +35,27 @@ export class IncomeChart {
         public usageSummary: ItemUsageSummary,
         public isGrindfest: boolean,
         public roundIdxs: Array<{ logIdx: number; roundIdx: number }>,
+        public indexMap: IndexMap,
     ) {
         let toPush: Record<
             string,
             Array<{ roundIdx: number; value: number }>
         > = {}
-        for (const group of dropSummary.groups) {
-            toPush[group.label] = []
+        for (const cat of Object.keys(DROP_CATEGORIES)) {
+            toPush[cat] = []
         }
-        if (dropSummary.miscGroup) {
-            toPush[dropSummary.miscGroup.label] = []
-        }
+        toPush["Other"] = []
 
-        for (const [key, entries] of Object.entries(dropSummary.data)) {
-            for (const entry of entries) {
-                let didPush = false
-                for (const group of dropSummary.groups) {
-                    if (group.has(entry)) {
-                        toPush[group.label].push(summaryToPoint(entry))
-                        didPush = true
-                        break
-                    }
-                }
-
-                if (!didPush && dropSummary.miscGroup) {
-                    toPush[dropSummary.miscGroup.label].push(
-                        summaryToPoint(entry),
-                    )
-                }
-            }
+        for (const x of Object.values(dropSummary)) {
+            const category = x.category ?? "Other"
+            toPush[category].push(
+                ...zip(x.events.logIdx, x.events.count).map(
+                    ([logIdx, count]) => ({
+                        roundIdx: this.indexMap.l2r(logIdx),
+                        value: count * (this.prices[x.priceKey] ?? 0),
+                    }),
+                ),
+            )
         }
 
         this.endRound = Math.max(
@@ -101,9 +95,18 @@ export class IncomeChart {
         //     ...Object.values(toPush).flatMap((xs) => xs)
         // )
 
-        const usageExpenses = Object.values(usageSummary.data)
-            .flatMap((xs) => xs)
-            .map((x) => summaryToPoint(x))
+        const usageExpenses = []
+        for (const x of Object.values(usageSummary)) {
+            const category = x.category ?? "Other"
+            usageExpenses.push(
+                ...zip(x.events.logIdx, x.events.count).map(
+                    ([logIdx, count]) => ({
+                        roundIdx: this.indexMap.l2r(logIdx),
+                        value: count * (this.prices[x.priceKey] ?? 0),
+                    }),
+                ),
+            )
+        }
 
         const entryCost = this.isGrindfest
             ? this.prices["Energy Drink"] / 10
@@ -114,22 +117,6 @@ export class IncomeChart {
             roundIdx: idx,
         }))
         this.expenses = newSeries().push(...usageExpenses, ...staminaExpenses)
-
-        function summaryToPoint(
-            entry: (DropSummary | ItemUsageSummary)["data"][string][number],
-        ) {
-            const [result] = findNext(
-                roundIdxs,
-                (x) => x.logIdx <= entry.logIdx,
-                {
-                    start: roundIdxs.length - 1,
-                    reverse: true,
-                },
-            )
-            const roundIdx = result?.roundIdx ?? 1
-
-            return { roundIdx, value: entry.count * (prices[entry.key] ?? 0) }
-        }
     }
 
     public render() {

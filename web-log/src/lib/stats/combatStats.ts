@@ -1,26 +1,26 @@
-import { groupBy, sort } from "myutils"
-import { EventSummaryData } from "../ui/hvlog/eventSummary"
+import { sort } from "myutils"
 
 export function summarizeStyle(
-    spell: EventSummaryData<SpellEvent>[],
-    attack: EventSummaryData<AttackEvent>[],
-    skill: EventSummaryData<SkillEvent>[],
+    spell: CombatSummary["spell"],
+    attack: CombatSummary["attack"],
+    skill: CombatSummary["skill"],
 ): {
     primary: FightingStyle
     secondary: FightingStyle | null
     isImperil: boolean
     name: string
 } {
-    const spellsByName = groupBy(spell, (s) => s.key)
-    const skillsByName = groupBy(skill, (s) => s.key)
-
     const spellsSorted = sort(
-        [...spellsByName.entries()].map((kv) => [kv[0], kv[1].length] as const),
+        Object.entries(spell).map(
+            (kv) => [kv[0], kv[1].events.logIdx.length] as const,
+        ),
         (kv) => kv[1],
         true,
     )
     const skillsSorted = sort(
-        [...skillsByName.entries()].map((kv) => [kv[0], kv[1].length] as const),
+        Object.entries(skill).map(
+            (kv) => [kv[0], kv[1].events.logIdx.length] as const,
+        ),
         (kv) => kv[1],
         true,
     )
@@ -37,7 +37,7 @@ export function summarizeStyle(
     }
 
     let meleeStyle = null
-    let meleeStyleWeight = attack.length
+    let meleeStyleWeight = attack["Attack"]?.events.logIdx.length ?? 0
     for (const [skill, weight] of skillsSorted) {
         const style = MELEE_STYLES.find((x) => x.skills.has(skill))
         if (style) {
@@ -65,7 +65,7 @@ export function summarizeStyle(
               ] as const)
 
     const isImperil =
-        (spellsByName.get("Imperil")?.length ?? 0) >= mageStyleWeight / 4
+        (spell["Imperil"]?.events.logIdx.length ?? 0) >= mageStyleWeight / 4
 
     const result = {
         name: "",
@@ -103,8 +103,16 @@ export function summarizeStyle(
 }
 
 export type CombatSummary = {
-    [K in keyof CombatSummaryEventMap]: Array<
-        EventSummaryData<CombatSummaryEventMap[K]>
+    [K in keyof CombatSummaryEventMap]: Record<
+        string,
+        {
+            key: string
+            events: {
+                [K2 in keyof CombatSummaryEventMap[K]]: Array<
+                    CombatSummaryEventMap[K][K2]
+                >
+            } & { logIdx: number[] }
+        }
     >
 } & {
     style: (
@@ -158,75 +166,57 @@ export type CombatSummaryEventMap = {
 }
 
 type SpellEvent = {
-    key: string
-    hits: Array<{
-        value: number
-        miss: boolean
-        kill: boolean
-        crit: boolean
-        resist: boolean
-        glance: boolean
-        absorb: boolean
-    }>
+    hitCount: number
+    value: number
+    miss: number
+    kill: number
+    crit: number
+    partialResist: number
+    resist: number
+    glance: number
+    absorb: number
 }
 type HealEvent = {
-    key: string
     type: "item" | "cast"
     health: number
     magic: number
     spirit: number
 }
 type PassiveHealEvent = {
-    key: string
     health: number
     magic: number
     spirit: number
 }
 type DebuffEvent = {
-    key: string
     hitCount: number
     partialResistCount: number
     resistCount: number
     missCount: number
 }
-type BuffEvent = { key: string; type: "item" | "cast" }
-type SparkEvent = { key: string }
+type BuffEvent = { type: "item" | "cast" }
+type SparkEvent = {}
 type AttackEvent = {
-    key: string
-    primaryHit: {
-        type: string
-        value: number
-        kill: boolean
-        crit?: boolean
-        miss?: boolean
-        parry?: boolean
-        glance?: boolean
-    }
-    secondaryHits: Array<{
-        type: string
-        value: number
-        kill: boolean
-        crit?: boolean
-        miss?: boolean
-        parry?: boolean
-        glance?: boolean
-    }>
+    value: number
+    hitCount: number
+    kill: number
+    crit: number
+    miss: number
+    partialParry: number
+    parry: number
+    glance: number
 }
 type SkillEvent = {
-    key: string
-    hits: Array<{
-        value: number
-        kill: boolean
-        crit: boolean
-        absorb: boolean
-    }>
+    hitCount: number
+    value: number
+    kill: number
+    crit: number
+    absorb: number
 }
 type PassiveAttackEvent = {
-    key: string
     damage: number
-    kill: boolean
+    kill: number
 }
-type RiddlemasterEvent = { key: "Ponies" }
+type RiddlemasterEvent = {}
 
 const MAGE_STYLES = [
     {

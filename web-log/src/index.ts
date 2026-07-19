@@ -1,3 +1,5 @@
+import { LogEntry } from "./lib/logDb/schema.ts"
+import { AllSummaryStats } from "./lib/summary"
 import { HvLog } from "./lib/ui/hvlog/hvLog.tsx"
 import { mountReact } from "./lib/utils/userscriptUtils.ts"
 
@@ -7,18 +9,23 @@ async function main() {
 
 declare global {
     interface Window {
-        apiLog: {
-            name: string | null
-            created_at: string
-            parsed: {
-                meta: {
-                    type: string
-                    type_alias: string | null
+        HV_LOG: {
+            apiData?: {
+                prices: Record<string, number>
+                log: {
+                    id: string
+                    name: string | null
+                    created_at: string
+                    parsed: {
+                        versionString: string
+                        events: LogEntry<any>[]
+                    } & Pick<
+                        AllSummaryStats,
+                        "meta" | "drops" | "usage" | "combat"
+                    >
                 }
-                events: any[]
             }
         }
-        prices: Record<string, number>
     }
 }
 

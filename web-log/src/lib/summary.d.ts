@@ -13,3 +13,5 @@ export interface AllSummaryStats {
     finances: FinanceSummary
     indexMap: IndexMap
 }
+
+export type ListingStats = Pick<AllSummaryStats, "meta" | "drops">

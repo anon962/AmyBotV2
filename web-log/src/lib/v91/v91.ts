@@ -43,18 +43,17 @@ export const v91 = {
             usage: summarizeItemUsage(
                 log,
                 (ev) =>
-                    // @todo
                     ev.event_type === "P_ITEM_OR_SKILL"
-                        ? { name: ev.name, count: 1 }
-                        : null,
-                [
-                    { name: "Gum & Vase", items: BUBBLE_VASE },
-                    { name: "Scrolls", items: SCROLLS },
-                    { name: "Health Items", items: HEALTH_ITEMS },
-                    { name: "Mana Items", items: MANA_ITEMS },
-                    { name: "Spirit Items", items: SPIRIT_ITEMS },
-                    { name: "Last Elixir", items: new Set(["Last Elixir"]) },
-                ],
+                        ? [{ key: ev.name, count: 1 }]
+                        : [],
+                {
+                    "Gum & Vase": BUBBLE_VASE,
+                    Scrolls: SCROLLS,
+                    "Health Items": HEALTH_ITEMS,
+                    "Mana Items": MANA_ITEMS,
+                    "Spirit Items": SPIRIT_ITEMS,
+                    "Last Elixir": new Set(["Last Elixir"]),
+                },
             ),
             combat,
         }
@@ -202,20 +201,20 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "AUTO_SALVAGE": {
                     const xs = [
                         {
-                            name: ev.item,
+                            key: ev.item,
                             count: ev.value,
                             isEquip: false,
                         } as const,
                     ]
                     xs.push({
-                        name: "Credits",
+                        key: "Credits",
                         count: ev.credits,
                         isEquip: false,
                     } as const)
 
                     if (ev.item2 && ev.value2) {
                         xs.push({
-                            name: ev.item2,
+                            key: ev.item2,
                             count: ev.value2,
                             isEquip: false,
                         } as const)
@@ -225,7 +224,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "AUTO_SELL": {
                     return [
                         {
-                            name: "autosell",
+                            key: "autosell",
                             priceKey: "Credits",
                             count: ev.value,
                             isEquip: false,
@@ -235,7 +234,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "CLEAR_BONUS": {
                     return [
                         {
-                            name: ev.item,
+                            key: ev.item,
                             count: 1,
                             isEquip: true,
                         },
@@ -244,7 +243,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "EXTRA_BONUS": {
                     return [
                         {
-                            name: ev.item,
+                            key: ev.item,
                             count: ev.value,
                             isEquip: true,
                         },
@@ -253,7 +252,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "CREDITS": {
                     return [
                         {
-                            name: "Credits",
+                            key: "Credits",
                             count: 1,
                             isEquip: false,
                         },
@@ -264,7 +263,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                     if (item) {
                         return [
                             {
-                                name: item[0],
+                                key: item[0],
                                 count: item[1],
                                 isEquip: false,
                             },
@@ -272,7 +271,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                     } else {
                         return [
                             {
-                                name: ev.item,
+                                key: ev.item,
                                 count: 1,
                                 isEquip: true,
                             },
@@ -284,7 +283,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                     if (item) {
                         return [
                             {
-                                name: item[0],
+                                key: item[0],
                                 count: item[1],
                                 isEquip: false,
                             },
@@ -292,7 +291,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                     } else {
                         return [
                             {
-                                name: ev.item,
+                                key: ev.item,
                                 count: 1,
                                 isEquip: true,
                             },
@@ -303,7 +302,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                     const [name, count] = extractNameCount(ev.item)!
                     return [
                         {
-                            name,
+                            key: name,
                             count,
                             isEquip: false,
                         },
@@ -312,7 +311,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "EXPERIENCE": {
                     return [
                         {
-                            name: "experience",
+                            key: "experience",
                             count: ev.value,
                             isEquip: false,
                         },
@@ -321,7 +320,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "PROFICIENCY": {
                     return [
                         {
-                            name: "proficiency",
+                            key: "proficiency",
                             count: ev.value,
                             isEquip: false,
                         },
@@ -330,7 +329,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "SOUL_FRAG_DROP": {
                     return [
                         {
-                            name: "Soul Fragment",
+                            key: "Soul Fragment",
                             count: ev.count,
                             isEquip: false,
                         },
@@ -339,7 +338,7 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 case "TOKEN_BONUS": {
                     return [
                         {
-                            name: ev.item,
+                            key: ev.item,
                             count: 1,
                             isEquip: false,
                         },
@@ -362,24 +361,17 @@ function _summarizeItemDrops(log: CompleteLog<parsers.HvEvent>) {
                 }
             }
         },
-        [
-            { name: "Artifacts", items: new Set(["Precursor Artifact"]) },
-            { name: "Consumables", items: CONSUMABLES },
-            {
-                name: "Credits",
-                items: new Set(["credits", "Credits", "autosell"]),
-            },
-            { name: "Materials", items: MATERIALS },
-            { name: "Shards", items: SHARDS },
-            { name: "Trophies", items: TROPHIES },
-            {
-                name: "Crystals",
-                items: (x) => x.name.startsWith("Crystal of "),
-            },
-            { name: "Figurine", items: (x) => x.name.includes("Figurine") },
-            { name: "Equips", items: (x) => x.isEquip },
-        ],
-        "Other",
+        {
+            Artifacts: new Set(["Precursor Artifact"]),
+            Credits: new Set(["credits", "Credits", "autosell"]),
+            Consumables: CONSUMABLES,
+            Materials: MATERIALS,
+            Shards: SHARDS,
+            Trophies: TROPHIES,
+            Crystals: (x) => x.name.startsWith("Crystal of "),
+            Figurine: (x) => x.name.includes("Figurine"),
+            Equips: (x) => x.isEquip,
+        },
     )
 }
 
@@ -808,7 +800,9 @@ const ACTION_GRAMMAR = {
             },
         },
     ],
-    skillError: [{ keys: ["SKILL_ERROR"], repeat: { min: 0, max: 10 } }],
+    skillError: [
+        { keys: ["SKILL_FAIL", "STANCE_FAIL"], repeat: { min: 0, max: 10 } },
+    ],
     flee: [
         {
             keys: ["P_BUFF_EFFECT"],

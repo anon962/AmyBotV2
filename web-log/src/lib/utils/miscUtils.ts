@@ -1,4 +1,5 @@
-import { range, sum } from "myutils"
+import { sum } from "myutils"
+import React, { useContext, useEffect, useState } from "react"
 
 export function formatNumber(x: number, alwaysShowSign?: boolean) {
     // prettier-ignore
@@ -22,26 +23,6 @@ export function formatNumber(x: number, alwaysShowSign?: boolean) {
     return sgn + digits.reverse().join("")
 }
 
-export function setDefault<
-    TKey extends string | number | symbol,
-    TRecord extends Record<TKey, any>,
->(record: TRecord, key: TKey, value: TRecord[TKey]): TRecord[TKey] {
-    record[key] = record[key] ?? value
-    return record[key]
-}
-
-export function avg(xs: number[]) {
-    if (xs.length === 0) {
-        return 0
-    }
-
-    return sum(xs) / xs.length
-}
-
-export function indexes(xs: any[]): number[] {
-    return [...range(xs.length - 1)]
-}
-
 export function concatArrays(xs: Uint8Array[]) {
     const totalSize = sum(xs.map((x) => x.length))
     const total = new Uint8Array(totalSize)
@@ -53,4 +34,64 @@ export function concatArrays(xs: Uint8Array[]) {
     }
 
     return total
+}
+
+export function newContext<T>(init: () => T) {
+    const ctx = React.createContext<T>(null as any)
+
+    const Provider = React.memo(
+        (
+            props: {
+                children: React.ReactNode
+            } & {},
+        ) => {
+            const value = init()
+            return ctx.Provider({ value, children: props.children })
+        },
+    )
+
+    return {
+        ctx,
+        Provider,
+        useContext: () => useContext(ctx),
+    }
+}
+
+export function useAsync<TReq, TRes>(
+    getter: (req: TReq) => Promise<TRes>,
+    init: TReq,
+) {
+    const [request, setRequest] = useState<TReq>(init)
+    const [data, setData] = React.useState<TRes | null>(null)
+    const [isPending, setIsPending] = React.useState(true)
+    const [isStale, setIsStale] = React.useState(true)
+
+    useEffect(() => {
+        let isCancelled = false
+
+        const req = request
+        ;(async () => {
+            const d = await getter(req)
+            if (!isCancelled) {
+                setData(d)
+                setIsPending(false)
+                setIsStale(false)
+            }
+        })()
+
+        setIsPending(true)
+        setIsStale(true)
+
+        return () => {
+            isCancelled = true
+        }
+    }, [request])
+
+    return {
+        data,
+        isPending,
+        isStale,
+        request,
+        setRequest,
+    }
 }

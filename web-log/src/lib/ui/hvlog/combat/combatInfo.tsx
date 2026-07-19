@@ -1,9 +1,8 @@
-import { CombatSummary, CombatSummaryEventMap } from "@/lib/stats/combatStats"
+import { CombatSummary } from "@/lib/stats/combatStats"
 import { AllSummaryStats } from "@/lib/summary"
 import { formatNumber } from "@/lib/utils/miscUtils"
-import { groupBy, sort, sum, ValueOf, sortBy, avg } from "myutils"
+import { sort, sortBy, sum } from "myutils"
 import { useEffect, useRef } from "react"
-import { EventSummaryData } from "../eventSummary"
 import { TallyTable, TallyTableProps } from "../tallyTable"
 import { ActionChart } from "./actionChart"
 import { HealChart } from "./healChart"
@@ -41,7 +40,7 @@ type CastTableData = TallyTableProps<
 function CastTable({ meta, combat }: AllSummaryStats) {
     let rows = [] as CastTableData["rows"]
 
-    for (const { label, data, showSub } of [
+    for (const action of [
         { label: "Heals", data: combat.heal, showSub: true },
         { label: "Buffs", data: combat.buff, showSub: true },
         { label: "Debuffs", data: combat.debuff, showSub: true },
@@ -50,20 +49,14 @@ function CastTable({ meta, combat }: AllSummaryStats) {
         { label: "Skills", data: combat.skill, showSub: true },
     ]) {
         const binned = sortBy(
-            [
-                ...groupBy(
-                    data,
-                    (x: EventSummaryData<ValueOf<CombatSummaryEventMap>>) =>
-                        x.key,
-                ).values(),
-            ].map((xs) => ({
-                label: xs[0].key,
-                count: xs.length,
-                countRound: xs.length / (meta.round?.end ?? 1),
+            Object.values(action.data).map((xs) => ({
+                label: xs.key,
+                count: xs.events.logIdx.length,
+                countRound: xs.events.logIdx.length / (meta.round?.end ?? 1),
                 uptime:
-                    xs[0].key in combat.downtime
+                    xs.key in combat.downtime
                         ? ((meta.round?.end ?? 1) -
-                              (combat.downtime[xs[0].key] ?? 0)) /
+                              (combat.downtime[xs.key] ?? 0)) /
                           (meta.round?.end ?? 1)
                         : -1,
             })),
@@ -71,13 +64,13 @@ function CastTable({ meta, combat }: AllSummaryStats) {
         ).reverse()
 
         rows.push({
-            label,
+            label: action.label,
             value: {
-                count: data.length,
+                count: sum(binned.map((d) => d.count)),
                 countRound: sum(binned.map((d) => d.countRound)),
             },
-            subValues: showSub ? binned : undefined,
-            selectable: showSub ? binned.length > 0 : false,
+            subValues: action.showSub ? binned : undefined,
+            selectable: action.showSub ? binned.length > 0 : false,
             disabled: binned.length === 0,
         })
     }
@@ -143,7 +136,7 @@ function DamageTable({ combat }: AllSummaryStats) {
         name: string
         count: number
         hitCount: number
-        hitValues: number[]
+        damage: number
         crits?: number
         kills: number
         fails: number
@@ -155,144 +148,71 @@ function DamageTable({ combat }: AllSummaryStats) {
         switch (k) {
             case "spell": {
                 hitData.push(
-                    ...[...groupBy(combat.spell, (x) => x.key).values()].map(
-                        (casts) => {
-                            const hits = casts.flatMap((x) => x.hits)
-                            return {
-                                name: casts[0].key,
-                                count: casts.length,
-                                hitCount: hits.length,
-                                hitValues: hits.map((h) => h.value),
-                                crits: hits.filter((h) => h.crit).length,
-                                kills: hits.filter((h) => h.kill).length,
-                                fails: hits.filter((h) => h.value === 0).length,
-                                glances: hits.filter((h) => h.glance).length,
-                                resists: hits.filter((h) => h.resist).length,
-                            }
-                        },
-                    ),
+                    ...Object.values(combat.spell).map((s) => {
+                        return {
+                            name: s.key,
+                            count: s.events.logIdx.length,
+                            hitCount: sum(s.events.hitCount),
+                            damage: sum(s.events.value),
+                            crits: sum(s.events.crit),
+                            kills: sum(s.events.kill),
+                            fails:
+                                sum(s.events.miss) +
+                                sum(s.events.resist) +
+                                sum(s.events.absorb),
+                            glances: sum(s.events.glance),
+                            resists: sum(s.events.partialResist),
+                        }
+                    }),
                 )
                 break
             }
             case "passiveAttack":
                 hitData.push(
-                    ...[
-                        ...groupBy(combat.passiveAttack, (x) => x.key).values(),
-                    ].map((xs) => {
+                    ...Object.values(combat.passiveAttack).map((xs) => {
                         return {
-                            name: xs[0].key,
-                            count: xs.length,
-                            hitCount: xs.length,
-                            hitValues: xs.map((x) => x.damage),
-                            kills: xs.filter((x) => x.kill).length,
-                            fails: xs.filter((x) => x.damage === 0).length,
+                            name: xs.key,
+                            count: xs.events.logIdx.length,
+                            hitCount: xs.events.logIdx.length,
+                            damage: sum(xs.events.damage),
+                            kills: sum(xs.events.kill),
+                            fails: xs.events.damage.filter((dmg) => dmg === 0)
+                                .length,
                         }
                     }),
                 )
                 break
             case "skill":
                 hitData.push(
-                    ...[...groupBy(combat.skill, (x) => x.key).values()].map(
-                        (xs) => {
-                            const hits = xs.flatMap((x) => x.hits)
-                            return {
-                                name: xs[0].key,
-                                count: xs.length,
-                                hitCount: hits.length,
-                                hitValues: hits.map((h) => h.value),
-                                crits: hits.filter((h) => h.crit).length,
-                                kills: hits.filter((h) => h.kill).length,
-                                fails: hits.filter((h) => h.value === 0).length,
-                            }
-                        },
-                    ),
+                    ...Object.values(combat.skill).map(({ key, events }) => {
+                        return {
+                            name: key,
+                            count: events.logIdx.length,
+                            hitCount: sum(events.hitCount),
+                            damage: sum(events.value),
+                            crits: sum(events.crit),
+                            kills: sum(events.kill),
+                            fails: 0,
+                        }
+                    }),
                 )
                 break
             case "attack": {
-                const attacks: Record<string, (typeof hitData)[number]> = {}
-
-                const increment = (
-                    d2: Omit<(typeof hitData)[number], "count">,
-                ) => {
-                    attacks[d2.name] ??= {
-                        name: d2.name,
-                        count: 0,
-                        hitCount: 0,
-                        hitValues: [],
-                        kills: 0,
-                        fails: 0,
-                    }
-                    const d = attacks[d2.name]
-
-                    d.count += 1
-                    d.hitCount += d2.hitCount
-                    d.hitValues.push(...d2.hitValues)
-                    d.kills += d2.kills
-                    d.fails += d2.fails
-                    if (d2.crits !== undefined) {
-                        d.crits ??= 0
-                        d.crits += d2.crits
-                    }
-                    if (d2.fails !== undefined) {
-                        d.fails ??= 0
-                        d.fails += d2.fails
-                    }
-                    if (d2.glances !== undefined) {
-                        d.glances ??= 0
-                        d.glances += d2.glances
-                    }
-                    if (d2.parries !== undefined) {
-                        d.parries ??= 0
-                        d.parries += d2.parries
-                    }
-                }
-
-                for (const x of combat.attack) {
-                    const binned = [
-                        ...groupBy(
-                            [x.primaryHit, ...x.secondaryHits],
-                            (h) => h.type,
-                        ).values(),
-                    ]
-
-                    for (const hits of binned) {
-                        increment({
-                            name: hits[0].type,
-                            hitCount: hits.length,
-                            hitValues: hits.map((h) => h.value),
-                            crits: hits.filter((h) => h.crit).length,
-                            kills: hits.filter((h) => h.kill).length,
-                            glances: hits.filter((h) => h.glance).length,
-                            parries: hits.filter((h) => h.parry).length,
-                            fails: hits.filter((h) => h.value === 0).length,
-                        })
-                    }
-                }
-
-                hitData.push(...Object.values(attacks))
-
-                // hitData.push(
-                //     ...[
-                //         ...groupBy(
-                //             combat.attack.flatMap((x) => [
-                //                 x.primaryHit,
-                //                 ...x.secondaryHits,
-                //             ]),
-                //             (h) => h.type,
-                //         ).values(),
-                //     ].map((hits) => {
-                //         return {
-                //             name: hits[0].type,
-                //             count: hits.length, // @fixme: domino count = phit count
-                //             hitCount: hits.length,
-                //             hitValues: hits.map((h) => h.value),
-                //             crits: hits.filter((h) => h.crit).length,
-                //             kills: hits.filter((h) => h.kill).length,
-                //             glances: hits.filter((h) => h.glance).length,
-                //             parries: hits.filter((h) => h.parry).length,
-                //         }
-                //     }),
-                // )
+                hitData.push(
+                    ...Object.values(combat.attack).map(({ key, events }) => {
+                        return {
+                            name: key,
+                            count: events.logIdx.length,
+                            hitCount: sum(events.hitCount),
+                            damage: sum(events.value),
+                            crits: sum(events.crit),
+                            kills: sum(events.kill),
+                            fails: sum(events.parry),
+                            glances: sum(events.glance),
+                            parries: sum(events.partialParry),
+                        }
+                    }),
+                )
                 break
             }
         }
@@ -317,7 +237,7 @@ function DamageTable({ combat }: AllSummaryStats) {
 
             // Hard to tell if a cast that was always fully resisted is a spell or debuff
             // So just assume the more likely case of debuff when zero damage
-            if (x.hitValues.every((v) => v === 0)) {
+            if (x.damage === 0) {
                 return []
             }
 
@@ -328,7 +248,7 @@ function DamageTable({ combat }: AllSummaryStats) {
                         count: x.count,
                         hitCount: x.hitCount,
                         hitCountAvg: x.hitCount / x.count,
-                        damage: avg(x.hitValues),
+                        damage: x.damage / x.hitCount,
                         hitRate,
                         critRate:
                             x.crits !== undefined ? x.crits / x.hitCount : null,
@@ -479,19 +399,15 @@ type MiscTableData = TallyTableProps<{
 }>
 
 function MiscTable({ combat, meta }: AllSummaryStats) {
-    const sparks = combat.spark.length
-    const ponies = combat.riddlemaster.length
+    const sparkCount = combat.spark["Spark of Life"]?.events.logIdx.length ?? 0
+    const ponyCount = combat.riddlemaster["Ponies"]?.events.logIdx.length ?? 0
 
-    const gems = combat.heal.filter((x) => x.key.includes("Gem"))
-    const gemsByName = sort(
-        [...groupBy(gems, (x) => x.key).values()].map((grp) => ({
-            label: grp[0].key,
-            count: grp.length,
-        })),
-        (xs) => xs.count,
-        true,
-    )
-
+    const gems = Object.values(combat.heal)
+        .filter((x) => x.key.includes("Gem"))
+        .map((x) => ({
+            label: x.key,
+            value: x.events.logIdx.length,
+        }))
     const rows: MiscTableData["rows"] = [
         {
             label: "Rounds",
@@ -510,23 +426,23 @@ function MiscTable({ combat, meta }: AllSummaryStats) {
         {
             label: "SoL Triggers",
             value: {
-                value: formatNumber(sparks),
+                value: formatNumber(sparkCount),
             },
-            disabled: sparks === 0,
+            disabled: sparkCount === 0,
         },
         {
             label: "Riddlemasters",
             value: {
-                value: formatNumber(ponies),
+                value: formatNumber(ponyCount),
             },
-            disabled: ponies === 0,
+            disabled: ponyCount === 0,
         },
         {
             label: "Gems",
             value: {
                 value: formatNumber(gems.length),
             },
-            subValues: gemsByName,
+            subValues: gems,
             disabled: gems.length === 0,
             selectable: gems.length > 0,
         },
@@ -568,22 +484,21 @@ type DebuffTableData = TallyTableProps<{
 
 function DebuffTable({ combat }: AllSummaryStats) {
     const rows: DebuffTableData["rows"] = sort(
-        [...groupBy(combat.debuff, (x) => x.key).values()].map((casts) => {
-            const hits = sum(casts.map((cast) => cast.hitCount))
-            const partialResists = sum(
-                casts.map((cast) => cast.partialResistCount),
-            )
-            const resists = sum(casts.map((cast) => cast.resistCount))
-            const misses = sum(casts.map((cast) => cast.missCount))
-            const total = hits + misses + partialResists + resists
+        Object.values(combat.debuff).map((xs) => {
+            const castCount = xs.events.logIdx.length
+            const hitCount = sum(xs.events.hitCount)
+            const partialResists = sum(xs.events.partialResistCount)
+            const resists = sum(xs.events.resistCount)
+            const misses = sum(xs.events.missCount)
+            const total = hitCount + misses + partialResists + resists
 
             return {
-                label: casts[0].key,
+                label: xs.key,
                 value: {
-                    count: casts.length,
-                    hitCount: hits,
-                    hitCountAvg: hits / casts.length,
-                    hitRate: hits / total,
+                    count: castCount,
+                    hitCount,
+                    hitCountAvg: hitCount / castCount,
+                    hitRate: hitCount / total,
                     partialResistRate: partialResists / total,
                     resistRate: resists / total,
                     missRate: misses / total,
@@ -670,15 +585,19 @@ function HealTable({ combat }: AllSummaryStats) {
         spP: newRow("SP (passive)"),
     } as const
 
-    function add(type: keyof typeof rowMap, label: string, values: number[]) {
-        const total = sum(values)
+    function add(
+        type: keyof typeof rowMap,
+        label: string,
+        count: number,
+        value: number,
+    ) {
         rowMap[type].subValues!.push({
             label,
-            count: values.length,
-            value: total,
+            count,
+            value,
         })
-        rowMap[type].value.count += values.length
-        rowMap[type].value.value += total
+        rowMap[type].value.count += count
+        rowMap[type].value.value += value
     }
 
     for (const [type, key, data] of [
@@ -689,12 +608,13 @@ function HealTable({ combat }: AllSummaryStats) {
         ["mpP", "magic", combat.passiveHeal],
         ["spP", "spirit", combat.passiveHeal],
     ] as const) {
-        for (const source of [...groupBy(data, (x) => x.key).values()]) {
-            if (source.some((x) => x[key] > 0)) {
+        for (const source of Object.values(data)) {
+            if (source.events[key].some((v) => v > 0)) {
                 add(
                     type,
-                    source[0].key,
-                    source.map((x) => x[key]),
+                    source.key,
+                    source.events.logIdx.length,
+                    sum(source.events[key]),
                 )
             }
         }
@@ -711,6 +631,8 @@ function HealTable({ combat }: AllSummaryStats) {
         {
             label: "Value",
             get: (x) => x.value,
+            // opt out of k/m/b units
+            format: (x) => formatNumber(x),
         },
         {
             label: "Count",
@@ -847,7 +769,15 @@ function DamageTakenTable({ meta, combat }: AllSummaryStats) {
 
     const damageTotalTotal = sum(rows.map((r) => r.value.damageTotal))
 
-    const columns: DamageTakenData["columns"] = [
+    // const hasParries = rows.some(
+    //     (r) => (r.value.partialParries || r.value.parries || 0) > 0,
+    // )
+    const hasParries = true
+    const hasBlocks = rows.some(
+        (r) => (r.value.partialBlocks || r.value.blocks || 0) > 0,
+    )
+
+    const columns: Array<DamageTakenData["columns"][number] | null> = [
         {
             label: "Per Round",
             get: (x) => x.damageTotal / (meta.round?.end ?? 1),
@@ -904,30 +834,40 @@ function DamageTakenTable({ meta, combat }: AllSummaryStats) {
             format: fmtPercentage,
             tooltip: <span>Evades.</span>,
         },
-        {
-            label: "P.P.",
-            get: (x) => (x.partialParries ? x.partialParries / x.hitCount : -1),
-            format: fmtPercentage,
-            tooltip: <span>Partial parries.</span>,
-        },
-        {
-            label: "P.",
-            get: (x) => (x.parries ? x.parries / x.hitCount : -1),
-            format: fmtPercentage,
-            tooltip: <span>Parries.</span>,
-        },
-        {
-            label: "P.B.",
-            get: (x) => (x.partialBlocks ? x.partialBlocks / x.hitCount : -1),
-            format: fmtPercentage,
-            tooltip: <span>Partial blocks.</span>,
-        },
-        {
-            label: "B.",
-            get: (x) => (x.blocks ? x.blocks / x.hitCount : -1),
-            format: fmtPercentage,
-            tooltip: <span>Blocks.</span>,
-        },
+        hasParries
+            ? {
+                  label: "P.P.",
+                  get: (x) =>
+                      x.partialParries ? x.partialParries / x.hitCount : -1,
+                  format: fmtPercentage,
+                  tooltip: <span>Partial parries.</span>,
+              }
+            : null,
+        hasParries
+            ? {
+                  label: "P.",
+                  get: (x) => (x.parries ? x.parries / x.hitCount : -1),
+                  format: fmtPercentage,
+                  tooltip: <span>Parries.</span>,
+              }
+            : null,
+        hasBlocks
+            ? {
+                  label: "P.B.",
+                  get: (x) =>
+                      x.partialBlocks ? x.partialBlocks / x.hitCount : -1,
+                  format: fmtPercentage,
+                  tooltip: <span>Partial blocks.</span>,
+              }
+            : null,
+        hasBlocks
+            ? {
+                  label: "B.",
+                  get: (x) => (x.blocks ? x.blocks / x.hitCount : -1),
+                  format: fmtPercentage,
+                  tooltip: <span>Blocks.</span>,
+              }
+            : null,
         {
             label: "P.R.",
             get: (x) => (x.partialResists ? x.partialResists / x.hitCount : -1),
@@ -978,7 +918,7 @@ function DamageTakenTable({ meta, combat }: AllSummaryStats) {
         <TallyTable
             label="Damage Taken"
             rows={rows}
-            columns={columns}
+            columns={columns.filter((col) => col !== null)}
             subColumns={subColumns}
             className="damage-taken max-w-full overflow-x-auto text-sm!"
             hideTotal

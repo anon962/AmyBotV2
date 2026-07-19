@@ -1,3 +1,4 @@
+import orjson
 from server.lib.parse_log.parse_log import (
     parse_logs_cached,
     humanize_battle_type,
@@ -7,7 +8,6 @@ from server.lib.parse_log.parse_log import (
 import random
 import re
 from config.paths import DATA_DIR
-import json
 from fastapi import responses
 from config import paths
 from server.utils.sql import WhereBuilder
@@ -262,28 +262,7 @@ def view_log_js_data(
     key_user: str | None = None,
     password: str | None = None,
 ):
-    log = _select_log(
-        id=id,
-        id_user=id_user,
-        key_user=key_user,
-        password=password,
-        regenerate=True,
-    )
-
-    prices = load_prices()
-
-    js = f"""
-        var process = {{
-            env: {{
-                NODE_ENV: "production"
-            }}
-        }};
-
-        var apiLog = ({json.dumps(log)});
-
-        var prices = ({json.dumps(prices)});
-        """
-    js += (paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text()
+    js = (paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text()
 
     return responses.Response(
         content=js,
@@ -298,26 +277,28 @@ def view_log_data(
     key_user: str | None = None,
     password: str | None = None,
 ):
-    log = _select_log(
-        id=id,
-        id_user=id_user,
-        key_user=key_user,
-        password=password,
-        regenerate=True,
+
+    apiData = dict(
+        prices=load_prices(),
+        log=_select_log(
+            id=id,
+            id_user=id_user,
+            key_user=key_user,
+            password=password,
+            # regenerate=True,
+        ),
     )
 
-    prices = load_prices()
-
     js = f"""
+        var HV_LOG = {{
+            apiData: ({orjson.dumps(apiData).decode('utf-8')}),
+        }};
+
         var process = {{
             env: {{
                 NODE_ENV: "production"
             }}
         }};
-
-        var apiLog = ({json.dumps(log)});
-
-        var prices = ({json.dumps(prices)});
         """
 
     return responses.Response(
@@ -331,6 +312,9 @@ def view_log_js():
     return responses.Response(
         content=(paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text(),
         media_type="text/javascript",
+        headers={
+            "Cache-Control": "max-age=120",
+        },
     )
 
 
@@ -339,6 +323,9 @@ def view_log_css():
     return responses.Response(
         content=(paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text(),
         media_type="text/css",
+        headers={
+            "Cache-Control": "max-age=120",
+        },
     )
 
 
@@ -362,7 +349,12 @@ def view_log(
         query += f"password={password}"
     template = template.replace("%QUERY%", "?" + query if query else "")
 
-    return responses.HTMLResponse(template)
+    return responses.HTMLResponse(
+        template,
+        headers={
+            "Cache-Control": "max-age=120",
+        },
+    )
 
 
 @log_router.get("/logs/")
@@ -545,7 +537,3 @@ def delete_user(
         [id],
     )
     db.commit()
-
-
-for r in log_router.routes:
-    print(r)

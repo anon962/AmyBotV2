@@ -33,10 +33,12 @@ export class ActionChart {
             { label: "Attacks", data: combat.attack },
             { label: "Skills", data: combat.skill },
         ]) {
-            toPush[label] = data.map((x) => ({
-                value: 1,
-                roundIdx: indexMap.l2r(x.logIdx),
-            }))
+            toPush[label] = Object.values(data)
+                .flatMap((source) => source.events.logIdx)
+                .map((logIdx) => ({
+                    value: 1,
+                    roundIdx: indexMap.l2r(logIdx),
+                }))
         }
 
         const newSeries = () =>
@@ -58,7 +60,6 @@ export class ActionChart {
                         type: "average",
                         width: (this.meta.round?.end ?? 1) > 300 ? 30 : 10,
                     },
-                    // { type: "accumulate" },
                 ],
             ) as Series
 
@@ -67,7 +68,9 @@ export class ActionChart {
             this.series[key].push(...xs)
         }
 
-        this.sparks = combat.spark.map((cast) => indexMap.l2r(cast.logIdx))
+        this.sparks = combat.spark["Spark of Life"].events.logIdx.map(
+            (logIdx) => indexMap.l2r(logIdx),
+        )
         this.sparks = sort(this.sparks, (x) => x)
     }
 

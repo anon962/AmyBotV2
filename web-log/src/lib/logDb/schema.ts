@@ -12,17 +12,9 @@ export interface LogMeta {
     world: HvWorld
 }
 
-export interface CompressedLog {
+export interface CompleteLog<T extends BaseHvEvent = BaseHvEvent> {
     id: LogId
     meta: LogMeta
-    compressed: true
-    entries: Uint8Array
-}
-
-export interface CompleteLog<T extends BaseHvEvent> {
-    id: LogId
-    meta: LogMeta
-    compressed: false
     entries: Array<LogEntry<T>>
 }
 
