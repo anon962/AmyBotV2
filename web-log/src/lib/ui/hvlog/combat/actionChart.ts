@@ -68,9 +68,10 @@ export class ActionChart {
             this.series[key].push(...xs)
         }
 
-        this.sparks = combat.spark["Spark of Life"].events.logIdx.map(
-            (logIdx) => indexMap.l2r(logIdx),
-        )
+        this.sparks =
+            combat.spark["Spark of Life"]?.events.logIdx.map((logIdx) =>
+                indexMap.l2r(logIdx),
+            ) ?? []
         this.sparks = sort(this.sparks, (x) => x)
     }
 

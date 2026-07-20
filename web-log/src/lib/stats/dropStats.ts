@@ -47,7 +47,7 @@ export function summarizeItemDrops<T extends BaseHvEvent>(
     }>,
     groups: Record<DropCategory, Set<string> | ((info: DropInfo) => boolean)>,
 ): DropSummary {
-    const summary: DropSummary = {}
+    const drops: DropSummary = {}
 
     for (const [logIdx, entry] of enumerate(log.entries)) {
         if (entry.type !== "event") {
@@ -61,8 +61,8 @@ export function summarizeItemDrops<T extends BaseHvEvent>(
         }
 
         for (const x of countResult) {
-            if (!(x.key in summary)) {
-                summary[x.key] = {
+            if (!(x.key in drops)) {
+                drops[x.key] = {
                     key: x.key,
                     name: x.name ?? x.key,
                     priceKey: x.priceKey ?? x.key,
@@ -73,9 +73,9 @@ export function summarizeItemDrops<T extends BaseHvEvent>(
                         count: [],
                     },
                 }
-                const info = summary[x.key]
+                const info = drops[x.key]
 
-                summary[x.key].category =
+                drops[x.key].category =
                     ((Object.entries(groups).find(([grpKey, cond]) =>
                         cond instanceof Set ? cond.has(info.name) : cond(info),
                     )?.[0] as DropCategory) ||
@@ -83,12 +83,12 @@ export function summarizeItemDrops<T extends BaseHvEvent>(
                     null
             }
 
-            summary[x.key].events.logIdx.push(logIdx)
-            summary[x.key].events.count.push(x.count)
+            drops[x.key].events.logIdx.push(logIdx)
+            drops[x.key].events.count.push(x.count)
         }
     }
 
-    return summary
+    return drops
 }
 
 export type FinanceSummary = ReturnType<typeof summarizeFinances>
@@ -100,7 +100,7 @@ export function summarizeFinances(
     prices: Record<string, number>,
 ) {
     let staminaUsage = (summary.round?.end ?? 1) / 50
-    if (summary.battleType?.name === "Grindfest") {
+    if (summary.battleType?.category === "Grindfest") {
         staminaUsage += 1
     }
 

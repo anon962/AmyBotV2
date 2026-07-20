@@ -48,7 +48,7 @@ def parse_logs_cached(db, ids: list[str], regenerate=False):
             r = db.execute(
                 """
                 SELECT data
-                FROM battle_logs_cache
+                FROM battle_logs_summary_stats
                 WHERE id = ?
                 """,
                 [id],
@@ -64,7 +64,7 @@ def parse_logs_cached(db, ids: list[str], regenerate=False):
         for id, p in zip(missing, parsed):
             db.execute(
                 """
-                INSERT OR REPLACE INTO battle_logs_cache (
+                INSERT OR REPLACE INTO battle_logs_summary_stats (
                     id, data
                 ) VALUES (
                     ?, ?
@@ -163,18 +163,18 @@ def humanize_battle_type(meta: dict):
     if not bt:
         return "???"
 
-    match bt["name"]:
+    match bt["category"]:
         case "Arena":
-            name = ARENA_ALIASES.get(str(bt["id"]))
+            name = ARENA_ALIASES.get(str(bt["categoryValue"]))
             if name:
                 return name
             else:
                 r = meta.get("round", dict()).get("max", "???")
                 return f"Arena {r}r"
         case "Tower":
-            return f"Tower {bt['floor']}f"
+            return f"Tower {bt['categoryValue']}f"
         case _:
-            return bt["name"]
+            return bt["category"]
 
 
 def humanize_fighting_style(combat: dict):

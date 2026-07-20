@@ -1,30 +1,30 @@
-export function parseBattleType(
-    text: string,
-): MetaSummary["battleType"] | null {
-    switch (text) {
+export function parseBattleType(id: string): MetaSummary["battleType"] | null {
+    switch (id) {
         case "Grindfest":
-            return { name: "Grindfest" }
+            return { id, category: "Grindfest" }
 
         case "Item World":
-            return { name: "Item World" }
+            return { id, category: "Item World" }
 
         case "random encounter":
-            return { name: "random encounter" }
+            return { id, category: "RE" }
 
         default:
-            const arena = text.match(/arena challenge #(\d+)/)
+            const arena = id.match(/arena challenge #(\d+)/)
             if (arena) {
                 return {
-                    name: "Arena",
-                    id: parseInt(arena[1]),
+                    id,
+                    category: "Arena",
+                    categoryValue: parseInt(arena[1]),
                 }
             }
 
-            const tower = text.match(/The Tower \(Floor (\d+)\)/)
+            const tower = id.match(/The Tower \(Floor (\d+)\)/)
             if (tower) {
                 return {
-                    name: `Tower`,
-                    floor: parseInt(tower[1]),
+                    id,
+                    category: `Tower`,
+                    categoryValue: parseInt(tower[1]),
                 }
             }
     }
@@ -34,19 +34,11 @@ export function parseBattleType(
 
 export interface MetaSummary {
     completionType: "finish" | "flee" | "die" | null
-    battleType:
-        | null
-        | {
-              name: "Item World" | "Grindfest" | "random encounter"
-          }
-        | {
-              name: "Arena"
-              id: number
-          }
-        | {
-              name: "Tower"
-              floor: number
-          }
+    battleType: null | {
+        id: string
+        category: "Arena" | "Tower" | "Item World" | "Grindfest" | "RE"
+        categoryValue?: number
+    }
     battleTypeName: string
     round: {
         end: number
@@ -106,9 +98,9 @@ export function humanizeBattleType(
         return "???"
     }
 
-    switch (bt.name) {
+    switch (bt.category) {
         case "Arena": {
-            const name = ARENA_ALIASES[bt.id]
+            const name = ARENA_ALIASES[bt.categoryValue!]
             if (name) {
                 return name
             }
@@ -116,8 +108,10 @@ export function humanizeBattleType(
             return `Arena ${r}r`
         }
         case "Tower":
-            return `Tower ${bt.floor}f`
+            return `Tower ${bt.categoryValue!}f`
+        case "RE":
+            return "Random Encounter"
         default:
-            return bt.name
+            return bt.category
     }
 }

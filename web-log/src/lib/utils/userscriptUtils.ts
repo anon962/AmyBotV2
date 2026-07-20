@@ -40,21 +40,11 @@ export function readUrl(override?: string) {
         .filter((part) => !!part.length)
         .map((part) => part.toLowerCase())
 
-    let isIsekai = false
-    if (parts[0] === "isekai") {
-        isIsekai = true
-        parts.shift()
-    }
-
-    const isAlt = window.location.origin === ALT_DOMAIN
-
     const url = new URL(window.location.href)
 
     return {
-        isAlt,
-        isIsekai,
         parts,
-        params: url.searchParams,
+        url,
     }
 }
 
@@ -62,16 +52,4 @@ export type RootComponent<T = {}> = React.FC<{} & T>
 
 export function isChrome() {
     return !!(window as any).chrome
-}
-
-export function readLocation() {
-    if (!!document.querySelector("#textlog")) {
-        return "battle"
-    } else if (!!document.querySelector("#riddlemaster")) {
-        return "riddlemaster"
-    } else if (readUrl().parts[0] === "hvlog") {
-        return "hvlog"
-    } else {
-        return "oob"
-    }
 }

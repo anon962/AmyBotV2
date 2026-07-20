@@ -1,7 +1,8 @@
-import { humanizeBattleType } from "@/lib/stats/metaStats"
+// @ts-ignore
 import "@/lib/ui/global.css"
+import { humanizeBattleType } from "@/lib/stats/metaStats"
 import { useAsync } from "@/lib/utils/miscUtils"
-import { RootComponent } from "@/lib/utils/userscriptUtils"
+import { readUrl, RootComponent } from "@/lib/utils/userscriptUtils"
 import { StrictMode } from "react"
 import { LogDetailsPane } from "./logDetailsPane"
 import { LOG_SOURCE } from "./logList/logSource"
@@ -20,7 +21,12 @@ import { LOG_SOURCE } from "./logList/logSource"
 // @fixme: item world
 // @fixme: monsters killed
 // @fixme: income per round
+// @fixme: search endpoint
+// @fixme: price endpoint
 
+// @todo: equip drop search
+// @todo: global equip drops
+// @todo: local nav
 // @todo: per round / avgs (config?)
 // @todo: effect blame
 // @todo: chart utils
@@ -31,13 +37,27 @@ export const HvLog: RootComponent = ({}) => {
     return (
         <StrictMode>
             <LOG_SOURCE.Provider>
-                <HvLogInner />
+                <LogDetailsRoute />
             </LOG_SOURCE.Provider>
         </StrictMode>
     )
 }
 
-function HvLogInner() {
+function Router() {
+    const { parts } = readUrl()
+
+    if (parts[0] === "logs") {
+        return <LogDetailsRoute />
+    }
+
+    return <LogListRoute />
+}
+
+function LogListRoute() {
+    return <></>
+}
+
+function LogDetailsRoute() {
     const apiData = window.HV_LOG.apiData!
 
     const logSource = LOG_SOURCE.useContext()

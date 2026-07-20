@@ -15,7 +15,7 @@ export function DropInfo({
     prices: Record<string, number>
 }) {
     let staminaUsage = (stats.meta.round?.end ?? 1) / 50
-    if (stats.meta.battleType?.name === "Grindfest") {
+    if (stats.meta.battleType?.category === "Grindfest") {
         staminaUsage += 1
     }
 
@@ -298,7 +298,7 @@ function DropChart({
                 prices,
                 drops,
                 usage,
-                meta.battleType?.name === "Grindfest",
+                meta.battleType?.category === "Grindfest",
                 sort(Object.entries(meta.roundIndices), (x) =>
                     parseInt(x[0]),
                 ).map((x) => ({ logIdx: x[1], roundIdx: parseInt(x[0]) })),

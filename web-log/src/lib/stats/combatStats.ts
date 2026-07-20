@@ -1,105 +1,65 @@
-import { sort } from "myutils"
+import { sort, ValueOf } from "myutils"
 
 export function summarizeStyle(
     spell: CombatSummary["spell"],
     attack: CombatSummary["attack"],
     skill: CombatSummary["skill"],
 ): {
-    primary: FightingStyle
+    primary: FightingStyle | null
     secondary: FightingStyle | null
     isImperil: boolean
-    name: string
 } {
-    const spellsSorted = sort(
+    const spellsWeighted = sort(
         Object.entries(spell).map(
             (kv) => [kv[0], kv[1].events.logIdx.length] as const,
         ),
         (kv) => kv[1],
         true,
     )
-    const skillsSorted = sort(
+
+    const attackWeight = attack["Attack"]?.events.logIdx.length ?? 0
+    const skillsWeighted = sort(
         Object.entries(skill).map(
             (kv) => [kv[0], kv[1].events.logIdx.length] as const,
         ),
-        (kv) => kv[1],
+        (kv) => kv[1] + attackWeight,
         true,
     )
 
-    let mageStyle = null
-    let mageStyleWeight = 0
-    for (const [spell, weight] of spellsSorted) {
-        const style = MAGE_STYLES.find((x) => x.spells.has(spell))
-        if (style) {
-            mageStyle = style.name
-            mageStyleWeight = weight
+    const candidates = sort([...spellsWeighted, ...skillsWeighted], (x) => x[1])
+
+    let pStyle: FightingStyle | null = null
+    let pStyleWeight = 0
+    let sStyle: FightingStyle | null = null
+    let sStyleWeight = 0
+    for (const [id, weight] of candidates) {
+        const style: FightingStyle | undefined =
+            MAGE_STYLES_BY_SPELL[id] ?? MELEE_STYLES_BY_SKILL[id]
+        if (!style) {
+            continue
+        }
+        if (style.id === (pStyle as FightingStyle)?.id) {
+            continue
+        }
+
+        if (!pStyle) {
+            pStyle = style
+            pStyleWeight = weight
+        } else {
+            sStyle = style
+            sStyleWeight = weight
             break
         }
     }
-
-    let meleeStyle = null
-    let meleeStyleWeight = attack["Attack"]?.events.logIdx.length ?? 0
-    for (const [skill, weight] of skillsSorted) {
-        const style = MELEE_STYLES.find((x) => x.skills.has(skill))
-        if (style) {
-            meleeStyle = style.name
-            meleeStyleWeight = weight
-            break
-        }
-    }
-
-    const hasSecondary = (pw: number, sw: number) =>
-        sw > 0 && (pw < 100 ? true : sw >= 0.5 * pw)
-    const [pType, sType] =
-        mageStyleWeight > meleeStyleWeight
-            ? ([
-                  "mage",
-                  hasSecondary(mageStyleWeight, meleeStyleWeight)
-                      ? "melee"
-                      : null,
-              ] as const)
-            : ([
-                  "melee",
-                  hasSecondary(meleeStyleWeight, mageStyleWeight)
-                      ? "mage"
-                      : null,
-              ] as const)
 
     const isImperil =
-        (spell["Imperil"]?.events.logIdx.length ?? 0) >= mageStyleWeight / 4
+        (spell["Imperil"]?.events.logIdx.length ?? 0) >= pStyleWeight / 8
 
-    const result = {
-        name: "",
-        primary:
-            pType === "mage"
-                ? {
-                      type: pType,
-                      name: mageStyle,
-                  }
-                : {
-                      type: pType,
-                      name: meleeStyle,
-                  },
-        secondary:
-            sType === "mage"
-                ? {
-                      type: sType,
-                      name: mageStyle,
-                  }
-                : sType === "melee"
-                  ? {
-                        type: sType,
-                        name: meleeStyle,
-                    }
-                  : null,
+    return {
+        primary: pStyle,
+        secondary: sStyle,
         isImperil,
     }
-
-    result.name = result.primary.name ?? "???"
-    if (result.secondary) {
-        " + " + (result.secondary.name ?? "???")
-    }
-
-    return result
 }
 
 export type CombatSummary = {
@@ -115,17 +75,9 @@ export type CombatSummary = {
         }
     >
 } & {
-    style: (
-        | {
-              primary: FightingStyle & { type: "mage" }
-              secondary: null | (FightingStyle & { type: "melee" })
-          }
-        | {
-              primary: FightingStyle & { type: "melee" }
-              secondary: null | (FightingStyle & { type: "mage" })
-          }
-    ) & {
-        name: string
+    style: {
+        primary: FightingStyle | null
+        secondary: FightingStyle | null
         isImperil: boolean
     }
 } & {
@@ -218,56 +170,75 @@ type PassiveAttackEvent = {
 }
 type RiddlemasterEvent = {}
 
-const MAGE_STYLES = [
-    {
+const MAGE_STYLES = {
+    "Dark Mage": {
+        id: "Dark Mage",
         name: "Dark Mage",
         spells: new Set(["Ragnarok", "Disintegrate", "Corruption"]),
     },
-    {
+    "Holy Mage": {
+        id: "Holy Mage",
         name: "Holy Mage",
         spells: new Set(["Paradise Lost", "Banishment", "Smite"]),
     },
-    {
+    "Wind Mage": {
+        id: "Wind Mage",
         name: "Wind Mage",
         spells: new Set(["Storms of Njord", "Downburst", "Gale"]),
     },
-    {
+    "Elec Mage": {
+        id: "Elec Mage",
         name: "Elec Mage",
         spells: new Set(["Wrath of Thor", "Chained Lightning", "Shockblast"]),
     },
-    {
+    "Fire Mage": {
+        id: "Fire Mage",
         name: "Fire Mage",
         spells: new Set(["Flames of Loki", "Inferno", "Fiery Blast"]),
     },
-    {
+    "Cold Mage": {
+        id: "Cold Mage",
         name: "Cold Mage",
         spells: new Set(["Fimbulvetr", "Blizzard", "Freeze"]),
     },
-] as const
+} as const
+const MAGE_STYLES_BY_SPELL = Object.fromEntries(
+    Object.values(MAGE_STYLES).flatMap((style) =>
+        [...style.spells].map((spell) => [spell, style]),
+    ),
+)
 
-const MELEE_STYLES = [
-    {
+const MELEE_STYLES = {
+    "One-Handed": {
+        id: "One-Handed",
         name: "One-Handed",
         skills: new Set(["Merciful Blow", "Vital Strike", "Shield Bash"]),
     },
-    {
+    "Dual Wield": {
+        id: "Dual Wield",
         name: "Dual Wield",
         skills: new Set(["Iris Strike", "Backstab", "Frenzied Blows"]),
     },
-    {
+    "Two-Handed": {
+        id: "Two-Handed",
         name: "Two-Handed",
         skills: new Set(["Great Cleave", "Rending Blow", "Shatter Strike"]),
     },
-    { name: "Niten", skills: new Set(["Skyward Sword"]) },
-    { name: "Bonk", skills: new Set(["Concussive Strike"]) },
-] as const
+    Niten: {
+        id: "Niten",
+        name: "Niten",
+        skills: new Set(["Skyward Sword"]),
+    },
+    Bonk: {
+        id: "Bonk",
+        name: "Bonk",
+        skills: new Set(["Concussive Strike"]),
+    },
+} as const
+const MELEE_STYLES_BY_SKILL = Object.fromEntries(
+    Object.values(MELEE_STYLES).flatMap((style) =>
+        [...style.skills].map((skill) => [skill, style]),
+    ),
+)
 
-type FightingStyle =
-    | {
-          type: "mage"
-          name: (typeof MAGE_STYLES)[number]["name"] | null
-      }
-    | {
-          type: "melee"
-          name: (typeof MELEE_STYLES)[number]["name"] | null
-      }
+type FightingStyle = ValueOf<typeof MAGE_STYLES> | ValueOf<typeof MELEE_STYLES>

@@ -1,3 +1,4 @@
+from bot.lib.reaction_cog import ReactionCog
 import traceback
 
 import discord
@@ -62,6 +63,7 @@ class AmyBot(commands.Bot):
         await self.add_cog(EquipCog(self))
         await self.add_cog(LotteryCog(self))
         await self.add_cog(PreviewCog(self))
+        await self.add_cog(ReactionCog(self))
         await self.add_cog(MetaCog(self))  # should be last cog added
 
         SERVER_LOGGER.info(f"Logged in as {bot.user}")

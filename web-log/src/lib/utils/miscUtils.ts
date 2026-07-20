@@ -61,7 +61,6 @@ export function useAsync<TReq, TRes>(
     const [request, setRequest] = React.useState<TReq>(init)
     const [data, setData] = React.useState<TRes | null>(null)
     const [isPending, setIsPending] = React.useState(true)
-    const [isStale, setIsStale] = React.useState(true)
 
     React.useEffect(() => {
         let isCancelled = false
@@ -72,7 +71,54 @@ export function useAsync<TReq, TRes>(
             if (!isCancelled) {
                 setData(d)
                 setIsPending(false)
-                setIsStale(false)
+            }
+        })()
+
+        setIsPending(true)
+
+        return () => {
+            isCancelled = true
+        }
+    }, [request])
+
+    return {
+        data,
+        isPending,
+        request,
+        setRequest,
+    }
+}
+
+export function useAsyncGen<TReq, TRes>(
+    getter: (req: TReq) => AsyncGenerator<TRes, TRes, void>,
+    init: TReq,
+) {
+    const [request, setRequest] = React.useState<TReq>(init)
+    const [data, setData] = React.useState<TRes | null>(null)
+    const [isPending, setIsPending] = React.useState(true)
+    const [isStale, setIsStale] = React.useState(true)
+
+    React.useEffect(() => {
+        let isCancelled = false
+
+        const req = request
+        const gen = getter(req)
+        ;(async () => {
+            while (true) {
+                const { value, done } = await gen.next()
+                if (isCancelled) {
+                    return
+                }
+
+                if (done) {
+                    setData(value)
+                    setIsStale(false)
+                    setIsPending(false)
+                    return
+                } else {
+                    setData(value)
+                    setIsStale(true)
+                }
             }
         })()
 
@@ -81,6 +127,7 @@ export function useAsync<TReq, TRes>(
 
         return () => {
             isCancelled = true
+            gen.return(null as any)
         }
     }, [request])
 

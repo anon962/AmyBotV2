@@ -35,6 +35,14 @@ def list_logs(
 def _select_all_logs(
     id_user: str | None = None,
     key_user: str | None = None,
+    cond: WhereBuilder | None = None,
+    cond_join: str | None = None,
+    cond_cols: list[str] | None = None,
+    cond_vals: dict | None = None,
+    order_by: str | None = None,
+    order_by_desc=False,
+    offset=0,
+    limit=999_999,
 ):
     db = init_db()
 
@@ -54,6 +62,22 @@ def _select_all_logs(
         wb.add("bl.password IS NULL")
         wb.add("COALESCE(bl.published_at, bl.submitted_at) <= :now")
 
+    other_where_clause = ""
+    other_col_clause = ""
+    other_join_clause = ""
+    if cond:
+        other_where_clause = cond.print()[0]
+        if cond_join:
+            other_join_clause = cond_join
+        if cond_cols:
+            other_col_clause = ", ".join(cond_cols)
+
+    order_by_clause = ""
+    if order_by:
+        order_by_clause = (
+            "ORDER BY " + order_by + " " + ("DESC" if order_by_desc else "ASC")
+        )
+
     rs = db.execute(
         f"""
         WITH logs AS (
@@ -66,18 +90,27 @@ def _select_all_logs(
                     id_user,
                 COALESCE(bl.published_at, bl.submitted_at) added_at,
                 COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at
-
             FROM battle_logs bl
             {wb.print()[0]}
         )
         SELECT
             bl.*,
             u.name
+            {other_col_clause}
         FROM logs bl
         LEFT JOIN users u
             ON u.id = bl.id_user
+        {"\n".join(other_join_clause)}
+        {other_where_clause}
+        {order_by_clause}
+        LIMIT {limit}
+        OFFSET {offset}
         """,
-        dict(id_user=id_user, now=datetime.now(timezone.utc).isoformat()),
+        dict(
+            id_user=id_user,
+            now=datetime.now(timezone.utc).isoformat(),
+            **(cond_vals or dict()),
+        ),
     ).fetchall()
 
     logs = []
@@ -537,3 +570,80 @@ def delete_user(
         [id],
     )
     db.commit()
+
+
+@log_router.post("/search_logs")
+def search_logs(
+    page: int = Body(...),
+    pageSize: int = Body(100),
+    battleType: list[str] | None = Body(None),
+    primaryStyle: str | None = Body(None),
+    secondaryStyle: str | None = Body(None),
+    isImperil: bool | None = Body(None),
+    startDate: str | None = Body(None),
+    endDate: str | None = Body(None),
+    sort: dict | None = Body(None),
+    errors: dict | None = Body(None),
+):
+    join = "LEFT JOIN battle_logs_search_stats search ON search.id = bl.id"
+    cols = "search.data AS search_data"
+    order_by = None
+    order_by_desc = False
+
+    wb = WhereBuilder("AND")
+    vals = dict()
+    if battleType:
+        battle_type_wb = wb.add_builder(WhereBuilder("OR"))
+        for idx, bt_id in enumerate(battleType):
+            val_id = "bt" + str(idx)
+            battle_type_wb.add(f"search.data -> '$.meta.battleType.id' = :{val_id}")
+            vals[val_id] = bt_id
+    if primaryStyle:
+        wb.add("search.data ->> '$.style.primary' = :primaryStyle")
+        vals["primaryStyle"] = primaryStyle
+    if secondaryStyle:
+        wb.add("search.data ->> '$.style.secondary' = :secondaryStyle")
+        vals["secondaryStyle"] = secondaryStyle
+    if isImperil is not None:
+        wb.add(
+            f"""imperil_wb.add("search.data ->> '$.style.isImperil' = {int(isImperil)}")"""
+        )
+    if startDate:
+        wb.add("search.data ->> 'bl.created_at' >= :startDate")
+        vals["startDate"] = datetime.fromisoformat(startDate).isoformat()
+    if endDate:
+        wb.add("search.data ->> 'bl.created_at' <= :endDate")
+        vals["endDate"] = datetime.fromisoformat(endDate).isoformat()
+    if errors:
+        for k in [
+            "parsing",
+            "inconsistentBattleTypes",
+            "missingStart",
+            "missingEnd",
+            "dupes",
+        ]:
+            if errors.get(k) == False:
+                wb.add(f"search.data ->> 'bl.{k}' = 0")
+
+    if sort:
+        match sort["type"]:
+            case "date":
+                order_by = "bl.created_at"
+            case "profit":
+                order_by = "search.data ->> '$.finances.profit'"
+            case "turns":
+                order_by = "JSON_ARRAY_LENGTH(search.data -> '$.meta.turnIndices')"
+
+        if sort.get("order") == "desc":
+            order_by_desc = True
+
+    return _select_all_logs(
+        cond=wb,
+        cond_join=join,
+        cond_cols=cols,
+        cond_vals=vals,
+        limit=pageSize,
+        offset=pageSize * page,
+        order_by=order_by,
+        order_by_desc=order_by_desc,
+    )

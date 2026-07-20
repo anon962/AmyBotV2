@@ -10,9 +10,11 @@ class WhereBuilder:
 
     def add(self, expr: str, data: Any = None):
         self.fragments.append(Condition(expr, data))
+        return self
 
-    def add_builder(self, builder: "WhereBuilder"):
+    def add_builder(self, builder: "WhereBuilder") -> "WhereBuilder":
         self.fragments.append(builder)
+        return builder
 
     def print(self, root=True) -> tuple[str, list[Any]]:
         if len(self.fragments) == 0:

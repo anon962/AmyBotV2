@@ -1,9 +1,11 @@
-import { CompleteLog } from "@/lib/logDb/schema"
+import { CompleteLog, LogMeta } from "@/lib/logDb/schema"
+import { SearchStats } from "@/lib/searchStats/searchStats"
 import { summarizeFinances } from "@/lib/stats/dropStats"
 import { IndexMap } from "@/lib/stats/indexMap"
 import { MetaSummary } from "@/lib/stats/metaStats"
 import { AllSummaryStats, ListingStats } from "@/lib/summary"
 import { newContext } from "@/lib/utils/miscUtils"
+import { CustomMap } from "myutils"
 
 export interface TLogSource {
     search: (req: LogSearchRequest) => Promise<LogSearchResult>
@@ -15,33 +17,60 @@ export interface TLogSource {
 export interface LogSearchRequest {
     page: number
 
-    battleType?: string[]
-    style?: string[]
-    start?: string
-    end?: string
-    errors?: {
-        mode: "exclude" | "include"
-        ids: Array<keyof MetaSummary["errors"]>
-    }
+    battleType?: string[] | null
+    primaryStyle?: string | null
+    secondaryStyle?: string | null
+    isImperil?: boolean | null
+    startDate?: string | null
+    endDate?: string | null
+    errors?: Record<keyof MetaSummary["errors"], boolean | null> | null
 
-    sort?: {
-        type: "date" | "profit" | "turns"
-    } & {
-        order?: "asc" | "desc"
-    }
+    sort?:
+        | ({
+              type: "date" | "profit" | "turns"
+          } & {
+              order?: "asc" | "desc" | null
+          })
+        | null
 }
 
-export interface LogSearchResult {
+export interface LogSearchResponse {
     currPage: number
     lastPage: number
     resultCount: number
-    pages: Record<number, any>
+    pageSize: number
+    results: Array<LogSearchResult>
+}
+
+export interface LogSearchResult {
+    id: string
+    meta: LogMeta
+    stats: SearchStats
 }
 
 class LogSourceRemote {
     private logCache = new Map<string, CompleteLog>()
-    private statCache = new Map<string, AllSummaryStats>()
-    private pending = new Map<string, Promise<CompleteLog>>()
+
+    private summaryCache = new Map<string, AllSummaryStats>()
+    private summaryPending = new Map<string, Promise<AllSummaryStats>>()
+
+    private sep = "|LogSourceRemote|"
+    private searchCache = new CustomMap<
+        [LogSearchRequest, number],
+        Array<LogSearchResult>,
+        string
+    >({
+        toRaw: (k) => this.toSearchKey(k),
+        fromRaw: (k) => this.fromSearchKey(k),
+    })
+    private searchPending = new CustomMap<
+        [LogSearchRequest, number],
+        Promise<Array<LogSearchResult>>,
+        string
+    >({
+        toRaw: (k) => this.toSearchKey(k),
+        fromRaw: (k) => this.fromSearchKey(k),
+    })
 
     constructor(d: Exclude<typeof window.HV_LOG.apiData, undefined>) {
         this.logCache.set(d.log.id, {
@@ -56,7 +85,7 @@ class LogSourceRemote {
         })
 
         const p = d.log.parsed
-        this.statCache.set(d.log.id, {
+        this.summaryCache.set(d.log.id, {
             meta: p.meta,
             combat: p.combat,
             drops: p.drops,
@@ -71,7 +100,8 @@ class LogSourceRemote {
     }
 
     async search(req: LogSearchRequest) {
-        throw new Error("todo")
+        if (this.searchCache.has([req, req.page])) {
+        }
     }
 
     async fetchLog(id: string) {
@@ -82,14 +112,27 @@ class LogSourceRemote {
     }
 
     async fetchStats(id: string) {
-        if (this.statCache.has(id)) {
-            return this.statCache.get(id)!
+        if (this.summaryCache.has(id)) {
+            return this.summaryCache.get(id)!
         }
         throw new Error("not implemented")
     }
 
     async fetchListingStats(id: string) {
         throw new Error("not implemented")
+    }
+
+    private toSearchKey(k: [LogSearchRequest, number]) {
+        const req = {
+            ...k[0],
+            page: null,
+        }
+
+        return [JSON.stringify(req), String(k[1])].join(this.sep)
+    }
+    private fromSearchKey(raw: string): [LogSearchRequest, number] {
+        const [reqRaw, pageRaw] = raw.split(this.sep)
+        return [JSON.parse(reqRaw), parseInt(pageRaw)]
     }
 }
 

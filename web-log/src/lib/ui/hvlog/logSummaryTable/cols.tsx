@@ -138,7 +138,7 @@ export function preprocessBattleTypeSingle(summary: MetaSummary) {
     let content
     let className = []
 
-    switch (summary.battleType?.name) {
+    switch (summary.battleType?.category) {
         case undefined:
             content = "-"
             break
@@ -146,7 +146,7 @@ export function preprocessBattleTypeSingle(summary: MetaSummary) {
             className.push("gf")
             content = "Grindfest"
             break
-        case "random encounter":
+        case "RE":
             className.push("re")
             content = "Random Encounter"
             break
