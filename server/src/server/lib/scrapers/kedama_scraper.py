@@ -268,7 +268,7 @@ class KedamaScraper:
                         result, is_mat = parse_row(auction_id, r)
                         type = "mats" if is_mat else "equips"
                         item_data[type].append(result)
-                    except:
+                    except Exception:
                         SERVER_LOGGER.exception(f"Failed to parse line: {text}")
                         item_data["fails"].append(
                             dict(

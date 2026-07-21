@@ -40,7 +40,7 @@ class PermissionsService:
             self.default_perms = self._read_file(
                 paths.CONFIG_DIR / "default_perms.toml"
             )
-        except:
+        except Exception:
             SERVER_LOGGER.exception("Unable to load default perms file")
             raise
 
@@ -121,14 +121,14 @@ class PermissionsService:
 
         try:
             guild_id = int(fp.stem)
-        except:
+        except Exception:
             rename()
             return
 
         try:
             perms = self._read_file(fp)
             self.perms[guild_id] = perms
-        except:
+        except Exception:
             if invalidate:
                 rename()
                 if guild_id in self.perms:

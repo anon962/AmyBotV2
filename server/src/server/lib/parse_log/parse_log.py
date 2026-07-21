@@ -1,3 +1,5 @@
+from typing import Literal
+from typing import TypedDict
 import orjson
 from server.lib import SERVER_LOGGER
 import zstd  # type: ignore
@@ -41,48 +43,158 @@ def select_log_text(db, id: str):
         return r["log"]
 
 
-def parse_logs_cached(db, ids: list[str], regenerate=False):
-    data = {id: None for id in ids}
-    if not regenerate:
-        for id in ids:
+def parse_logs_cached(
+    db,
+    ids: list[str],
+    stages: set[_ParseStage],
+    regenerate=False,
+):
+    events_cache = dict()
+    details_cache = dict()
+    search_cache = dict()
+
+    def select(id: str, table: str, cache: dict):
+        if id not in cache:
             r = db.execute(
-                """
+                f"""
                 SELECT data
-                FROM battle_logs_summary_stats
+                FROM {table}
                 WHERE id = ?
                 """,
                 [id],
             ).fetchone()
+
             if r:
-                data[id] = orjson.loads(r["data"])
+                cache[id] = orjson.loads(r["data"])
+            else:
+                cache[id] = None
 
-    missing = [id for id in data if data[id] is None]
-    if missing:
-        logs = [select_log_text(db, id) for id in missing]
-        parsed = parse_logs(logs)
+        return cache[id]
 
-        for id, p in zip(missing, parsed):
-            db.execute(
-                """
-                INSERT OR REPLACE INTO battle_logs_summary_stats (
-                    id, data
-                ) VALUES (
-                    ?, ?
+    select_events = lambda id: select(id, "battle_logs_events", events_cache)
+    select_details = lambda id: select(id, "battle_logs_details_summary", details_cache)
+    select_search = lambda id: select(id, "battle_logs_search_summary", search_cache)
+
+    reqs = []
+    prices = None
+    for id in ids:
+        req = _ParseRequest(
+            type="parse",
+            id=id,
+            stages=set(),
+            prices=None,
+            log=None,
+            events=None,
+            details=None,
+        )
+
+        if regenerate:
+            req["stages"] = set(["events", "details", "search"])
+            prices = prices or load_prices()
+            req["prices"] = prices
+            req["log"] = select_log_text(db, id)
+            reqs.append(req)
+            continue
+
+        if "events" in stages:
+            if not select_events(id):
+                req["stages"].add("events")
+        if "details" in stages:
+            if not select_details(id):
+                req["stages"].add("details")
+        if "search" in stages:
+            if not select_search(id):
+                req["stages"].add("search")
+
+        if req["stages"]:
+            reqs.append(req)
+
+        if "search" in req["stages"]:
+            if req["details"]:
+                pass
+            elif select_details(id):
+                req["details"] = select_details(id)
+            elif not req["events"] and select_events(id):
+                req["events"] = select_events(id)
+                req["stages"].add("details")
+            else:
+                req["log"] = req["log"] or select_log_text(db, id)
+                req["stages"].add("details")
+                req["stages"].add("events")
+
+            prices = prices or load_prices()
+            req["prices"] = prices
+
+        if "details" in req["stages"]:
+            if req["events"]:
+                pass
+            elif select_events(id):
+                req["events"] = select_events(id)
+            else:
+                req["log"] = req["log"] or select_log_text(db, id)
+                req["stages"].add("details")
+                req["stages"].add("events")
+
+        if "events" in req["stages"]:
+            req["log"] = req["log"] or select_log_text(db, id)
+
+    if reqs:
+        parsed = parse_logs(reqs)
+        for req, res in zip(reqs, parsed):
+            id = req["id"]
+            if res["events"]:
+                db.execute(
+                    """
+                    INSERT OR REPLACE INTO battle_logs_events (
+                        id, data
+                    ) VALUES (
+                        ?, ?
+                    )
+                    """,
+                    [id, orjson.dumps(res["events"])],
                 )
-                """,
-                [id, orjson.dumps(p)],
-            )
+                events_cache[id] = res["events"]
+            if res["details"]:
+                db.execute(
+                    """
+                    INSERT OR REPLACE INTO battle_logs_details_summary (
+                        id, data
+                    ) VALUES (
+                        ?, ?
+                    )
+                    """,
+                    [id, orjson.dumps(res["details"])],
+                )
+                details_cache[id] = res["details"]
+            if res["search"]:
+                db.execute(
+                    """
+                    INSERT OR REPLACE INTO battle_logs_search_summary (
+                        id, data
+                    ) VALUES (
+                        ?, ?
+                    )
+                    """,
+                    [id, orjson.dumps(res["search"])],
+                )
+                search_cache[id] = res["search"]
+
             db.commit()
 
-            data[id] = p
+    if reqs:
+        SERVER_LOGGER.info(f"Summarized {len(reqs)} battle logs")
 
-    if missing:
-        SERVER_LOGGER.info(f"Summarized {len(missing)} battle logs")
+    return [
+        dict(
+            events=events_cache.get(id),
+            details=details_cache.get(id),
+            search=search_cache.get(id),
+        )
+        for id in ids
+    ]
 
-    return [data[id] for id in ids]
 
-
-def parse_logs(logs: list[str]):
+def parse_logs(reqs: list[_ParseRequest]):
     proc = subprocess.Popen(
         ["pnpm", "-C", str(ROOT_DIR / "web-log"), "exec", "tsx", "src/cli.ts"],
         stdin=subprocess.PIPE,
@@ -91,8 +203,13 @@ def parse_logs(logs: list[str]):
         text=True,
         bufsize=1,
     )
+    stdin: IO = proc.stdin  # type: ignore
+    stdout: IO = proc.stdout  # type: ignore
+    stderr: IO = proc.stderr  # type: ignore
 
-    def send(req: dict):
+    def send(req: _ParseRequest):
+        req["stages"] = list(req["stages"])
+
         stdin.write(json.dumps(req) + "\n")
         stdin.flush()
         resp = stdout.readline()
@@ -110,35 +227,11 @@ def parse_logs(logs: list[str]):
 
     data = []
     try:
-        pbar = logs if len(logs) < 10 else tqdm(logs)
-        for text in pbar:
-            stdin: IO = proc.stdin  # type: ignore
-            stdout: IO = proc.stdout  # type: ignore
-            stderr: IO = proc.stderr  # type: ignore
+        pbar = reqs if len(reqs) < 10 else tqdm(reqs)
+        for req in pbar:
+            parsed = send(req)
+            data.append(parsed)
 
-            parsed = send(
-                (
-                    dict(
-                        type="parse",
-                        logText=text,
-                    )
-                )
-            )
-
-            stats = send(
-                (
-                    dict(
-                        type="stats",
-                        entries=parsed["entries"],
-                    )
-                )
-            )
-            data.append(
-                dict(
-                    events=parsed["entries"],
-                    **stats,
-                )
-            )
         return data
     finally:
         proc.kill()
@@ -184,7 +277,7 @@ def humanize_fighting_style(combat: dict):
 
         if p and not s:
             return p["name"]
-        else:
+        elif p and s:
             return f"{p['name']} + {s['name']}"
     except Exception:
         print(combat)
@@ -224,3 +317,15 @@ def load_prices():
     by_name["Chaos Token"] = by_name["Precursor Artifact"] / 10
 
     return by_name
+
+
+_ParseStage = Literal["events", "details", "search"]
+
+
+class _ParseRequest(TypedDict):
+    type: Literal["parse"]
+    stages: set[_ParseStage]
+    prices: dict | None
+    log: str | None
+    events: list[dict] | None
+    details: dict | None

@@ -114,7 +114,7 @@ def init_db() -> Db:
         )
         db.execute(
             """
-            CREATE TABLE IF NOT EXISTS battle_logs_summary_stats (
+            CREATE TABLE IF NOT EXISTS battle_logs_events (
                 id          TEXT        NOT NULL,
                 data        BLOB        NOT NULL,
 
@@ -125,7 +125,18 @@ def init_db() -> Db:
         )
         db.execute(
             """
-            CREATE TABLE IF NOT EXISTS battle_logs_search_stats (
+            CREATE TABLE IF NOT EXISTS battle_logs_details_summary (
+                id          TEXT        NOT NULL,
+                data        BLOB        NOT NULL,
+
+                PRIMARY KEY (id),
+                FOREIGN KEY (id) REFERENCES battle_logs (id)
+            ) STRICT;
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS battle_logs_search_summary (
                 id          TEXT        NOT NULL,
                 data        BLOB        NOT NULL,
 

@@ -1,11 +1,9 @@
-import { FinanceSummary } from "../stats/dropStats"
-import { MetaSummary } from "../stats/metaStats"
-import { AllSummaryStats } from "../summary"
-import { LogMeta } from "../logDb/schema"
-import { CombatSummary } from "../stats/combatStats"
+import { FinanceSummary } from "./stats/dropStats"
+import { MetaSummary } from "./stats/metaStats"
+import { DetailsSummary } from "./summary"
+import { CombatSummary } from "./stats/combatStats"
 
-export interface SearchStats {
-    superMeta: LogMeta
+export interface SearchSummary {
     meta: MetaSummary
     finances: FinanceSummary
     equips: string[]
@@ -15,10 +13,9 @@ export interface SearchStats {
 const EQUIP_SUMMARY_PATT = /^(?:Magnificent|Legendary|Peerless).*$/
 
 export function summarizeSearchStats(
-    superMeta: LogMeta,
-    summary: AllSummaryStats,
-): SearchStats {
-    const equips: SearchStats["equips"] = []
+    summary: Omit<DetailsSummary, "indexMap">,
+): SearchSummary {
+    const equips: SearchSummary["equips"] = []
 
     for (const x of Object.values(summary.drops)) {
         if (x.isEquip && EQUIP_SUMMARY_PATT.test(x.key)) {
@@ -27,7 +24,6 @@ export function summarizeSearchStats(
     }
 
     return {
-        superMeta,
         meta: summary.meta,
         finances: summary.finances,
         equips,

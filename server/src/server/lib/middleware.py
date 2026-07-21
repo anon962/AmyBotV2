@@ -52,7 +52,7 @@ class ErrorLog(BaseHTTPMiddleware):
         try:
             resp = await call_next(request)
             return resp
-        except:
+        except Exception:
             SERVER_LOGGER.exception("")
             raise
 

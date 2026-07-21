@@ -66,7 +66,7 @@ class MinPriceKey(Keyword):
     def convert(cls, text: str) -> int | None:
         try:
             return price_to_int(text)
-        except:
+        except Exception:
             return None
 
 
@@ -83,7 +83,7 @@ class MaxPriceKey(Keyword):
     def convert(cls, text: str) -> int | None:
         try:
             return price_to_int(text)
-        except:
+        except Exception:
             return None
 
 

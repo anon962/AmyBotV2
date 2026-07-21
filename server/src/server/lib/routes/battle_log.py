@@ -1,3 +1,4 @@
+import math
 import orjson
 from server.lib.parse_log.parse_log import (
     parse_logs_cached,
@@ -20,6 +21,8 @@ from compression import zstd
 
 log_router = APIRouter()
 
+WEB_LOG_TEMPLATE_DIR = paths.ROOT_DIR / "web-log" / "src" / "templates"
+
 
 @log_router.get("/battle_logs")
 def list_logs(
@@ -36,7 +39,7 @@ def _select_all_logs(
     id_user: str | None = None,
     key_user: str | None = None,
     cond: WhereBuilder | None = None,
-    cond_join: str | None = None,
+    cond_join: list[str] | None = None,
     cond_cols: list[str] | None = None,
     cond_vals: dict | None = None,
     order_by: str | None = None,
@@ -68,9 +71,9 @@ def _select_all_logs(
     if cond:
         other_where_clause = cond.print()[0]
         if cond_join:
-            other_join_clause = cond_join
+            other_join_clause = "\n".join(cond_join)
         if cond_cols:
-            other_col_clause = ", ".join(cond_cols)
+            other_col_clause = ", " + ", ".join(cond_cols)
 
     order_by_clause = ""
     if order_by:
@@ -100,7 +103,7 @@ def _select_all_logs(
         FROM logs bl
         LEFT JOIN users u
             ON u.id = bl.id_user
-        {"\n".join(other_join_clause)}
+        {other_join_clause}
         {other_where_clause}
         {order_by_clause}
         LIMIT {limit}
@@ -207,7 +210,8 @@ def _select_log(
 
     r["parsed"] = parse_logs_cached(
         db,
-        [r["id"]],
+        ids=[r["id"]],
+        stages=set(["events", "details", "search"]),
         regenerate=regenerate,
     )[0]
 
@@ -288,21 +292,6 @@ def create_log(
     return r
 
 
-@log_router.get("/logs/{id:str}/hvlog.js")
-def view_log_js_data(
-    id: str,
-    id_user: str | None = None,
-    key_user: str | None = None,
-    password: str | None = None,
-):
-    js = (paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text()
-
-    return responses.Response(
-        content=js,
-        media_type="text/javascript",
-    )
-
-
 @log_router.get("/logs/{id:str}/data.js")
 def view_log_data(
     id: str,
@@ -310,27 +299,32 @@ def view_log_data(
     key_user: str | None = None,
     password: str | None = None,
 ):
-
+    log = _select_log(
+        id=id,
+        id_user=id_user,
+        key_user=key_user,
+        password=password,
+    )
     apiData = dict(
         prices=load_prices(),
-        log=_select_log(
-            id=id,
-            id_user=id_user,
-            key_user=key_user,
-            password=password,
-            regenerate=True,
-        ),
+        logs=[
+            dict(
+                id=id,
+                meta=dict(
+                    start=log["created_at"],
+                    lastUpdate=log["created_at"],
+                    version=-999,
+                    world="persistent",
+                ),
+                entries=log["parsed"]["events"]["entries"],
+            )
+        ],
+        details=[log["parsed"]["details"]],
     )
 
     js = f"""
         var HV_LOG = {{
             apiData: ({orjson.dumps(apiData).decode('utf-8')}),
-        }};
-
-        var process = {{
-            env: {{
-                NODE_ENV: "production"
-            }}
         }};
         """
 
@@ -344,6 +338,7 @@ def view_log_data(
 def view_log_js():
     return responses.Response(
         content=(paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text(),
+        # content=(paths.ROOT_DIR / "web-log" / "dist" / "tmp.js").read_text(), # @DEBUG
         media_type="text/javascript",
         headers={
             "Cache-Control": "max-age=120",
@@ -369,7 +364,8 @@ def view_log(
     key_user: str | None = None,
     password: str | None = None,
 ):
-    template = (paths.ROOT_DIR / "web-log" / "src" / "index.html").read_text()
+    # template = (WEB_LOG_TEMPLATE_DIR / ".." / "index.html").read_text()
+    template = (WEB_LOG_TEMPLATE_DIR / "logDetails.html").read_text()
 
     template = template.replace("%ID%", id)
 
@@ -395,6 +391,14 @@ def view_all_logs(
     id_user: str | None = None,
     key_user: str | None = None,
 ):
+    template = (WEB_LOG_TEMPLATE_DIR / "logList.html").read_text()
+    return responses.HTMLResponse(
+        template,
+        headers={
+            "Cache-Control": "max-age=120",
+        },
+    )
+
     logs = _select_all_logs(
         id_user=id_user,
         key_user=key_user,
@@ -575,7 +579,7 @@ def delete_user(
 @log_router.post("/search_logs")
 def search_logs(
     page: int = Body(...),
-    pageSize: int = Body(100),
+    pageSize: int = Body(40),
     battleType: list[str] | None = Body(None),
     primaryStyle: str | None = Body(None),
     secondaryStyle: str | None = Body(None),
@@ -585,10 +589,10 @@ def search_logs(
     sort: dict | None = Body(None),
     errors: dict | None = Body(None),
 ):
-    join = "LEFT JOIN battle_logs_search_stats search ON search.id = bl.id"
-    cols = "search.data AS search_data"
-    order_by = None
-    order_by_desc = False
+    join = ["LEFT JOIN battle_logs_search_stats search ON search.id = bl.id"]
+    cols = ["search.data AS search_data"]
+    order_by = "bl.created_at"
+    order_by_desc = True
 
     wb = WhereBuilder("AND")
     vals = dict()
@@ -634,10 +638,10 @@ def search_logs(
             case "turns":
                 order_by = "JSON_ARRAY_LENGTH(search.data -> '$.meta.turnIndices')"
 
-        if sort.get("order") == "desc":
-            order_by_desc = True
+        if sort.get("order"):
+            order_by_desc = sort["order"] == "desc"
 
-    return _select_all_logs(
+    logs = _select_all_logs(
         cond=wb,
         cond_join=join,
         cond_cols=cols,
@@ -646,4 +650,31 @@ def search_logs(
         offset=pageSize * page,
         order_by=order_by,
         order_by_desc=order_by_desc,
+    )
+
+    parsed = parse_logs_cached(
+        init_db(),
+        [l["id"] for l in logs],
+        ["search"],
+        # regenerate=True,
+    )
+
+    return dict(
+        currPage=page,
+        lastPage=math.ceil(len(logs) / pageSize),
+        resultCount=len(logs),
+        pageSize=pageSize,
+        results=[
+            dict(
+                id=l["id"],
+                meta=dict(
+                    start=l["created_at"],
+                    lastUpdate=l["created_at"],
+                    version=-999,
+                    world="persistent",
+                ),
+                search=p["search"],
+            )
+            for [l, p] in zip(logs, parsed)
+        ],
     )

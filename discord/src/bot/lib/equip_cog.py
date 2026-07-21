@@ -252,7 +252,7 @@ Everything after the equip name ("peerless staff") is optional
                         val = convert(q_val)
                         if val is not None:
                             data[key] = val
-                    except:
+                    except Exception:
                         continue
 
             # rem should be kw-free now

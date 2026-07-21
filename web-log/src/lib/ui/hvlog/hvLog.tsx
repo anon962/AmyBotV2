@@ -5,7 +5,10 @@ import { useAsync } from "@/lib/utils/miscUtils"
 import { readUrl, RootComponent } from "@/lib/utils/userscriptUtils"
 import { StrictMode } from "react"
 import { LogDetailsPane } from "./logDetailsPane"
-import { LOG_SOURCE } from "./logList/logSource"
+import { LOG_SOURCE } from "./logSource"
+import { CustomMap, range, zip } from "myutils"
+import { LogList } from "./logList"
+import { Router } from "./router"
 
 // @fixme: log list
 //    filter
@@ -23,6 +26,9 @@ import { LOG_SOURCE } from "./logList/logSource"
 // @fixme: income per round
 // @fixme: search endpoint
 // @fixme: price endpoint
+// @fixme: version
+// @fixme: price history
+// @fixme: client vs server entry points
 
 // @todo: equip drop search
 // @todo: global equip drops
@@ -34,36 +40,42 @@ import { LOG_SOURCE } from "./logList/logSource"
 // @todo: profit history
 
 export const HvLog: RootComponent = ({}) => {
+    const routes = new CustomMap({
+        toRaw: (parts) => parts.join("/"),
+        fromRaw: (raw) => raw.split("/"),
+        initValue: (
+            [
+                [
+                    "logs/*",
+                    (parts: string[]) => <LogDetailsRoute id={parts[1]} />,
+                ],
+                ["logs", () => <LogListRoute />],
+            ] as const
+        ).map((kv) => [kv[0].split("/"), kv[1]] as const),
+    })
+
     return (
         <StrictMode>
             <LOG_SOURCE.Provider>
-                <LogDetailsRoute />
+                <Router routes={routes} />
             </LOG_SOURCE.Provider>
         </StrictMode>
     )
 }
 
-function Router() {
-    const { parts } = readUrl()
-
-    if (parts[0] === "logs") {
-        return <LogDetailsRoute />
-    }
-
-    return <LogListRoute />
-}
-
 function LogListRoute() {
-    return <></>
+    return (
+        <>
+            <LogList />
+        </>
+    )
 }
 
-function LogDetailsRoute() {
-    const apiData = window.HV_LOG.apiData!
-
+function LogDetailsRoute(props: { id: string }) {
     const logSource = LOG_SOURCE.useContext()
     const srcData = useAsync(async () => {
-        const log = await logSource.fetchLog(apiData.log.id)
-        const stats = await logSource.fetchStats(apiData.log.id)
+        const log = await logSource.fetchLog(props.id)
+        const details = await logSource.fetchDetails(props.id)
         // const s = v91.summarize(log)
         // const stats = {
         //     ...s,
@@ -79,12 +91,18 @@ function LogDetailsRoute() {
         //         s.meta.eventCount,
         //     ),
         // }
-        return { log, stats }
+        return { log, details }
     }, null)
 
-    const d = new Date(apiData.log.created_at)
-    const zfill = (x: number, n = 2) => x.toString().padStart(n, "0")
-    const title = `${humanizeBattleType(apiData.log.parsed.meta!.battleType, apiData.log.parsed.meta!.round?.end ?? null)} - ${apiData.log.name || "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
+    let title
+    if (srcData.data) {
+        const d = new Date(srcData.data.log.meta.start)
+        const m = srcData.data.details.meta
+        const zfill = (x: number, n = 2) => x.toString().padStart(n, "0")
+        title = `${humanizeBattleType(m.battleType, m.round?.end ?? null)} - ${window.HV_LOG.apiData.username ?? "(anonymous)"} - ${d.getFullYear()}-${zfill(d.getMonth())}-${zfill(d.getDate())} ${zfill(d.getHours())}:${zfill(d.getMinutes())}`
+    } else {
+        title = "-"
+    }
 
     return (
         <div className="w-full h-full flex flex-col overflow-hidden gap-4 p-4 pb-8">
@@ -101,8 +119,8 @@ function LogDetailsRoute() {
             <div className="w-full max-w-[60rem] h-full mx-auto">
                 <LogDetailsPane
                     log={srcData.data?.log ?? null}
-                    prices={apiData.prices}
-                    stats={srcData.data?.stats ?? null}
+                    prices={window.HV_LOG.apiData.prices!}
+                    details={srcData.data?.details ?? null}
                 />
             </div>
         </div>

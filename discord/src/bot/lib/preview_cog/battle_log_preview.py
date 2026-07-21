@@ -1,3 +1,4 @@
+from server.lib.parse_log.parse_log import humanize_battle_type
 from server.utils.discord import color_crop
 from PIL.Image import Resampling
 from bot.lib.preview_cog.thread_preview import _round_corners
@@ -48,7 +49,7 @@ async def format_battle_log_preview(url: str):
     p = d["parsed"]
 
     template = (DATA_DIR / "log_preview_template.html").read_text()
-    template = template.replace("%TYPE%", p["meta"]["battleType"]["name"])
+    template = template.replace("%TYPE%", humanize_battle_type(p["meta"]))
     template = template.replace("%PLAYER%", d["name"])
     template = template.replace(
         "%DATE%", datetime.fromisoformat(d["created_at"]).strftime("%Y-%m-%d")
@@ -59,15 +60,30 @@ async def format_battle_log_preview(url: str):
         + " + "
         + (p["combat"]["style"].get("secondary") or dict()).get("name", ""),
     )
-    template = template.replace("%TURNS%", format(p["num_turns"], ","))
-    template = template.replace("%PROFIT%", format(round(p["money"]["net"]), ",") + "c")
+    template = template.replace("%TURNS%", format(len(p["meta"]["turnIndices"]), ","))
     template = template.replace(
-        r"%GROSS%", format(round(p["money"]["income"]), ",") + "c"
+        "%PROFIT%",
+        "∞",  # format(round(p["finances"]["profit"]), ",") + "c"
+    )
+    template = template.replace(
+        r"%GROSS%",
+        "∞",  #  format(round(p["finances"]["income"]), ",") + "c"
     )
 
     eqs = []
-    for eq in p["equips"]:
-        if eq.startswith("Magn"):
+    for x in p["drops"].values():
+        if not x["isEquip"]:
+            continue
+
+        eq = x["name"]
+        if not any(
+            eq.startswith(tier)
+            for tier in [
+                "Peerl",
+                "Legen",
+                # "Magn",
+            ]
+        ):
             continue
         tier = eq.split(" ")[0]
         eq = eq.replace(tier, tier[0] + ".")
@@ -84,9 +100,10 @@ async def format_battle_log_preview(url: str):
         ("Spirit Elixir", "sp"),
         ("Spirit Potion", "sp"),
     ]:
-        count = p["casts"].get(key, 0) or p["items"].get(key, 0)
-        if not count:
+        cat = p["combat"]["spell"].get(key) or p["usage"].get(key)
+        if not cat:
             continue
+        count = len(cat["events"]["logIdx"])
         heals.append(f'<div class="{cls}">{count:,} {key}s</div>')
     template = template.replace("%HEALS%", "\n".join(heals))
     template = template.replace("%HEIGHT%", f"{round(len(heals), 2) * 0.75}rem")

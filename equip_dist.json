@@ -1,0 +1,629 @@
+{
+  "prefix": {
+    "Ironsilk": {
+      "Ruby": 14,
+      "Jade": 17,
+      "Reinforced": 14,
+      "Zircon": 14,
+      "Cobalt": 5,
+      "Amber": 7
+    },
+    "Cotton": {
+      "Zircon": 56,
+      "Jade": 49,
+      "Onyx": 53,
+      "Cobalt": 55,
+      "Amber": 58,
+      "Charged": 35,
+      "Ruby": 46,
+      "Frugal": 22
+    },
+    "Leather": {
+      "Amber": 50,
+      "Ruby": 55,
+      "Onyx": 39,
+      "Zircon": 44,
+      "Agile": 44,
+      "Reinforced": 48,
+      "Jade": 56,
+      "Cobalt": 53
+    },
+    "Plate": {
+      "Jade": 51,
+      "Shielding": 37,
+      "Mithril": 35,
+      "Ruby": 66,
+      "Cobalt": 44,
+      "Amber": 48,
+      "Zircon": 56,
+      "Onyx": 49
+    },
+    "Kite Shield": {
+      "Agile": 13,
+      "Reinforced": 10,
+      "Mithril": 8
+    },
+    "Gossamer": {
+      "Onyx": 16,
+      "Cobalt": 9,
+      "Amber": 11,
+      "Ruby": 11,
+      "Zircon": 10,
+      "Jade": 7
+    },
+    "Rapier": {
+      "Hallowed": 8,
+      "Tempestuous": 8,
+      "Demonic": 10,
+      "Ethereal": 12,
+      "Shocking": 11,
+      "Arctic": 16,
+      "Fiery": 9
+    },
+    "Kevlar": {
+      "Zircon": 12,
+      "Amber": 14,
+      "Cobalt": 8,
+      "Ruby": 13,
+      "Reinforced": 9,
+      "Jade": 11,
+      "Onyx": 11
+    },
+    "Scythe": {
+      "Ethereal": 2,
+      "Arctic": 1,
+      "Tempestuous": 2,
+      "Hallowed": 1,
+      "Fiery": 2,
+      "Demonic": 1,
+      "Shocking": 1
+    },
+    "Longsword": {
+      "Ethereal": 6,
+      "Tempestuous": 5,
+      "Hallowed": 6,
+      "Demonic": 4,
+      "Shocking": 7,
+      "Arctic": 4
+    },
+    "Shortsword": {
+      "Ethereal": 12,
+      "Demonic": 16,
+      "Fiery": 6,
+      "Tempestuous": 7,
+      "Shocking": 7,
+      "Hallowed": 6,
+      "Arctic": 8
+    },
+    "Reactive": {
+      "Amber": 2,
+      "Cobalt": 2,
+      "Onyx": 1,
+      "Jade": 3,
+      "Ruby": 1
+    },
+    "Buckler": {
+      "Agile": 11,
+      "Mithril": 15,
+      "Reinforced": 8
+    },
+    "Estoc": {
+      "Shocking": 6,
+      "Fiery": 2,
+      "Ethereal": 9,
+      "Demonic": 4,
+      "Arctic": 7,
+      "Tempestuous": 2,
+      "Hallowed": 2
+    },
+    "Ebony Staff": {
+      "Ethereal": 5,
+      "Fiery": 4,
+      "Hallowed": 3,
+      "Arctic": 3,
+      "Demonic": 1,
+      "Shocking": 2,
+      "Tempestuous": 4
+    },
+    "Shade": {
+      "Jade": 8,
+      "Ruby": 6,
+      "Cobalt": 8,
+      "Zircon": 5,
+      "Savage": 5,
+      "Agile": 8,
+      "Amber": 6,
+      "Onyx": 5
+    },
+    "Club": {
+      "Tempestuous": 17,
+      "Demonic": 7,
+      "Hallowed": 12,
+      "Arctic": 8,
+      "Ethereal": 12,
+      "Fiery": 6,
+      "Shocking": 11
+    },
+    "Willow Staff": {
+      "Demonic": 1,
+      "Shocking": 6,
+      "Tempestuous": 2,
+      "Fiery": 3,
+      "Hallowed": 5,
+      "Ethereal": 3,
+      "Arctic": 1
+    },
+    "Drakehide": {
+      "Jade": 12,
+      "Amber": 15,
+      "Zircon": 23,
+      "Ruby": 14,
+      "Cobalt": 13,
+      "Onyx": 4
+    },
+    "Dagger": {
+      "Tempestuous": 7,
+      "Fiery": 8,
+      "Arctic": 11,
+      "Ethereal": 2,
+      "Demonic": 11,
+      "Shocking": 13,
+      "Hallowed": 8
+    },
+    "Phase": {
+      "Jade": 10,
+      "Frugal": 5,
+      "Zircon": 7,
+      "Amber": 6,
+      "Radiant": 4,
+      "Onyx": 8,
+      "Ruby": 9,
+      "Cobalt": 8,
+      "Mystic": 1,
+      "Charged": 1
+    },
+    "Axe": {
+      "Fiery": 8,
+      "Arctic": 11,
+      "Hallowed": 9,
+      "Demonic": 9,
+      "Shocking": 6,
+      "Tempestuous": 10,
+      "Ethereal": 14
+    },
+    "Katana": {
+      "Arctic": 3,
+      "Hallowed": 2,
+      "Tempestuous": 2
+    },
+    "Great Mace": {
+      "Demonic": 4,
+      "Arctic": 6,
+      "Fiery": 5,
+      "Shocking": 3,
+      "Ethereal": 7,
+      "Hallowed": 4
+    },
+    "Chain": {
+      "Amber": 19,
+      "Jade": 11,
+      "Cobalt": 16,
+      "Ruby": 17,
+      "Onyx": 15,
+      "Reinforced": 4,
+      "Zircon": 12,
+      "Mithril": 17
+    },
+    "Power": {
+      "Ruby": 2,
+      "Cobalt": 7,
+      "Savage": 8,
+      "Jade": 5,
+      "Onyx": 7,
+      "Mithril": 5,
+      "Zircon": 7,
+      "Amber": 8
+    },
+    "Tower Shield": {
+      "Reinforced": 14,
+      "Mithril": 29
+    },
+    "Redwood Staff": {
+      "Hallowed": 5,
+      "Shocking": 3,
+      "Ethereal": 1,
+      "Tempestuous": 3,
+      "Fiery": 4,
+      "Demonic": 2
+    },
+    "Oak Staff": {
+      "Arctic": 3,
+      "Ethereal": 4,
+      "Hallowed": 4,
+      "Fiery": 1,
+      "Demonic": 4,
+      "Tempestuous": 1,
+      "Shocking": 2
+    },
+    "Force Shield": {
+      "Ruby": 5,
+      "Zircon": 3,
+      "Onyx": 5,
+      "Jade": 4,
+      "Cobalt": 2
+    },
+    "Wakizashi": {
+      "Fiery": 2,
+      "Demonic": 1,
+      "Ethereal": 1,
+      "Hallowed": 1
+    },
+    "Katalox Staff": {
+      "Arctic": 2,
+      "Demonic": 4,
+      "Hallowed": 4,
+      "Fiery": 4,
+      "Shocking": 3,
+      "Tempestuous": 2,
+      "Ethereal": 1
+    },
+    "Swordchucks": {
+      "Tempestuous": 1,
+      "Fiery": 1
+    }
+  },
+  "suffix": {
+    "Plate": {
+      "Frost-born": 209,
+      "Protection": 346,
+      "Spirit-ward": 184,
+      "Warding": 387,
+      "Wind-waker": 202,
+      "Deflection": 191,
+      "Fire-eater": 200,
+      "Dampening": 188,
+      "Thunder-child": 210,
+      "Thrice-blessed": 180,
+      "Stoneskin": 192,
+      "null": 3
+    },
+    "Cotton": {
+      "Protection": 387,
+      "Fire-eater": 124,
+      "Heaven-sent": 160,
+      "Thrice-blessed": 128,
+      "Spirit-ward": 132,
+      "Curse-weaver": 140,
+      "Warding": 348,
+      "Frost-born": 126,
+      "Thunder-child": 140,
+      "Earth-walker": 126,
+      "Demon-fiend": 159,
+      "Wind-waker": 128,
+      "Elementalist": 123,
+      "null": 1
+    },
+    "Club": {
+      "Slaughter": 130,
+      "Balance": 91,
+      "Raccoon": 21,
+      "Swiftness": 37,
+      "Banshee": 19,
+      "Cheetah": 22,
+      "Nimble": 16,
+      "Illithid": 27,
+      "Battlecaster": 12,
+      "Vampire": 26
+    },
+    "Ironsilk": {
+      "Protection": 141,
+      "Fleet": 136,
+      "null": 3,
+      "Warding": 116,
+      "Raccoon": 53,
+      "Cheetah": 26
+    },
+    "Kevlar": {
+      "Frost-born": 49,
+      "Fire-eater": 34,
+      "Warding": 40,
+      "Wind-waker": 40,
+      "Spirit-ward": 30,
+      "Deflection": 44,
+      "Thrice-blessed": 30,
+      "Battlecaster": 17,
+      "Dampening": 48,
+      "Protection": 62,
+      "Negation": 47,
+      "Stoneskin": 30,
+      "Thunder-child": 35,
+      "null": 1
+    },
+    "Buckler": {
+      "Nimble": 15,
+      "Protection": 66,
+      "Turtle": 17,
+      "Barrier": 27,
+      "Fleet": 9,
+      "Dampening": 8,
+      "Battlecaster": 10,
+      "Deflection": 10,
+      "Warding": 26,
+      "Stoneskin": 9
+    },
+    "Katalox Staff": {
+      "Heimdall": 28,
+      "Heaven-sent": 27,
+      "Demon-fiend": 35,
+      "Fenrir": 24,
+      "Fox": 4,
+      "Destruction": 21,
+      "Focus": 15,
+      "Owl": 5,
+      "null": 1
+    },
+    "Dagger": {
+      "Slaughter": 49,
+      "Swiftness": 111,
+      "Battlecaster": 19,
+      "Cheetah": 20,
+      "Balance": 106,
+      "Nimble": 15,
+      "Focus": 17,
+      "Raccoon": 12
+    },
+    "Power": {
+      "Protection": 114,
+      "Balance": 22,
+      "Warding": 109,
+      "Slaughter": 19
+    },
+    "Leather": {
+      "Spirit-ward": 159,
+      "Stoneskin": 160,
+      "Deflection": 153,
+      "Dampening": 181,
+      "Warding": 307,
+      "Protection": 302,
+      "Fire-eater": 154,
+      "Negation": 186,
+      "Thunder-child": 153,
+      "Frost-born": 169,
+      "Thrice-blessed": 176,
+      "Wind-waker": 181,
+      "null": 2
+    },
+    "Tower Shield": {
+      "Protection": 48,
+      "Dampening": 34,
+      "Warding": 38,
+      "Turtle": 19,
+      "Stoneskin": 22,
+      "Deflection": 25,
+      "Barrier": 16
+    },
+    "Shortsword": {
+      "Slaughter": 102,
+      "Raccoon": 11,
+      "Balance": 109,
+      "Swiftness": 37,
+      "Focus": 12,
+      "Banshee": 7,
+      "Ox": 10,
+      "Illithid": 25,
+      "Vampire": 29,
+      "Battlecaster": 3,
+      "null": 2
+    },
+    "Kite Shield": {
+      "Protection": 37,
+      "Battlecaster": 15,
+      "Dampening": 20,
+      "Stoneskin": 27,
+      "Turtle": 24,
+      "Warding": 49,
+      "Deflection": 16,
+      "Barrier": 24
+    },
+    "Rapier": {
+      "Vampire": 20,
+      "Swiftness": 48,
+      "Balance": 80,
+      "Slaughter": 135,
+      "Nimble": 13,
+      "Cheetah": 12,
+      "Raccoon": 10,
+      "Battlecaster": 11,
+      "Illithid": 27,
+      "null": 2,
+      "Banshee": 13
+    },
+    "Gossamer": {
+      "Heaven-sent": 70,
+      "Fox": 77,
+      "Elementalist": 68,
+      "Curse-weaver": 77,
+      "Demon-fiend": 65,
+      "Owl": 60,
+      "Earth-walker": 64,
+      "null": 2
+    },
+    "Chain": {
+      "Protection": 109,
+      "Deflection": 52,
+      "Frost-born": 55,
+      "Warding": 116,
+      "Dampening": 63,
+      "Spirit-ward": 56,
+      "Fire-eater": 47,
+      "Wind-waker": 47,
+      "Thrice-blessed": 53,
+      "Thunder-child": 52,
+      "Stoneskin": 52,
+      "null": 4
+    },
+    "Longsword": {
+      "Balance": 71,
+      "Vampire": 26,
+      "Illithid": 15,
+      "Slaughter": 76,
+      "Ox": 5,
+      "Banshee": 10
+    },
+    "Katana": {
+      "Balance": 20,
+      "Slaughter": 19,
+      "Battlecaster": 7
+    },
+    "Estoc": {
+      "Slaughter": 61,
+      "Balance": 70,
+      "Banshee": 7,
+      "Illithid": 17,
+      "Vampire": 19,
+      "Ox": 4,
+      "Battlecaster": 13
+    },
+    "Shade": {
+      "Arcanist": 36,
+      "Fleet": 111,
+      "Negation": 114,
+      "Shadowdancer": 30
+    },
+    "Drakehide": {
+      "Thrice-blessed": 43,
+      "Dampening": 30,
+      "Wind-waker": 40,
+      "Deflection": 37,
+      "Spirit-ward": 38,
+      "Frost-born": 28,
+      "Protection": 54,
+      "Warding": 55,
+      "Thunder-child": 36,
+      "Fire-eater": 35,
+      "Stoneskin": 38,
+      "Negation": 37,
+      "Battlecaster": 17
+    },
+    "Phase": {
+      "Niflheim": 36,
+      "Fox": 11,
+      "Freyr": 37,
+      "Cheetah": 16,
+      "Earth-walker": 13,
+      "Surtr": 31,
+      "Heimdall": 39,
+      "Fenrir": 32,
+      "Mjolnir": 37,
+      "Curse-weaver": 13,
+      "Heaven-sent": 16,
+      "Demon-fiend": 9,
+      "Owl": 14,
+      "Raccoon": 7,
+      "Elementalist": 7
+    },
+    "Scythe": {
+      "Ox": 4,
+      "Slaughter": 32,
+      "Balance": 11
+    },
+    "Ebony Staff": {
+      "Niflheim": 15,
+      "Focus": 25,
+      "Destruction": 21,
+      "Elementalist": 13,
+      "Heaven-sent": 15,
+      "Fenrir": 19,
+      "Surtr": 5,
+      "Owl": 5,
+      "Heimdall": 14,
+      "Mjolnir": 8,
+      "Demon-fiend": 5,
+      "Fox": 6,
+      "Freyr": 7,
+      "null": 1
+    },
+    "Redwood Staff": {
+      "Focus": 28,
+      "Elementalist": 24,
+      "Mjolnir": 9,
+      "Niflheim": 13,
+      "Destruction": 28,
+      "Freyr": 9,
+      "Surtr": 15,
+      "Fox": 6,
+      "Owl": 9,
+      "null": 2
+    },
+    "Great Mace": {
+      "Slaughter": 72,
+      "Vampire": 14,
+      "Banshee": 15,
+      "Balance": 66,
+      "Battlecaster": 8,
+      "Illithid": 12,
+      "Ox": 13
+    },
+    "Force Shield": {
+      "Protection": 11,
+      "Dampening": 7,
+      "Turtle": 10,
+      "Warding": 12,
+      "Stoneskin": 5,
+      "Deflection": 11
+    },
+    "Wakizashi": {
+      "Cheetah": 3,
+      "Balance": 32,
+      "Raccoon": 11,
+      "Swiftness": 11,
+      "Slaughter": 19,
+      "Nimble": 3,
+      "Battlecaster": 2
+    },
+    "Reactive": {
+      "Stoneskin": 6,
+      "Warding": 9,
+      "Thrice-blessed": 5,
+      "Dampening": 5,
+      "Deflection": 4,
+      "Thunder-child": 4,
+      "Protection": 11,
+      "Frost-born": 2,
+      "Fire-eater": 3,
+      "Spirit-ward": 6,
+      "Wind-waker": 2,
+      "Barrier": 5
+    },
+    "Axe": {
+      "Slaughter": 125,
+      "Balance": 63,
+      "Ox": 15,
+      "Battlecaster": 27,
+      "Vampire": 33,
+      "Raccoon": 22,
+      "Illithid": 40,
+      "Banshee": 24
+    },
+    "Oak Staff": {
+      "Owl": 19,
+      "Destruction": 43,
+      "Heimdall": 15,
+      "Focus": 36,
+      "Fox": 11,
+      "Earth-walker": 14
+    },
+    "Willow Staff": {
+      "Focus": 29,
+      "Destruction": 23,
+      "Curse-weaver": 33,
+      "Fox": 13,
+      "Fenrir": 33,
+      "Owl": 5
+    },
+    "Swordchucks": {
+      "Raccoon": 2,
+      "Slaughter": 4
+    }
+  }
+}

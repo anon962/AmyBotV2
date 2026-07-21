@@ -103,18 +103,23 @@ export function summarizeFinances(
     if (summary.battleType?.category === "Grindfest") {
         staminaUsage += 1
     }
+    const staminaExpense = (staminaUsage * prices["Energy Drink"]) / 10
 
     const income = sum(
         Object.values(drops).map(
-            ({ priceKey, events }) => prices[priceKey] * sum(events.count),
+            ({ priceKey, events }) =>
+                sum(events.count) * (prices[priceKey] ?? 0),
         ),
     )
 
-    const expenses = sum(
-        Object.values(usage).map(
-            ({ priceKey, events }) => prices[priceKey] * sum(events.count),
-        ),
-    )
+    const expenses =
+        staminaExpense +
+        sum(
+            Object.values(usage).map(
+                ({ priceKey, events }) =>
+                    sum(events.count) * (prices[priceKey] ?? 0),
+            ),
+        )
 
     const profit = income - expenses
 

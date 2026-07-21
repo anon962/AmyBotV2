@@ -4,7 +4,7 @@ import { IndexMap } from "./stats/indexMap"
 import { ItemUsageSummary } from "./stats/itemUsageStats"
 import { MetaSummary } from "./stats/metaStats"
 
-export interface AllSummaryStats {
+export interface DetailsSummary {
     meta: MetaSummary
     drops: DropSummary
     usage: ItemUsageSummary
@@ -13,5 +13,3 @@ export interface AllSummaryStats {
     finances: FinanceSummary
     indexMap: IndexMap
 }
-
-export type ListingStats = Pick<AllSummaryStats, "meta" | "drops">

@@ -7,7 +7,7 @@ def parse_equip_name(name: str) -> dict:
         type, rem = _find(rem, TYPES, raise_on_missing=True)
         suf_art, rem = _find(rem, SUFFIX_ARTICLES)
         suffix, rem = _find(rem, SUFFIXES)
-    except:
+    except Exception:
         raise Exception((name, rem))
 
     assert len(rem) == 0, (name, rem)

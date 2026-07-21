@@ -39,7 +39,6 @@ export interface MetaSummary {
         category: "Arena" | "Tower" | "Item World" | "Grindfest" | "RE"
         categoryValue?: number
     }
-    battleTypeName: string
     round: {
         end: number
         max: number
@@ -78,7 +77,7 @@ export interface MetaSummary {
 
 export function humanizeBattleType(
     bt: MetaSummary["battleType"],
-    roundMax: number | null,
+    roundMax: number | null | undefined,
 ) {
     const ARENA_ALIASES = {
         "33": "Arena - DwD",

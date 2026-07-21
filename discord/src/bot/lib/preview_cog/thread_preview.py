@@ -414,7 +414,7 @@ def _parse_date(date_text: str):
         date = datetime.datetime.today().replace(hour=int(hr), minute=int(min))
         try:
             date = date.replace(day=date.day - 1)
-        except:
+        except Exception:
             traceback.print_exc()
     else:
         # Jul 27 2020, 12:06

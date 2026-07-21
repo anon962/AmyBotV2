@@ -1,8 +1,8 @@
-import { AllSummaryStats } from "@/lib/summary"
+import { DetailsSummary } from "@/lib/summary"
 import { formatNumber } from "@/lib/utils/miscUtils"
 import { range, sort, sum, sortBy } from "myutils"
 import { useEffect, useRef, useState } from "react"
-import { TallyTable, TallyTableProps } from "../tallyTable"
+import { TallyTable, TallyTableProps } from "../../tallyTable"
 import { IncomeChart } from "./incomeChart"
 import { DROP_CATEGORIES } from "@/lib/stats/dropStats"
 import { ITEM_USAGE_CATEGORIES } from "@/lib/stats/itemUsageStats"
@@ -11,7 +11,7 @@ export function DropInfo({
     prices,
     stats,
 }: {
-    stats: AllSummaryStats
+    stats: DetailsSummary
     prices: Record<string, number>
 }) {
     let staminaUsage = (stats.meta.round?.end ?? 1) / 50
@@ -44,7 +44,7 @@ export function DropInfo({
     )
 }
 
-function CalculationPreview({ stats }: { stats: AllSummaryStats }) {
+function CalculationPreview({ stats }: { stats: DetailsSummary }) {
     const { profit, income, expenses } = stats.finances
 
     const profitClass = profit > 0 ? "text-green-300" : "text-red-300"
@@ -94,8 +94,10 @@ function IncomeSummaryTable({
     stats: { drops },
 }: {
     prices: Record<string, number>
-    stats: AllSummaryStats
+    stats: DetailsSummary
 }) {
+    const excluded = new Set(["experience"])
+
     const rowMap = Object.values(drops).reduce(
         (acc, x) => {
             const count = sum(x.events.count)
@@ -103,17 +105,15 @@ function IncomeSummaryTable({
 
             const category = x.category ?? "Other"
 
-            acc[category].value.count += count
-            acc[category].value.value += count * value
+            if (!excluded.has(x.key)) {
+                acc[category].value.count += count
+                acc[category].value.value += count * value
+            }
             acc[category].subValues!.push({
                 label: x.name,
                 count,
                 value,
             })
-
-            if (x.name === "experience") {
-                acc[category].excludeFromTotal = true
-            }
 
             return acc
         },
@@ -192,7 +192,7 @@ function UsageSummaryTable({
 }: {
     staminaUsage: number
     prices: Record<string, number>
-    stats: AllSummaryStats
+    stats: DetailsSummary
 }) {
     const rowMap = Object.values(usage).reduce(
         (acc, x) => {
@@ -289,7 +289,7 @@ function DropChart({
     stats: { meta, drops, usage, indexMap },
 }: {
     prices: Record<string, number>
-    stats: AllSummaryStats
+    stats: DetailsSummary
 }) {
     const [el, setEl] = useState<Element | null>(null)
     useEffect(() => {
@@ -320,7 +320,7 @@ function DropChart({
     return <div ref={container} className="w-full flex"></div>
 }
 
-function EquipSummary({ stats: { drops } }: { stats: AllSummaryStats }) {
+function EquipSummary({ stats: { drops } }: { stats: DetailsSummary }) {
     const patts = ["(?:magnificent|legendary|peerless)"].map(
         (patt) => new RegExp(patt, "i"),
     )

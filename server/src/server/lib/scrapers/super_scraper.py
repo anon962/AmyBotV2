@@ -188,7 +188,7 @@ class SuperScraper:
                     data = parse_quirky_row(auction_id, cells) or parse_row(cells)
                     data["id_auction"] = auction_id
                     item_data.append(data)
-                except:
+                except Exception:
                     SERVER_LOGGER.exception(f"Failed to parse {cells}")
                     with db:
                         item_code = cells[0].text

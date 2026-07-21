@@ -6,7 +6,7 @@ import {
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
-} from "../shadcn/tooltip"
+} from "./shadcn/tooltip"
 import { range, zip } from "myutils"
 
 export interface TallyTableProps<TItem = any, TSubItem = any> {
@@ -34,7 +34,6 @@ export interface TallyTableRow<TItem = any, TSubItem = any> {
     subValues?: TSubItem[]
     selectable?: boolean
     disabled?: boolean
-    excludeFromTotal?: boolean
 }
 
 export interface TallyTableSubColumn<
@@ -168,10 +167,8 @@ export function TallyTable({
                 }),
             )
 
-            if (!row.excludeFromTotal) {
-                for (const [colIdx, col] of enumerate(columns)) {
-                    acc.totals[colIdx] += col.get(row.value)
-                }
+            for (const [colIdx, col] of enumerate(columns)) {
+                acc.totals[colIdx] += col.get(row.value)
             }
 
             return acc

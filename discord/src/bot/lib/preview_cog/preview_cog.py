@@ -275,7 +275,7 @@ class PreviewCog(commands.Cog):
                 # Notify error
                 if has_fail:
                     await msg.add_reaction("❌")
-            except:
+            except Exception:
                 SERVER_LOGGER.exception("")
                 await msg.add_reaction("❌")
 

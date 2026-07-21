@@ -5,11 +5,11 @@ import { memo, ReactElement, useEffect, useRef, useState } from "react"
 import { IndexMap } from "../../stats/indexMap"
 import { XIcon } from "../icons/tailwind"
 import { BaseHvEvent } from "@/lib/eventParser"
-import { AllSummaryStats } from "@/lib/summary"
+import { DetailsSummary } from "@/lib/summary"
 
 export function LogEventList<T extends BaseHvEvent>(props: {
     log: CompleteLog<T>
-    stats: AllSummaryStats
+    stats: DetailsSummary
 }) {
     const { rows, loading, indexMap, activeIdx, setActiveIdx } = useRowsAsync(
         props.log,

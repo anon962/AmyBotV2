@@ -25,11 +25,13 @@ export default defineConfig((config) => {
             minify: false,
             cssMinify: false,
             cssCodeSplit: false,
+            emptyOutDir: false,
             lib: {
                 entry: path.resolve(__dirname, "src/index.ts"),
                 formats: ["iife"],
                 name: "weblog",
                 fileName: () => "web-log.js",
+                // fileName: () => "tmp.js", // @DEBUG
             },
             terserOptions: {
                 compress: false,

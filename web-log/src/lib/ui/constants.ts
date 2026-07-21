@@ -1,8 +1,5 @@
 export const DEBUG = 0
 
-export const MAIN_DOMAIN = "https://hentaiverse.org"
-export const ALT_DOMAIN = "http://alt.hentaiverse.org"
-
 /**
 https://tailwindcss.com/docs/colors
 

@@ -1,6 +1,5 @@
 import React from "react"
 import { createRoot } from "react-dom/client"
-import { ALT_DOMAIN, MAIN_DOMAIN } from "../ui/constants"
 
 export interface MountReactOptions {
     targetEl?: HTMLElement
@@ -37,6 +36,7 @@ export async function mountReact<T extends React.JSXElementConstructor<any>>(
 export function readUrl(override?: string) {
     const parts = (override ?? window.location.pathname)
         .split("/")
+        .map((part) => part.trim())
         .filter((part) => !!part.length)
         .map((part) => part.toLowerCase())
 

@@ -4,10 +4,10 @@
 
 @import "tailwindcss";
 
+@import "./listTable.css";
+@import "./tallyTable.css";
 @import "./hvlog/logDetailsPane.css";
 @import "./hvlog/logEventList.css";
-@import "./hvlog/logSummaryTable/logSummaryTable.css";
-@import "./hvlog/tallyTable.css";
 @import "./hvlog/combat/combatInfo.css";
 @import "./hvlog/drop/dropInfo.css";
 

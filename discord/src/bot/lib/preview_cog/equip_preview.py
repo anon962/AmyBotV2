@@ -389,8 +389,10 @@ def _get_header(info: dict):
         lines.append(f"@ {name}")
 
     # Level 196 • Tradeable
-    if info["level"] == "Soulbound":
+    if not info["level"] == "Soulbound":
         status = "Soulbound"
+    if not info["level"] == "Unassigned":
+        status = "Unassigned"
     elif info["is_tradeable"]:
         status = f'Level {info["level"]} • Tradeable'
     else:

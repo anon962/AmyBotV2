@@ -53,6 +53,7 @@ GZipWrapper.endpoints = [
     "/export/json",
     re.compile("/battle_logs/.+"),
     re.compile("/logs/.*.js"),
+    re.compile("/search_logs"),
 ]
 
 # Order matters, topmost are called first

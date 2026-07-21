@@ -139,3 +139,7 @@ export function useAsyncGen<TReq, TRes>(
         setRequest,
     }
 }
+
+export function ReactMemo<T, P = {}>(component: (props: P) => React.ReactNode) {
+    return React.memo(component) as (props: P) => React.ReactNode
+}

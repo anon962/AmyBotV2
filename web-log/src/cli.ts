@@ -4,6 +4,9 @@ import { parseLog } from "./lib/parseLog"
 import { v91 } from "./lib/v91/v91"
 import { createWriteStream } from "fs"
 import { fileURLToPath } from "url"
+import { SearchSummary, summarizeSearchStats } from "./lib/searchSummary"
+import { summarizeFinances } from "./lib/stats/dropStats"
+import { DetailsSummary } from "./lib/summary"
 
 export {}
 
@@ -61,12 +64,43 @@ async function main() {
             const cmd = JSON.parse(stdin)
             console.log(cmd["type"], "start")
             switch (cmd.type) {
-                case "parse":
-                    await _parseLog(cmd)
+                case "parse": {
+                    let result = {
+                        events: cmd.events ?? null,
+                        details: cmd.details ?? null,
+                        search: cmd.search ?? null,
+                    } as any as {
+                        events: {
+                            entries: any[]
+                            versionString: string
+                        }
+                        details: Omit<DetailsSummary, "indexMap" | "finances">
+                        search: SearchSummary
+                    }
+
+                    const stages = new Set<string>(cmd["stages"])
+                    if (stages.has("events")) {
+                        result.events = getEvents({
+                            logText: cmd.log,
+                            createdAt: cmd.createdAt,
+                        })
+                    }
+                    if (stages.has("details")) {
+                        result.details = getDetailsSummary({
+                            version: result.events.versionString,
+                            entries: result.events.entries,
+                        })
+                    }
+                    if (stages.has("search")) {
+                        result.search = getSearchSummary({
+                            details: result.details,
+                            prices: cmd.prices,
+                        })
+                    }
+
+                    write(JSON.stringify(result))
                     break
-                case "stats":
-                    await _summarizeLog(cmd)
-                    break
+                }
                 default:
                     console.error(process.argv)
                     throw new Error(`Unknown command ${cmd}`)
@@ -80,25 +114,18 @@ async function main() {
     }
 }
 
-async function _parseLog(opts: { logText: string; createdAt?: string }) {
+function getEvents(opts: { logText: string; createdAt?: string }) {
     let createdAtDate: Date | null = null
     if (opts.createdAt) {
         createdAtDate = new Date(opts.createdAt)
     }
 
-    const { entries, versionString } = parseLog(opts.logText, createdAtDate)
-
-    write(
-        JSON.stringify({
-            entries,
-            versionString,
-        }),
-    )
+    return parseLog(opts.logText, createdAtDate)
 }
 
-async function _summarizeLog(opts: {
-    entries: Array<LogEntry<any>>
+function getDetailsSummary(opts: {
     version: string
+    entries: Array<LogEntry<any>>
 }) {
     const log: CompleteLog<any> = {
         id: "",
@@ -111,24 +138,20 @@ async function _summarizeLog(opts: {
         entries: opts.entries,
     }
 
-    const { meta, drops, usage, combat } = v91.summarize(log)
-    // const finances =
-    //     meta && drops && usage && prices
-    //         ? summarizeFinances(meta, drops, usage, prices)
-    //         : null
-    // const indexMap = meta
-    //     ? new IndexMap(meta.turnIndices, meta.roundIndices, meta.eventCount)
-    //     : null
+    return v91.summarize(log)
+}
 
-    write(
-        JSON.stringify({
-            meta,
-            drops,
-            usage,
-            combat,
-            // finances,
-        }),
+function getSearchSummary(opts: {
+    details: Omit<DetailsSummary, "finances" | "indexMap">
+    prices: Record<string, number>
+}) {
+    const finances = summarizeFinances(
+        opts.details.meta,
+        opts.details.drops,
+        opts.details.usage,
+        opts.prices,
     )
+    return summarizeSearchStats({ ...opts.details, finances })
 }
 
 async function readLine(): Promise<string> {

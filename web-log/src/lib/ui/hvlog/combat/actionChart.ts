@@ -126,7 +126,7 @@ export class ActionChart {
             x: {
                 label: "Round",
                 grid: true,
-                domain: [0, (this.meta.round?.end ?? 1) * 1.02],
+                domain: [1, (this.meta.round?.end ?? 1) * 1.02],
             },
             y: {
                 label: "Turn Per Round",
@@ -201,13 +201,15 @@ function toPercentages(
         cumulativeSparks.push(sparkCount)
     }
 
-    return zip(...series.map((s) => s.mappedPoints)).map((ptsAtX, x) => {
+    return zip(...series.map((s) => s.mappedPoints)).map((ptsAtX, idx) => {
+        const x = idx + 1
+
         const total = sum(ptsAtX.map((pt) => pt.y))
         const fracs = ptsAtX.map((pt) => pt.y / total)
 
         let descriptionLines = [
             `Round ${x}`,
-            `Sparks: ${cumulativeSparks[x]}`,
+            `Sparks: ${cumulativeSparks[idx]}`,
             "",
             ...zip(labels, fracs).map(
                 ([k, x]) =>

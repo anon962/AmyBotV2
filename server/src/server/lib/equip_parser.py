@@ -121,9 +121,12 @@ def _parse_equip_category(
 
     text = get_self_text(category_el).replace("\xa0", " ").strip()
 
-    if m := re.search(r"(.*?)\s+Level (\d+)", text):
+    if m := re.search(r"(.*?)\s+Level (\d+|Unassigned)", text):
         category, level_raw = m.groups()
-        level = int(level_raw)
+        if level_raw == "Unassigned":
+            level = "Unassigned"
+        else:
+            level = int(level_raw)
         tiers = None
     elif m := re.search(r"(.*?)\s+Tier (\d+) / (\d+) / (\d+)", text):
         category, *tiers_raw = m.groups()

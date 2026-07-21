@@ -1,6 +1,6 @@
 import { BaseHvEvent } from "@/lib/eventParser"
 import { CompleteLog } from "@/lib/logDb/schema"
-import { AllSummaryStats } from "@/lib/summary"
+import { DetailsSummary } from "@/lib/summary"
 import React from "react"
 import { Card, CardContent } from "../shadcn/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../shadcn/tabs"
@@ -12,11 +12,11 @@ export const LogDetailsPane = React.memo(
     <T extends BaseHvEvent>({
         log,
         prices,
-        stats,
+        details: stats,
     }: {
         log: CompleteLog<T> | null
         prices: Record<string, number>
-        stats: AllSummaryStats | null
+        details: DetailsSummary | null
     }) => {
         return (
             <div
