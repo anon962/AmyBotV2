@@ -32,7 +32,7 @@ def list_logs(
     return _select_all_logs(
         id_user=id_user,
         key_user=key_user,
-    )
+    )[0]
 
 
 def _select_all_logs(
@@ -81,8 +81,13 @@ def _select_all_logs(
             "ORDER BY " + order_by + " " + ("DESC" if order_by_desc else "ASC")
         )
 
-    rs = db.execute(
-        f"""
+    vals = dict(
+        id_user=id_user,
+        now=datetime.now(timezone.utc).isoformat(),
+        **(cond_vals or dict()),
+    )
+
+    template = f"""
         WITH logs AS (
             SELECT
                 bl.id,
@@ -97,31 +102,51 @@ def _select_all_logs(
             {wb.print()[0]}
         )
         SELECT
-            bl.*,
-            u.name
-            {other_col_clause}
+            %COLS%
         FROM logs bl
         LEFT JOIN users u
             ON u.id = bl.id_user
         {other_join_clause}
         {other_where_clause}
         {order_by_clause}
-        LIMIT {limit}
-        OFFSET {offset}
+        %LIMIT_OFFSET%
+    """
+
+    count_query = db.execute(
+        template.replace(
+            "%COLS%",
+            f"""
+            COUNT(*) count
         """,
-        dict(
-            id_user=id_user,
-            now=datetime.now(timezone.utc).isoformat(),
-            **(cond_vals or dict()),
+        ).replace("%LIMIT_OFFSET%", ""),
+        vals,
+    ).fetchone()
+    count = count_query["count"]
+
+    log_query = db.execute(
+        template.replace(
+            "%COLS%",
+            f"""
+            bl.*,
+            u.name
+            {other_col_clause}
+            """,
+        ).replace(
+            "%LIMIT_OFFSET%",
+            f"""
+            LIMIT {limit}
+            OFFSET {offset}
+            """,
         ),
+        vals,
     ).fetchall()
 
     logs = []
-    for r in rs:
+    for r in log_query:
         r = dict(r)
         logs.append(r)
 
-    return logs
+    return (logs, count)
 
 
 @log_router.get("/battle_logs/{id:str}")
@@ -399,7 +424,7 @@ def view_all_logs(
         },
     )
 
-    logs = _select_all_logs(
+    logs, _ = _select_all_logs(
         id_user=id_user,
         key_user=key_user,
     )
@@ -641,7 +666,7 @@ def search_logs(
         if sort.get("order"):
             order_by_desc = sort["order"] == "desc"
 
-    logs = _select_all_logs(
+    logs, log_count = _select_all_logs(
         cond=wb,
         cond_join=join,
         cond_cols=cols,
@@ -662,7 +687,7 @@ def search_logs(
     return dict(
         currPage=page,
         lastPage=math.ceil(len(logs) / pageSize),
-        resultCount=len(logs),
+        resultCount=log_count,
         pageSize=pageSize,
         results=[
             dict(

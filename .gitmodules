@@ -4,3 +4,6 @@
 [submodule "myutils.py"]
 	path = myutils.py
 	url = https://github.com/LiteralGenie/myutils.py
+[submodule "HvLogV3"]
+	path = HvLogV3
+	url = https://github.com/anon962/HvLogV3

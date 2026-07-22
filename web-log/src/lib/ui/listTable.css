@@ -112,6 +112,23 @@
     }
 }
 
+.list-table-container nav {
+    a.active {
+        color: var(--color-yellow-400);
+    }
+    a:hover {
+        color: var(--color-yellow-200);
+    }
+
+    .first svg,
+    .previous svg,
+    .next svg,
+    .last svg {
+        transform: scale(1.25);
+        stroke-width: 0.2em;
+    }
+}
+
 @container (width > 50rem) {
     .list-table-container {
         padding: calc(var(--spacing) * 8);

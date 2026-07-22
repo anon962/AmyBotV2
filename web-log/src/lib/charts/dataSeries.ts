@@ -176,10 +176,6 @@ export class DataSeries<T = any> {
     }
 
     private transformFill(pts: Point2[], tfm: FillTransform) {
-        if (!pts.length) {
-            return pts
-        }
-
         const step = tfm.step ?? 1
 
         pts = sort(pts, (pt) => pt.x)

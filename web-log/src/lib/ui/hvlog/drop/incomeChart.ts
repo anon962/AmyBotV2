@@ -79,7 +79,7 @@ export class IncomeChart {
                         type: "fill",
                         variant: "hold",
                         start: { x: 0, y: 0 },
-                        stop: this.endRound ?? undefined,
+                        stop: this.endRound ?? 1,
                     },
                     // { type: "average", width: 5 },
                 ],
@@ -112,7 +112,7 @@ export class IncomeChart {
             ? this.prices["Energy Drink"] / 10
             : 0
         const roundCost = this.prices["Energy Drink"] / (10 * 50)
-        const staminaExpenses = [...range(1, this.endRound - 1)].map((idx) => ({
+        const staminaExpenses = [...range(1, this.endRound + 1)].map((idx) => ({
             value: idx === 1 ? entryCost + roundCost : roundCost,
             roundIdx: idx,
         }))

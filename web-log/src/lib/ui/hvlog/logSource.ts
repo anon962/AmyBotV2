@@ -58,7 +58,7 @@ class LogSourceRemote {
 
     private sep = "|LogSourceRemote|"
     private searchCache = new CustomMap<
-        [LogSearchRequest, number],
+        LogSearchRequest,
         LogSearchResponse,
         string
     >({
@@ -66,7 +66,7 @@ class LogSourceRemote {
         fromRaw: (k) => this.fromSearchKey(k),
     })
     private searchPending = new CustomMap<
-        [LogSearchRequest, number],
+        LogSearchRequest,
         Promise<LogSearchResponse>,
         string
     >({
@@ -102,7 +102,7 @@ class LogSourceRemote {
     }
 
     async fetchSearch(req: LogSearchRequest) {
-        const k = [req, req.page] as const
+        const k = req
         if (this.searchCache.has(k)) {
             return this.searchCache.get(k)
         } else {
@@ -124,7 +124,7 @@ class LogSourceRemote {
     }
 
     searchFromCache(req: LogSearchRequest) {
-        const k = [req, req.page] as const
+        const k = req
         if (this.searchCache.has(k)) {
             return this.searchCache.get(k)
         }
@@ -146,17 +146,11 @@ class LogSourceRemote {
         throw new Error("not implemented")
     }
 
-    private toSearchKey(k: [LogSearchRequest, number]) {
-        const req = {
-            ...k[0],
-            page: null,
-        }
-
-        return [JSON.stringify(req), String(k[1])].join(this.sep)
+    private toSearchKey(k: LogSearchRequest) {
+        return JSON.stringify(k)
     }
-    private fromSearchKey(raw: string): [LogSearchRequest, number] {
-        const [reqRaw, pageRaw] = raw.split(this.sep)
-        return [JSON.parse(reqRaw), parseInt(pageRaw)]
+    private fromSearchKey(raw: string): LogSearchRequest {
+        return JSON.parse(raw)
     }
 }
 

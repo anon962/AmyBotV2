@@ -8,18 +8,28 @@ import {
 } from "@/lib/ui/shadcn/table"
 import { ReactMemo } from "@/lib/utils/miscUtils"
 import { cn } from "@/lib/utils/shadcnUtils"
-import { range } from "myutils"
+import { clamp, range, sort } from "myutils"
 import React, { ReactNode, useCallback, useEffect, useState } from "react"
 import { ArrowLongDownIcon, ArrowLongUpIcon } from "./icons/tailwind"
+import { Input } from "./shadcn/input"
 import {
     Pagination,
     PaginationContent,
-    PaginationEllipsis,
+    PaginationFirst,
     PaginationItem,
+    PaginationLast,
     PaginationLink,
     PaginationNext,
     PaginationPrevious,
 } from "./shadcn/pagination"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "./shadcn/select"
+import * as lucide from "lucide-react"
 
 export namespace ListTable {
     export interface Column<TValue = unknown, TImpureValue = null> {
@@ -58,9 +68,14 @@ export function ListTable<T>(props: {
     getId: (d: T) => string
     count: number
     pageSize: number
+    setPageSize: {
+        options: number[]
+        handler: (x: number) => void
+    }
     pageIndex: number
     setPageIndex: (pg: number) => void
     rowUrl?: (d: T) => string
+    isLoading?: boolean
 }) {
     return (
         <div className="list-table-container overflow-auto w-full pb-0! flex flex-col">
@@ -282,43 +297,33 @@ const Paginator = React.memo(
     (props: {
         count: number
         pageSize: number
+        setPageSize: {
+            options: number[]
+            handler: (x: number) => void
+        }
         pageIndex: number
         setPageIndex: (x: number) => void
+        isLoading?: boolean
     }) => {
-        const numPages = Math.ceil(props.count / props.pageSize) + 1
+        const pageCount = Math.ceil(props.count / props.pageSize) || 1
 
-        const width = 1
+        const targetCount = 5
+        const edgeWidth = Math.floor(targetCount / 2)
 
-        const pages: Array<number | null> = []
+        const pages: Array<number> = []
 
-        // First page
-        if (props.pageIndex - width > 0) {
-            pages.push(0)
-        }
-        // First page ellipsis
-        if (props.pageIndex - width > 1) {
-            pages.push(null)
-        }
-
-        // Current page and near-current-page
-        for (const idx of range(
-            props.pageIndex - width,
-            props.pageIndex + width + 1,
-        )) {
-            if (idx < 0 || idx >= numPages) {
-                continue
-            }
-            pages.push(idx)
-        }
-
-        // Last page ellipsis
-        const lastPage = numPages - 1
-        if (props.pageIndex + width < lastPage - 1) {
-            pages.push(null)
-        }
-        // Last page
-        if (props.pageIndex + width < lastPage) {
-            pages.push(lastPage)
+        if (pageCount <= targetCount) {
+            pages.push(...range(0, pageCount))
+        } else if (props.pageIndex < edgeWidth) {
+            pages.push(...range(0, targetCount))
+        } else if (props.pageIndex >= pageCount - edgeWidth) {
+            pages.push(...range(pageCount - targetCount, pageCount))
+        } else {
+            pages.push(...range(props.pageIndex - edgeWidth, props.pageIndex))
+            pages.push(props.pageIndex)
+            pages.push(
+                ...range(props.pageIndex + 1, props.pageIndex + edgeWidth + 1),
+            )
         }
 
         const onSelect = useCallback(
@@ -326,30 +331,34 @@ const Paginator = React.memo(
             [props.setPageIndex],
         )
 
-        const pageEls = pages.map((idx, j) =>
-            idx === null ? (
-                <PaginationItem key={j}>
-                    <PaginationEllipsis />
-                </PaginationItem>
-            ) : (
-                <PaginationItem
-                    key={j}
-                    onClick={() => onSelect(idx)}
-                    className="cursor-pointer"
-                >
-                    <PaginationLink isActive={idx === props.pageIndex}>
-                        {idx + 1}
-                    </PaginationLink>
-                </PaginationItem>
-            ),
-        )
+        const pageEls = pages.map((idx, j) => (
+            <PaginationItem
+                key={j}
+                onClick={() => onSelect(idx)}
+                className="cursor-pointer"
+            >
+                <PaginationLink isActive={idx === props.pageIndex}>
+                    {idx + 1}
+                </PaginationLink>
+            </PaginationItem>
+        ))
 
-        const disablePrev = props.pageIndex === 0
-        const disableNext = props.pageIndex === lastPage
+        const disablePrev = props.pageIndex <= 0
+        const disableNext = props.pageIndex >= pageCount - 1
 
         return (
             <Pagination className="p-4!">
                 <PaginationContent>
+                    <PaginationItem
+                        onClick={() => onSelect(0)}
+                        className={
+                            disablePrev
+                                ? "opacity-50 pointer-events-none"
+                                : cn("cursor-pointer")
+                        }
+                    >
+                        <PaginationFirst />
+                    </PaginationItem>
                     <PaginationItem
                         onClick={() => onSelect(props.pageIndex - 1)}
                         className={
@@ -373,11 +382,110 @@ const Paginator = React.memo(
                     >
                         <PaginationNext />
                     </PaginationItem>
+                    <PaginationItem
+                        onClick={() => onSelect(pageCount - 1)}
+                        className={
+                            disableNext
+                                ? "opacity-50 pointer-events-none"
+                                : cn("cursor-pointer")
+                        }
+                    >
+                        <PaginationLast />
+                    </PaginationItem>
                 </PaginationContent>
+
+                <div className="pl-6 flex items-center gap-6">
+                    <PageSizeSelect
+                        pageSize={props.pageSize}
+                        options={props.setPageSize.options}
+                        onSelect={props.setPageSize.handler}
+                    />
+
+                    <PageJump
+                        onJump={(idx) => onSelect(idx)}
+                        pageCount={pageCount}
+                    />
+
+                    <Loader show={!!props.isLoading} />
+                </div>
             </Pagination>
         )
     },
 )
+
+function PageJump(props: { onJump: (idx: number) => void; pageCount: number }) {
+    return (
+        <div className="flex gap-2 w-max items-center text-sm">
+            {/* <span className="text-xs">Jump to</span> */}
+            <Input
+                type="number"
+                placeholder={String(props.pageCount)}
+                className="w-[12ch]"
+                min="1"
+                max={props.pageCount}
+                onChange={(ev) => {
+                    const value = parseInt(ev.target.value)
+                    const idx = !isNaN(value)
+                        ? clamp(value - 1, 0, props.pageCount)
+                        : 0
+                    props.onJump(idx)
+                }}
+            ></Input>
+        </div>
+    )
+}
+
+function PageSizeSelect(props: {
+    pageSize: number
+    options: number[]
+    onSelect: (pageSize: number) => void
+}) {
+    const options = sort(props.options, (x) => x)
+
+    return (
+        <Select
+            onValueChange={(x) => props.onSelect(parseInt(x))}
+            value={String(props.pageSize)}
+        >
+            <SelectTrigger className="w-[12ch] text-xs cursor-pointer">
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {options.map((x) => (
+                    <SelectItem
+                        key={x}
+                        value={String(x)}
+                        className="cursor-pointer text-xs"
+                    >
+                        {x}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    )
+}
+
+function Loader(props: { show: boolean; delay?: number }) {
+    const [show, setShow] = useState(false)
+
+    useEffect(() => {
+        if (!props.show) {
+            setShow(false)
+            return
+        }
+        const timeout = setTimeout(() => setShow(true), props.delay ?? 300)
+        return () => clearTimeout(timeout)
+    }, [props.show, props.delay])
+
+    return (
+        <lucide.LoaderCircle
+            className={cn(
+                show ? "" : "invisible",
+                "animate-spin text-blue-500 size-6",
+            )}
+        />
+    )
+}
 
 // Workaround for calling preprocess (which involve hooks) for dynamic col array
 const Preprocessor = ReactMemo(

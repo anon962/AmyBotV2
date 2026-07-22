@@ -9,15 +9,18 @@ import { cn } from "myutils"
 
 export function LogList() {
     const logSource = LOG_SOURCE.useContext()
-    const fetcher = useAsync(async (pageIdx) => {
-        // @fixme: temp client response
-        // @fixme: prefetch
-        const resp = await logSource.fetchSearch({
-            page: pageIdx,
-            pageSize: 16,
-        })
-        return resp
-    }, 0)
+    const fetcher = useAsync(
+        async (req) => {
+            // @fixme: temp client response
+            // @fixme: prefetch
+            const resp = await logSource.fetchSearch({
+                page: req.pageIdx,
+                pageSize: req.pageSize,
+            })
+            return resp
+        },
+        { pageIdx: 0, pageSize: 15 },
+    )
 
     return (
         <ListTable
@@ -32,9 +35,21 @@ export function LogList() {
             ]}
             count={fetcher.data?.resultCount ?? 1}
             getId={(d) => d.id}
-            pageIndex={fetcher.request}
+            pageIndex={fetcher.request.pageIdx}
             setPageIndex={(idx) => {
-                fetcher.setRequest(idx)
+                fetcher.setRequest({
+                    pageIdx: idx,
+                    pageSize: fetcher.request.pageSize,
+                })
+            }}
+            setPageSize={{
+                options: [15, 50, 100, 1000],
+                handler: (pageSize: number) => {
+                    fetcher.setRequest({
+                        pageIdx: 0,
+                        pageSize: pageSize,
+                    })
+                },
             }}
             pageSize={fetcher.data?.pageSize ?? 1}
             selectedId=""
@@ -42,6 +57,7 @@ export function LogList() {
             sortCriteria={null}
             setSortCriteria={() => {}}
             rowUrl={(d) => `/logs/${d.id}`}
+            isLoading={fetcher.isPending}
         />
     )
 }

@@ -241,3 +241,8 @@ a:hover {
 figure span {
     white-space: nowrap;
 }
+
+nav a:not(href) {
+    color: inherit;
+    text-decoration: inherit;
+}
