@@ -1,3 +1,7 @@
+from fastapi import Request
+import hashlib
+from pathlib import Path
+from fastapi import responses
 from fastapi import HTTPException
 import sqlite3
 import asyncio
@@ -180,3 +184,39 @@ def validate_user(
 
     if not is_valid:
         raise HTTPException(400, "Invalid user id or key")
+
+
+def serve_file_with_etag(
+    request: Request,
+    fp: Path,
+    by: Literal["hash", "metadata"] = "metadata",
+    headers: dict | None = None,
+    **kwargs,
+):
+    content = None
+    match by:
+        case "hash":
+            content = fp.read_bytes()
+            etag = hashlib.md5(content).hexdigest()
+            etag = f'''"{etag}"'''
+        case _:
+            stat = fp.stat()
+            etag = "|".join(str(x) for x in [stat.st_size, stat.st_mtime])
+            etag = f'''W/"{etag}"'''
+
+    if etag == request.headers.get("If-None-Match"):
+        return responses.Response(
+            status_code=304,
+            headers=dict(ETag=etag),
+        )
+
+    content = content or fp.read_bytes()
+
+    headers = dict(headers) if headers else dict()
+    headers["ETag"] = etag
+
+    return responses.Response(
+        content=content,
+        headers=headers,
+        **kwargs,
+    )

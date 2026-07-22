@@ -1,14 +1,13 @@
+from fastapi import Request
+from server.utils.http import serve_file_with_etag
 import math
 import orjson
 from server.lib.parse_log.parse_log import (
     parse_logs_cached,
-    humanize_battle_type,
-    humanize_fighting_style,
     load_prices,
 )
 import random
 import re
-from config.paths import DATA_DIR
 from fastapi import responses
 from config import paths
 from server.utils.sql import WhereBuilder
@@ -21,7 +20,7 @@ from compression import zstd
 
 log_router = APIRouter()
 
-WEB_LOG_TEMPLATE_DIR = paths.ROOT_DIR / "web-log" / "src" / "templates"
+WEB_LOG_TEMPLATE_DIR = paths.ROOT_DIR / "HvLogV3" / "src" / "templates"
 
 
 @log_router.get("/battle_logs")
@@ -360,10 +359,11 @@ def view_log_data(
 
 
 @log_router.get("/logs/hvlog.js")
-def view_log_js():
-    return responses.Response(
-        content=(paths.ROOT_DIR / "web-log" / "dist" / "web-log.js").read_text(),
-        # content=(paths.ROOT_DIR / "web-log" / "dist" / "tmp.js").read_text(), # @DEBUG
+def view_log_js(request: Request):
+    return serve_file_with_etag(
+        request=request,
+        fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"),
+        # fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "tmp.js"), # @DEBUG
         media_type="text/javascript",
         headers={
             "Cache-Control": "max-age=120",
@@ -372,10 +372,11 @@ def view_log_js():
 
 
 @log_router.get("/logs/hvlog.css")
-def view_log_css():
-    return responses.Response(
-        content=(paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text(),
-        media_type="text/css",
+def view_log_css(request: Request):
+    return serve_file_with_etag(
+        request=request,
+        fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.css"),
+        media_type="text/javascript",
         headers={
             "Cache-Control": "max-age=120",
         },
@@ -413,57 +414,11 @@ def view_log(
 
 @log_router.get("/logs/")
 def view_all_logs(
-    id_user: str | None = None,
-    key_user: str | None = None,
+    request: Request,
 ):
-    template = (WEB_LOG_TEMPLATE_DIR / "logList.html").read_text()
-    return responses.HTMLResponse(
-        template,
-        headers={
-            "Cache-Control": "max-age=120",
-        },
+    return serve_file_with_etag(
+        request=request, fp=(WEB_LOG_TEMPLATE_DIR / "logList.html")
     )
-
-    logs, _ = _select_all_logs(
-        id_user=id_user,
-        key_user=key_user,
-    )
-
-    logs.sort(
-        key=lambda l: l["created_at"],
-        reverse=True,
-    )
-
-    parsed = parse_logs_cached(init_db(), [l["id"] for l in logs])
-    html_rows = []
-    for l, p in zip(logs, parsed):
-        meta = p["meta"]
-        name = humanize_battle_type(meta)
-        if meta["completionType"] == "flee":
-            if meta["round"]:
-                name += f" ({meta['round']['end']} / {meta['round']['max']})"
-            else:
-                name += f" (1 / ???)"
-
-        html_rows.append(
-            f"""
-            <tr>
-                <td><a href="/logs/{l['id']}">{name}</a></td>
-                <td>{len(meta['turnIndices']):,}</td>
-                <td>{humanize_fighting_style(p['combat'])}</td>
-                <td title="{l['id_user']}">{l['name'] or '(anonymous)'}</td>
-                <td>{datetime.fromisoformat(l['created_at']).strftime("%Y-%m-%d %H:%M")}</td>
-            </tr>
-            """.strip()
-        )
-
-    template = (DATA_DIR / "log_list_template.html").read_text()
-    template = template.replace("%ROWS%", "\n".join(html_rows))
-    template = template.replace(
-        "%CSS%", (paths.ROOT_DIR / "web-log" / "dist" / "web-log.css").read_text()
-    )
-
-    return responses.HTMLResponse(template)
 
 
 def _validate_user_name(name: str):
@@ -613,6 +568,8 @@ def search_logs(
     endDate: str | None = Body(None),
     sort: dict | None = Body(None),
     errors: dict | None = Body(None),
+    idUser: str | None = Body(None),
+    keyUser: str | None = Body(None),
 ):
     join = ["LEFT JOIN battle_logs_search_stats search ON search.id = bl.id"]
     cols = ["search.data AS search_data"]
@@ -666,6 +623,9 @@ def search_logs(
         if sort.get("order"):
             order_by_desc = sort["order"] == "desc"
 
+    id_user = (idUser or "").strip() or None
+    key_user = (keyUser or "").strip() or None
+
     logs, log_count = _select_all_logs(
         cond=wb,
         cond_join=join,
@@ -675,6 +635,8 @@ def search_logs(
         offset=pageSize * page,
         order_by=order_by,
         order_by_desc=order_by_desc,
+        id_user=id_user,
+        key_user=key_user,
     )
 
     parsed = parse_logs_cached(
