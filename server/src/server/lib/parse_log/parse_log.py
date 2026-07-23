@@ -1,3 +1,4 @@
+import traceback
 from typing import Literal
 from typing import TypedDict
 import orjson
@@ -210,6 +211,7 @@ def parse_logs(reqs: list[_ParseRequest]):
     def send(req: _ParseRequest):
         req["stages"] = list(req["stages"])
 
+        print("wtf", len(json.dumps(req)))
         stdin.write(json.dumps(req) + "\n")
         stdin.flush()
         resp = stdout.readline()
@@ -234,6 +236,7 @@ def parse_logs(reqs: list[_ParseRequest]):
 
         return data
     finally:
+        traceback.print_exc()
         proc.kill()
 
 

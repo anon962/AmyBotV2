@@ -648,7 +648,7 @@ def view_log_data(
         id_user=id_user,
         key_user=key_user,
         password=password,
-        # regenerate=True,
+        regenerate=True,
     )
     apiData = dict(
         logs=[log],
