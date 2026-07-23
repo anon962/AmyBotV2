@@ -534,6 +534,8 @@ def search_logs(
     order_by = "bl.created_at"
     order_by_desc = True
 
+    pageSize = max(min(pageSize, 2_000), 1)
+
     wb = WhereBuilder("AND")
     vals = dict()
     if battleType:
