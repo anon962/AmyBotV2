@@ -580,7 +580,7 @@ def delete_user(
 
 @log_router.post("/search_logs")
 def search_logs(
-    page: int = Body(...),
+    pageIdx: int = Body(...),
     pageSize: int = Body(40),
     battleType: list[str] | None = Body(None),
     primaryStyle: str | None = Body(None),
@@ -654,7 +654,7 @@ def search_logs(
         cond_cols=cols,
         cond_vals=vals,
         limit=pageSize,
-        offset=pageSize * page,
+        offset=pageSize * pageIdx,
         order_by=order_by,
         order_by_desc=order_by_desc,
         id_user=id_user,
@@ -669,7 +669,7 @@ def search_logs(
     )
 
     return dict(
-        currPage=page,
+        currPage=pageIdx,
         lastPage=math.ceil(len(logs) / pageSize),
         resultCount=log_count,
         pageSize=pageSize,
