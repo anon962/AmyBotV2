@@ -1,3 +1,5 @@
+from server.utils.http import format_etag
+from server.utils.http import get_etag_for_file
 from fastapi import Request
 from server.utils.http import serve_file_with_etag
 import math
@@ -335,10 +337,12 @@ def view_log_data(
             dict(
                 id=id,
                 meta=dict(
-                    start=log["created_at"],
-                    lastUpdate=log["created_at"],
+                    start=format_js_date(log["created_at"]),
+                    lastUpdate=format_js_date(log["created_at"]),
                     version=-999,
                     world="persistent",
+                    user_id=log["id_user"],
+                    user_name=log["name"],
                 ),
                 entries=log["parsed"]["events"]["entries"],
             )
@@ -416,8 +420,25 @@ def view_log(
 def view_all_logs(
     request: Request,
 ):
-    return serve_file_with_etag(
-        request=request, fp=(WEB_LOG_TEMPLATE_DIR / "logList.html")
+    html_etag, is_weak, _ = get_etag_for_file(WEB_LOG_TEMPLATE_DIR / "logList.html")
+    js_etag, is_weak, _ = get_etag_for_file(
+        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"
+    )
+    css_etag, is_weak, _ = get_etag_for_file(
+        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.css"
+    )
+
+    combined_etag = format_etag(html_etag + js_etag + css_etag, is_weak)
+
+    if combined_etag == request.headers.get("If-None-Match"):
+        return responses.Response(
+            status_code=304,
+            headers=dict(ETag=combined_etag),
+        )
+
+    return responses.Response(
+        content=(WEB_LOG_TEMPLATE_DIR / "logList.html").read_bytes(),
+        headers=dict(ETag=combined_etag),
     )
 
 
@@ -655,13 +676,19 @@ def search_logs(
             dict(
                 id=l["id"],
                 meta=dict(
-                    start=l["created_at"],
-                    lastUpdate=l["created_at"],
+                    start=format_js_date(l["created_at"]),
+                    lastUpdate=format_js_date(l["created_at"]),
                     version=-999,
                     world="persistent",
+                    user_id=l["id_user"],
+                    user_name=l["name"],
                 ),
                 search=p["search"],
             )
             for [l, p] in zip(logs, parsed)
         ],
     )
+
+
+def format_js_date(date: str):
+    return date.replace("+00:00", "") + "Z"

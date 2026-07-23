@@ -196,7 +196,7 @@ def parse_logs_cached(
 
 def parse_logs(reqs: list[_ParseRequest]):
     proc = subprocess.Popen(
-        ["pnpm", "-C", str(ROOT_DIR / "web-log"), "exec", "tsx", "src/cli.ts"],
+        ["pnpm", "-C", str(ROOT_DIR / "HvLogV3"), "exec", "tsx", "src/cli.ts"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

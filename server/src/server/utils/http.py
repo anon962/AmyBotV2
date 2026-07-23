@@ -193,16 +193,8 @@ def serve_file_with_etag(
     headers: dict | None = None,
     **kwargs,
 ):
-    content = None
-    match by:
-        case "hash":
-            content = fp.read_bytes()
-            etag = hashlib.md5(content).hexdigest()
-            etag = f'''"{etag}"'''
-        case _:
-            stat = fp.stat()
-            etag = "|".join(str(x) for x in [stat.st_size, stat.st_mtime])
-            etag = f'''W/"{etag}"'''
+    etag, is_weak, content = get_etag_for_file(fp, by)
+    etag = format_etag(etag, is_weak)
 
     if etag == request.headers.get("If-None-Match"):
         return responses.Response(
@@ -220,3 +212,29 @@ def serve_file_with_etag(
         headers=headers,
         **kwargs,
     )
+
+
+def get_etag_for_file(
+    fp: Path,
+    by: Literal["hash", "metadata"] = "metadata",
+):
+    content = None
+    is_weak = False
+    match by:
+        case "hash":
+            content = fp.read_bytes()
+            etag = hashlib.md5(content).hexdigest()
+            is_weak = False
+        case _:
+            stat = fp.stat()
+            etag = "|".join(str(x) for x in [stat.st_size, stat.st_mtime])
+            is_weak = True
+
+    return (etag, is_weak, content)
+
+
+def format_etag(raw: str, is_weak: bool):
+    etag = f'''"{raw}"'''
+    if is_weak:
+        etag = "W/" + etag
+    return etag
