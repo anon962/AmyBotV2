@@ -1,3 +1,5 @@
+import json
+import hashlib
 from server.utils.http import format_etag
 from server.utils.http import get_etag_for_file
 from fastapi import Request
@@ -148,21 +150,6 @@ def _select_all_logs(
         logs.append(r)
 
     return (logs, count)
-
-
-@log_router.get("/battle_logs/{id:str}")
-def read_log(
-    id: str,
-    id_user: str | None = Body(None),
-    key_user: str | None = Body(None),
-    password: str | None = Body(None),
-):
-    return _select_log(
-        id=id,
-        id_user=id_user,
-        key_user=key_user,
-        password=password,
-    )
 
 
 def _select_log(
@@ -318,51 +305,6 @@ def create_log(
     return r
 
 
-@log_router.get("/logs/{id:str}/data.js")
-def view_log_data(
-    id: str,
-    id_user: str | None = None,
-    key_user: str | None = None,
-    password: str | None = None,
-):
-    log = _select_log(
-        id=id,
-        id_user=id_user,
-        key_user=key_user,
-        password=password,
-        # regenerate=True,
-    )
-    apiData = dict(
-        prices=load_prices(),
-        logs=[
-            dict(
-                id=id,
-                meta=dict(
-                    start=format_js_date(log["created_at"]),
-                    lastUpdate=format_js_date(log["created_at"]),
-                    version=-999,
-                    world="persistent",
-                    user_id=log["id_user"],
-                    user_name=log["name"],
-                ),
-                entries=log["parsed"]["events"]["entries"],
-            )
-        ],
-        details=[log["parsed"]["details"]],
-    )
-
-    js = f"""
-        var HV_LOG = {{
-            apiData: ({orjson.dumps(apiData).decode('utf-8')}),
-        }};
-        """
-
-    return responses.Response(
-        content=js,
-        media_type="text/javascript",
-    )
-
-
 @log_router.get("/logs/hvlog.js")
 def view_log_js(request: Request):
     return serve_file_with_etag(
@@ -388,31 +330,25 @@ def view_log_css(request: Request):
     )
 
 
-@log_router.get("/logs/{id:str}")
-def view_log(
-    id: str,
-    id_user: str | None = None,
-    key_user: str | None = None,
-    password: str | None = None,
-):
-    # template = (WEB_LOG_TEMPLATE_DIR / ".." / "index.html").read_text()
-    template = (WEB_LOG_TEMPLATE_DIR / "logDetails.html").read_text()
+@log_router.get("/logs/prices.js")
+def get_prices(request: Request):
+    prices_str = json.dumps(load_prices())
+    etag = format_etag(
+        hashlib.md5(prices_str.encode()).hexdigest(),
+        False,
+    )
 
-    template = template.replace("%ID%", id)
+    if etag == request.headers.get("If-None-Match"):
+        return responses.Response(
+            status_code=304,
+            headers=dict(ETag=etag),
+        )
 
-    query = f""
-    if id_user:
-        query += f"id_user={id_user}"
-    if key_user:
-        query += f"key_user={key_user}"
-    if password:
-        query += f"password={password}"
-    template = template.replace("%QUERY%", "?" + query if query else "")
-
-    return responses.HTMLResponse(
-        template,
+    return responses.Response(
+        f"var HV_LOG_PRICES = {prices_str}",
         headers={
-            "Cache-Control": "max-age=120",
+            "Content-Type": "text/javascript",
+            "ETag": etag,
         },
     )
 
@@ -676,14 +612,7 @@ def search_logs(
         results=[
             dict(
                 id=l["id"],
-                meta=dict(
-                    start=format_js_date(l["created_at"]),
-                    lastUpdate=format_js_date(l["created_at"]),
-                    version=-999,
-                    world="persistent",
-                    user_id=l["id_user"],
-                    user_name=l["name"],
-                ),
+                meta=_prepare_log_meta(l, parsed),
                 search=p["search"],
             )
             for [l, p] in zip(logs, parsed)
@@ -691,5 +620,90 @@ def search_logs(
     )
 
 
+@log_router.get("/logs/{id:str}/data.js")
+def view_log_data(
+    id: str,
+    id_user: str | None = None,
+    key_user: str | None = None,
+    password: str | None = None,
+):
+    log = _select_log(
+        id=id,
+        id_user=id_user,
+        key_user=key_user,
+        password=password,
+        # regenerate=True,
+    )
+    apiData = dict(
+        logs=[log],
+    )
+
+    js = f"""
+        var HV_LOG = {{
+            apiData: ({orjson.dumps(apiData).decode('utf-8')}),
+        }};
+        """
+
+    return responses.Response(
+        content=js,
+        media_type="text/javascript",
+    )
+
+
+@log_router.get("/battle_logs/{id:str}")
+def read_log(
+    id: str,
+    id_user: str | None = Body(None),
+    key_user: str | None = Body(None),
+    password: str | None = Body(None),
+):
+    return _select_log(
+        id=id,
+        id_user=id_user,
+        key_user=key_user,
+        password=password,
+    )
+
+
+@log_router.get("/logs/{id:str}")
+def view_log(
+    id: str,
+    id_user: str | None = None,
+    key_user: str | None = None,
+    password: str | None = None,
+):
+    # template = (WEB_LOG_TEMPLATE_DIR / ".." / "index.html").read_text()
+    template = (WEB_LOG_TEMPLATE_DIR / "logDetails.html").read_text()
+
+    template = template.replace("%ID%", id)
+
+    query = f""
+    if id_user:
+        query += f"id_user={id_user}"
+    if key_user:
+        query += f"key_user={key_user}"
+    if password:
+        query += f"password={password}"
+    template = template.replace("%QUERY%", "?" + query if query else "")
+
+    return responses.HTMLResponse(
+        template,
+        headers={
+            "Cache-Control": "max-age=120",
+        },
+    )
+
+
 def format_js_date(date: str):
     return date.replace("+00:00", "") + "Z"
+
+
+def _prepare_log_meta(log: dict, parsed: dict):
+    return dict(
+        start=format_js_date(log["created_at"]),
+        lastUpdate=format_js_date(log["created_at"]),
+        version=-999,
+        world="persistent",
+        user_id=log["id_user"],
+        user_name=log["name"],
+    )
