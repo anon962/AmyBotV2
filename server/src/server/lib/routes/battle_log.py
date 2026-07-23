@@ -528,8 +528,9 @@ def search_logs(
     errors: dict | None = Body(None),
     idUser: str | None = Body(None),
     keyUser: str | None = Body(None),
+    seen: list[str] | None = Body(None),
 ):
-    join = ["LEFT JOIN battle_logs_search_stats search ON search.id = bl.id"]
+    join = ["LEFT JOIN battle_logs_search_summary search ON search.id = bl.id"]
     cols = ["search.data AS search_data"]
     order_by = "bl.created_at"
     order_by_desc = True
@@ -599,26 +600,43 @@ def search_logs(
         key_user=key_user,
     )
 
-    parsed = parse_logs_cached(
-        init_db(),
-        [l["id"] for l in logs],
-        ["search"],
-        # regenerate=True,
-    )
+    needs_parse = [l["id"] for l in logs if l["id"] not in set(seen or [])]
+    parsed = {
+        id: p
+        for id, p in zip(
+            needs_parse,
+            parse_logs_cached(
+                init_db(),
+                [l["id"] for l in logs],
+                ["search"],
+                # regenerate=True,
+            ),
+        )
+    }
+
+    results = [
+        (
+            dict(
+                id=l["id"],
+                meta=_prepare_log_meta(l),
+                search=parsed[l["id"]]["search"],
+            )
+            if l["id"] in parsed
+            else dict(
+                id=l["id"],
+                meta=None,
+                search=None,
+            )
+        )
+        for l in logs
+    ]
 
     return dict(
         currPage=pageIdx,
         lastPage=math.ceil(len(logs) / pageSize),
         resultCount=log_count,
         pageSize=pageSize,
-        results=[
-            dict(
-                id=l["id"],
-                meta=_prepare_log_meta(l, parsed),
-                search=p["search"],
-            )
-            for [l, p] in zip(logs, parsed)
-        ],
+        results=results,
     )
 
 
@@ -700,7 +718,7 @@ def format_js_date(date: str):
     return date.replace("+00:00", "") + "Z"
 
 
-def _prepare_log_meta(log: dict, parsed: dict):
+def _prepare_log_meta(log: dict):
     return dict(
         start=format_js_date(log["created_at"]),
         lastUpdate=format_js_date(log["created_at"]),
