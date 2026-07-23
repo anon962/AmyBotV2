@@ -312,9 +312,7 @@ def view_log_js(request: Request):
         fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"),
         # fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "tmp.js"), # @DEBUG
         media_type="text/javascript",
-        headers={
-            "Cache-Control": "max-age=120",
-        },
+        headers={},
     )
 
 
@@ -324,9 +322,7 @@ def view_log_css(request: Request):
         request=request,
         fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.css"),
         media_type="text/javascript",
-        headers={
-            "Cache-Control": "max-age=120",
-        },
+        headers={},
     )
 
 
