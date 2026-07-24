@@ -1,5 +1,5 @@
 import asyncio
-
+import uvloop
 from uvicorn import Config, Server
 
 from server.lib.app import (
@@ -11,6 +11,7 @@ from server.lib.app import (
 )
 
 if __name__ == "__main__":
+    asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
     loop = asyncio.new_event_loop()
 
     loop.create_task(create_range_update_task())

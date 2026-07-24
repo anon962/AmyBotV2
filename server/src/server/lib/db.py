@@ -160,6 +160,9 @@ def init_db() -> Db:
         db.execute(
             "CREATE INDEX IF NOT EXISTS battle_logs_id_user ON battle_logs (id_user)"
         )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_battleType_id ON battle_logs_search_summary (data ->> '$.meta.battleType.id')"
+        )
 
     # Kedama
     with db:

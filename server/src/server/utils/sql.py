@@ -5,7 +5,7 @@ from typing import Any, Literal
 @dataclass
 class WhereBuilder:
     mode: Literal["OR", "AND"] = "AND"
-    ignore_case: bool = True
+    ignore_case: bool = False
     fragments: list["Condition | WhereBuilder"] = field(default_factory=list)
 
     def add(self, expr: str, data: Any = None):

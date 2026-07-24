@@ -539,7 +539,7 @@ def search_logs(
         battle_type_wb = wb.add_builder(WhereBuilder("OR"))
         for idx, bt_id in enumerate(battleType):
             val_id = "bt" + str(idx)
-            battle_type_wb.add(f"search.data -> '$.meta.battleType.id' = :{val_id}")
+            battle_type_wb.add(f"search.data ->> '$.meta.battleType.id' = :{val_id}")
             vals[val_id] = bt_id
     if primaryStyle:
         wb.add("search.data ->> '$.style.primary' = :primaryStyle")
@@ -603,7 +603,7 @@ def search_logs(
             needs_parse,
             parse_logs_cached(
                 init_db(),
-                [l["id"] for l in logs],
+                needs_parse,
                 ["search"],
                 # regenerate=True,
             ),
@@ -627,12 +627,19 @@ def search_logs(
         for l in logs
     ]
 
-    return dict(
-        currPage=pageIdx,
-        lastPage=math.ceil(len(logs) / pageSize),
-        resultCount=log_count,
-        pageSize=pageSize,
-        results=results,
+    content = orjson.dumps(
+        dict(
+            currPage=pageIdx,
+            lastPage=math.ceil(len(logs) / pageSize),
+            resultCount=log_count,
+            pageSize=pageSize,
+            results=results,
+        )
+    )
+
+    return responses.Response(
+        content=content,
+        headers={"Content-Type": "application/json"},
     )
 
 
