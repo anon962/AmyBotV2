@@ -270,7 +270,7 @@ def create_log(
     )
 
     if publish_at_dawn:
-        now = datetime.now()
+        now = datetime.now(tz=timezone.utc)
         r["published_at"] = (
             datetime(year=now.year, month=now.month, day=now.day) + timedelta(days=1)
         ).isoformat()

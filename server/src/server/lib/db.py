@@ -157,6 +157,9 @@ def init_db() -> Db:
             ) STRICT;
             """
         )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_id_user ON battle_logs (id_user)"
+        )
 
     # Kedama
     with db:
