@@ -515,8 +515,8 @@ def search_logs(
     pageIdx: int = Body(...),
     pageSize: int = Body(40),
     battleType: list[str] | None = Body(None),
-    primaryStyle: str | None = Body(None),
-    secondaryStyle: str | None = Body(None),
+    primaryStyle: list[str] | None = Body(None),
+    secondaryStyle: list[str] | None = Body(None),
     isImperil: bool | None = Body(None),
     startDate: str | None = Body(None),
     endDate: str | None = Body(None),
@@ -542,15 +542,21 @@ def search_logs(
             battle_type_wb.add(f"search.data ->> '$.meta.battleType.id' = :{val_id}")
             vals[val_id] = bt_id
     if primaryStyle:
-        wb.add("search.data ->> '$.style.primary' = :primaryStyle")
-        vals["primaryStyle"] = primaryStyle
+        primary_style_wb = wb.add_builder(WhereBuilder("OR"))
+        for idx, sp_id in enumerate(primaryStyle):
+            val_id = "sp" + str(idx)
+            primary_style_wb.add(f"search.data ->> '$.style.primary.id' = :{val_id}")
+            vals[val_id] = sp_id
     if secondaryStyle:
-        wb.add("search.data ->> '$.style.secondary' = :secondaryStyle")
-        vals["secondaryStyle"] = secondaryStyle
+        secondary_style_wb = wb.add_builder(WhereBuilder("OR"))
+        for idx, ss_id in enumerate(secondaryStyle):
+            val_id = "ss" + str(idx)
+            secondary_style_wb.add(
+                f"search.data ->> '$.style.secondary.id' = :{val_id}"
+            )
+            vals[val_id] = ss_id
     if isImperil is not None:
-        wb.add(
-            f"""imperil_wb.add("search.data ->> '$.style.isImperil' = {int(isImperil)}")"""
-        )
+        wb.add(f"""search.data ->> '$.style.isImperil' = {int(isImperil)}""")
     if startDate:
         wb.add("search.data ->> 'bl.created_at' >= :startDate")
         vals["startDate"] = datetime.fromisoformat(startDate).isoformat()
