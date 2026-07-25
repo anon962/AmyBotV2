@@ -97,7 +97,11 @@ class EquipCog(commands.Cog):
         SERVER_LOGGER.debug(f"Invoking app command equip with: {params} {opts}")
 
         # for pg in await self._equip(params, opts):
-        pages = await self._equip(params, opts)
+        pages = await self._equip(
+            params,
+            opts,
+            blame=itn.user.name,
+        )
         if len(pages) == 1:
             await itn.response.send_message(pages[0])
         elif len(pages) > 1:
@@ -133,8 +137,12 @@ Everything after the equip name ("peerless staff") is optional
     async def text_equip(self, ctx: Context, *, msg: str):
         async def main():
             # Get response
-            params, opts = parse(msg)
-            pages = await self._equip(params, opts)
+            params, opts = parse(msg, ctx.author.name)
+            pages = await self._equip(
+                params,
+                opts,
+                blame=ctx.author.name,
+            )
 
             if ctx.guild:
                 [pages_send, pages_save] = [pages[:3], pages[3:]]
@@ -180,8 +188,9 @@ Everything after the equip name ("peerless staff") is optional
 
         def parse(
             text: str,
+            blame: str,
         ) -> tuple[types._Equip.FetchParams, types._Equip.FormatOptions]:
-            text = self._handle_link_request(text) or text.replace("*", " ")
+            text = self._handle_link_request(text, blame) or text.replace("*", " ")
 
             # Pair dict key with prefix / extractor / converter
             parsers: list[
@@ -286,7 +295,7 @@ Everything after the equip name ("peerless staff") is optional
 
         await main()
 
-    def _handle_link_request(self, text: str):
+    def _handle_link_request(self, text: str, blame: str):
         m = re.search(
             r".*hentaiverse\.org/(isekai/)?equip/(\d+)/([A-Za-z\d]{10})", text
         )
@@ -300,7 +309,8 @@ Everything after the equip name ("peerless staff") is optional
         config = tomli.loads((CONFIG_DIR / "preview_config.toml").read_text())
         api_url = config["equip"]["api_url"]
         resp = requests.get(
-            f"{api_url}/equip?eid={eid}&key={key}&is_isekai={is_isekai}"
+            f"{api_url}/equip?eid={eid}&key={key}&is_isekai={is_isekai}",
+            headers={"X-Forwarded-For": blame},
         )
         if resp.status_code == 200:
             data = resp.json()
@@ -313,13 +323,18 @@ Everything after the equip name ("peerless staff") is optional
         self,
         params: types._Equip.FetchParams,
         opts: types._Equip.FormatOptions,
+        blame: str = "",
     ) -> list[str]:
         async def main():
             # Fetch data
             warning_params = None
             params_ = params.copy()
             opts_ = copy.deepcopy(opts)
-            items = await fetch_equips(self.bot.api_url, params_)
+            items = await fetch_equips(
+                self.bot.api_url,
+                params_,
+                blame=blame,
+            )
 
             # If no results, try unabbreviating PHOH, PTWD, etc
             if len(items) == 0:
@@ -328,7 +343,13 @@ Everything after the equip name ("peerless staff") is optional
                     for c in candidates:
                         params__ = params.copy()
                         params__["name"] = c
-                        items.extend(await fetch_equips(self.bot.api_url, params__))
+                        items.extend(
+                            await fetch_equips(
+                                self.bot.api_url,
+                                params__,
+                                blame=blame,
+                            ),
+                        )
 
                     warning_params = f"(Also searched for {', '.join(candidates)})"
 
@@ -336,14 +357,22 @@ Everything after the equip name ("peerless staff") is optional
             if len(items) == 0 and params.get("seller"):
                 params_["seller_partial"] = params.get("seller")
                 del params_["seller"]
-                items = await fetch_equips(self.bot.api_url, params_)
+                items = await fetch_equips(
+                    self.bot.api_url,
+                    params_,
+                    blame=blame,
+                )
                 warning_params = f'Hint: Try using quotes if you are looking for a name containing a space (eg `seller"amy bot"`)'
 
             # If no results, allow partial buyer
             if len(items) == 0 and params.get("buyer"):
                 params_["buyer_partial"] = params.get("buyer")
                 del params_["buyer"]
-                items = await fetch_equips(self.bot.api_url, params_)
+                items = await fetch_equips(
+                    self.bot.api_url,
+                    params_,
+                    blame=blame,
+                )
                 warning_params = f'Hint: Try using quotes if you are looking for a name containing a space (eg `buyer"amy bot"`)'
 
             # Still no results, return error
@@ -614,8 +643,7 @@ Everything after the equip name ("peerless staff") is optional
 
 
 async def fetch_equips(
-    api_url: URL,
-    params: types._Equip.FetchParams,
+    api_url: URL, params: types._Equip.FetchParams, blame: str = ""
 ) -> list[types._Equip.CogEquip]:
     """Hit search endpoints for equip data
 
@@ -656,9 +684,25 @@ async def fetch_equips(
         ep_super %= dict(complete="true")
         ep_sirius %= dict(complete="true")
 
-    super_data = await do_get(ep_super, content_type="json")
-    kedama_data = await do_get(ep_kedama, content_type="json")
-    sirius_data = await do_get(ep_sirius, content_type="json")
+    headers = {
+        "X-Forwarded-For": blame,
+    }
+
+    super_data = await do_get(
+        ep_super,
+        content_type="json",
+        headers=headers,
+    )
+    kedama_data = await do_get(
+        ep_kedama,
+        content_type="json",
+        headers=headers,
+    )
+    sirius_data = await do_get(
+        ep_sirius,
+        content_type="json",
+        headers=headers,
+    )
 
     # Normalize
     for x in super_data:

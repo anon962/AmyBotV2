@@ -9,6 +9,8 @@ class _BlDbHelpers:
 class BlDb(SqliteDb, _BlDbHelpers):
     db_path = DATA_DIR / "bl.sqlite"
 
+    PARSER_VERSION = 1
+
     @classmethod
     async def ainit(cls, db: SqliteDb):
         await super().ainit(db)
@@ -26,6 +28,7 @@ class BlDb(SqliteDb, _BlDbHelpers):
                 log             TEXT,
                 log_c           BLOB,
                 password        TEXT,
+                version         INTEGER     NOT NULL,
 
                 PRIMARY KEY (id),
                 FOREIGN KEY (id_user) REFERENCES users (id)

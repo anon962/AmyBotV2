@@ -24,6 +24,7 @@ async def do_get(
     url: str | URL,
     session: ClientSession | None = None,
     content_type: Literal["html", "text", "json"] = "html",
+    headers: dict | None = None,
 ) -> Any:
     """Perform a GET
 
@@ -38,8 +39,10 @@ async def do_get(
     """
     session_ = session or create_session()
 
-    SERVER_LOGGER.info(f"GET {url}")
-    resp = await session_.get(url)
+    headers = headers or dict()
+
+    SERVER_LOGGER.info(f"GET {url} {headers}")
+    resp = await session_.get(url, headers=headers)
     if resp.status != 200:
         raise Exception(resp.status)
 

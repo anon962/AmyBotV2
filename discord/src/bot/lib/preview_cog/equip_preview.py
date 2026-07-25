@@ -27,12 +27,15 @@ def extract_equip_links(text: str):
 def generate_equip_preview(
     links: list[EquipLink],
     prefer_percentiles=False,
+    blame: str = "",
 ) -> tuple[list[str], bool]:
     config = tomli.loads((CONFIG_DIR / "preview_config.toml").read_text())
 
     with_info = []
     for l in links:
-        d = _fetch_equip_info(config["equip"]["api_url"], l.eid, l.key, l.is_isekai)
+        d = _fetch_equip_info(
+            config["equip"]["api_url"], l.eid, l.key, l.is_isekai, blame
+        )
         with_info.append(dict(link=l, info=d))
 
         if d is None:
@@ -123,8 +126,11 @@ def _extract_legacy_links(text: str) -> list[EquipLink]:
     return matches
 
 
-def _fetch_equip_info(api_url: str, eid: int, key: str, is_isekai: bool):
-    resp = requests.get(f"{api_url}/equip?eid={eid}&key={key}&is_isekai={is_isekai}")
+def _fetch_equip_info(api_url: str, eid: int, key: str, is_isekai: bool, blame: str):
+    resp = requests.get(
+        f"{api_url}/equip?eid={eid}&key={key}&is_isekai={is_isekai}",
+        headers={"X-Forwarded-For": blame},
+    )
 
     if resp.status_code == 200:
         return resp.json()

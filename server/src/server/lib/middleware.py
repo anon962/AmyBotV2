@@ -25,7 +25,9 @@ class RequestLog(BaseHTTPMiddleware):
         super().__init__(app, dispatch)
 
     async def dispatch(self, request: Request, call_next: _CallNext):
-        SERVER_LOGGER.debug(f"{request.method} {request.url}")
+        SERVER_LOGGER.debug(
+            f"{request.headers.get('X-Forwarded-For')} {request.method} {request.url}"
+        )
         resp = await call_next(request)
 
         resp_body = [section async for section in resp.body_iterator]

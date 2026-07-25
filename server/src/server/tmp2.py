@@ -6,30 +6,26 @@ import asyncio
 async def main():
     db = await BlDb.connect()
 
-    await db.execute(
-        f"ATTACH DATABASE '{str(DATA_DIR / 'db.sqlite.bak/db.sqlite')}' AS old"
-    )
+    await db.executescript(
+        """
+        CREATE TABLE logs_tmp (
+            id              TEXT        NOT NULL,
+            id_user         TEXT,
 
-    await db.execute(
-        """
-        INSERT OR IGNORE INTO users (
-            id,
-            key,
-            name,
-            created_at
-        )
-        SELECT
-            id,
-            key,
-            name,
-            created_at
-        FROM old.users
-        """
-    )
+            generated_at    TEXT,
+            submitted_at    TEXT        NOT NULL,
+            published_at    TEXT,
+            hide_user       INTEGER     NOT NULL,
+            log             TEXT,
+            log_c           BLOB,
+            password        TEXT,
+            version         INTEGER     NOT NULL,
 
-    await db.execute(
-        """
-        INSERT OR IGNORE INTO logs (
+            PRIMARY KEY (id),
+            FOREIGN KEY (id_user) REFERENCES users (id)
+        ) STRICT;
+
+        INSERT INTO logs_tmp (
             id,
             id_user,
             generated_at,
@@ -38,9 +34,10 @@ async def main():
             hide_user,
             log,
             log_c,
-            password
+            password,
+            version
         )
-        SELECT
+        SELECT 
             id,
             id_user,
             generated_at,
@@ -49,36 +46,15 @@ async def main():
             hide_user,
             log,
             log_c,
-            password
-        FROM old.battle_logs
-        """
+            password,
+            1
+        FROM logs;
+
+        DROP TABLE logs;
+        ALTER TABLE logs_tmp RENAME TO logs;
+        """,
     )
 
-    await db.execute(
-        """
-        INSERT OR IGNORE INTO events (id, data)
-        SELECT id, data
-        FROM old.battle_logs_events
-        """
-    )
-
-    await db.execute(
-        """
-        INSERT OR IGNORE INTO details_summary (id, data)
-        SELECT id, data
-        FROM old.battle_logs_details_summary
-        """
-    )
-
-    await db.execute(
-        """
-        INSERT OR IGNORE INTO search_summary (id, data)
-        SELECT id, data
-        FROM old.battle_logs_search_summary
-        """
-    )
-
-    await db.commit()
     await db.close()
 
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 import tomli
-from discord import Embed, File, Message, Colour
+from discord import Embed, File, Message, Colour, RawReactionActionEvent
 from discord.channel import DMChannel
 from discord.ext import commands
 from PIL import Image, ImageStat
@@ -96,6 +96,7 @@ class PreviewCog(commands.Cog):
             equip_previews, has_fail = generate_equip_preview(
                 links,
                 prefer_percentiles=prefer_percentiles,
+                blame=msg.author.name,
             )
             if has_fail:
                 await msg.add_reaction("❌")
@@ -453,9 +454,7 @@ def _get_thumbnail_file(im: Image.Image):
 class MoreWatcher(DWatcher):
     chunk_size: ClassVar[int] = 10
 
-    def __init__(
-        self, channel: int, bot: "core.AmyBot", remaining_pages: list[str]
-    ) -> None:
+    def __init__(self, channel: int, bot: "AmyBot", remaining_pages: list[str]) -> None:
         super().__init__(bot=bot, channel=channel)
         self.remaining_pages = remaining_pages
 
@@ -485,9 +484,7 @@ class MoreWatcher(DWatcher):
 
 
 class EmbedWatcher(DWatcher):
-    def __init__(
-        self, message, bot: "core.AmyBot", embed_kwargs: dict, author_id
-    ) -> None:
+    def __init__(self, message, bot: "AmyBot", embed_kwargs: dict, author_id) -> None:
         super().__init__(
             bot=bot,
             message=message.id,
