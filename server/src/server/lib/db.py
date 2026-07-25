@@ -181,6 +181,21 @@ def init_db() -> Db:
         db.execute(
             "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_round_max ON battle_logs_search_summary (data ->> '$.meta.round.max')"
         )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_errors_parsing ON battle_logs_search_summary (data ->> '$.meta.errors.parsing')"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_errors_inconsistentBattleTypes ON battle_logs_search_summary (data ->> '$.meta.errors.inconsistentBattleTypes')"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_errors_missingStart ON battle_logs_search_summary (data ->> '$.meta.errors.missingStart')"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_errors_missingEnd ON battle_logs_search_summary (data ->> '$.meta.errors.missingEnd')"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_errors_dupes ON battle_logs_search_summary (data ->> '$.meta.errors.dupes')"
+        )
 
     # Kedama
     with db:

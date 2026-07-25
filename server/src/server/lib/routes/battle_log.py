@@ -114,6 +114,7 @@ def _select_all_logs(
         {order_by_clause}
         %LIMIT_OFFSET%
     """
+    print(template)
 
     count_query = db.execute(
         template.replace(
@@ -579,15 +580,22 @@ def search_logs(
             d = d.replace(tzinfo=timezone.utc)
         vals["endDate"] = d.isoformat()
     if errors:
-        for k in [
+        wb_errors = wb.add_builder(WhereBuilder("OR"))
+        error_keys = [
             "parsing",
             "inconsistentBattleTypes",
             "missingStart",
             "missingEnd",
             "dupes",
-        ]:
-            if errors.get(k) == False:
-                wb.add(f"search.data ->> 'bl.{k}' = 0")
+        ]
+        for k in error_keys:
+            if errors.get(k):
+                wb_errors.add(f"search.data ->> '$.meta.errors.{k}' = 1")
+
+        if errors.get("none"):
+            wb_error_none = wb_errors.add_builder(WhereBuilder("AND"))
+            for k in error_keys:
+                wb_error_none.add(f"search.data ->> '$.meta.errors.{k}' = 0")
     if roundMin is not None:
         wb.add("COALESCE(search.data ->> '$.meta.round.max', 1) >= :roundMin")
         vals["roundMin"] = roundMin

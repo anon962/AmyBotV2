@@ -37,7 +37,7 @@ class WhereBuilder:
                     exprs.append(e)
                     data.extend(d)
                 else:
-                    raise Exception
+                    raise Exception()
 
             clause = "WHERE " if root else ""
             clause += f" {self.mode} ".join(exprs)
