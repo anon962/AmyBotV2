@@ -1,3 +1,4 @@
+from server.lib.battle_log_db import BlDb
 import json
 import hashlib
 from server.utils.http import format_etag
@@ -18,7 +19,6 @@ from server.utils.sql import WhereBuilder
 from server.utils.http import validate_user
 from uuid import uuid4
 from datetime import datetime, timezone, timedelta
-from server.lib.db import init_db
 from fastapi import APIRouter, HTTPException, Body
 from compression import zstd
 
@@ -28,17 +28,17 @@ WEB_LOG_TEMPLATE_DIR = paths.ROOT_DIR / "HvLogV3" / "src" / "templates"
 
 
 @log_router.get("/battle_logs")
-def list_logs(
+async def list_logs(
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
 ):
-    return _select_all_logs(
+    return await _select_all_logs(
         id_user=id_user,
         key_user=key_user,
     )[0]
 
 
-def _select_all_logs(
+async def _select_all_logs(
     id_user: str | None = None,
     key_user: str | None = None,
     cond: WhereBuilder | None = None,
@@ -50,23 +50,23 @@ def _select_all_logs(
     offset=0,
     limit=999_999,
 ):
-    db = init_db()
+    db = await BlDb.connect()
 
     wb = WhereBuilder("AND")
 
     if key_user:
-        validate_user(db, id_user, key_user)
+        await validate_user(db, id_user, key_user)
 
     if id_user and key_user:
-        wb.add("bl.id_user = :id_user")
+        wb.add("l.id_user = :id_user")
     elif id_user and not key_user:
-        wb.add("bl.id_user = :id_user")
-        wb.add("bl.password IS NULL")
-        wb.add("bl.hide_user = 0")
-        wb.add("COALESCE(bl.published_at, bl.submitted_at) <= :now")
+        wb.add("l.id_user = :id_user")
+        wb.add("l.password IS NULL")
+        wb.add("l.hide_user = 0")
+        wb.add("COALESCE(l.published_at, l.submitted_at) <= :now")
     else:
-        wb.add("bl.password IS NULL")
-        wb.add("COALESCE(bl.published_at, bl.submitted_at) <= :now")
+        wb.add("l.password IS NULL")
+        wb.add("COALESCE(l.published_at, l.submitted_at) <= :now")
 
     other_where_clause = ""
     other_col_clause = ""
@@ -91,22 +91,22 @@ def _select_all_logs(
     )
 
     template = f"""
-        WITH logs AS (
+        WITH l AS (
             SELECT
-                bl.id,
+                l.id,
                 CASE
                     WHEN hide_user = 0
                     THEN id_user
                     ELSE NULL END
                     id_user,
-                COALESCE(bl.published_at, bl.submitted_at) added_at,
-                COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at
-            FROM battle_logs bl
+                COALESCE(l.published_at, l.submitted_at) added_at,
+                COALESCE(l.generated_at, l.published_at, l.submitted_at) created_at
+            FROM logs l
             {wb.print()[0]}
         )
         SELECT
             %COLS%
-        FROM logs bl
+        FROM l bl
         LEFT JOIN users u
             ON u.id = bl.id_user
         {other_join_clause}
@@ -114,35 +114,38 @@ def _select_all_logs(
         {order_by_clause}
         %LIMIT_OFFSET%
     """
-    print(template)
 
-    count_query = db.execute(
-        template.replace(
-            "%COLS%",
-            f"""
-            COUNT(*) count
-        """,
-        ).replace("%LIMIT_OFFSET%", ""),
-        vals,
+    count_query = await (
+        await db.execute(
+            template.replace(
+                "%COLS%",
+                f"""
+                COUNT(*) count
+                """,
+            ).replace("%LIMIT_OFFSET%", ""),
+            vals,
+        )
     ).fetchone()
     count = count_query["count"]
 
-    log_query = db.execute(
-        template.replace(
-            "%COLS%",
-            f"""
+    log_query = await (
+        await db.execute(
+            template.replace(
+                "%COLS%",
+                f"""
             bl.*,
             u.name
             {other_col_clause}
             """,
-        ).replace(
-            "%LIMIT_OFFSET%",
-            f"""
+            ).replace(
+                "%LIMIT_OFFSET%",
+                f"""
             LIMIT {limit}
             OFFSET {offset}
             """,
-        ),
-        vals,
+            ),
+            vals,
+        )
     ).fetchall()
 
     logs = []
@@ -153,80 +156,84 @@ def _select_all_logs(
     return (logs, count)
 
 
-def _select_log(
+async def _select_log(
     id: str,
     id_user: str | None = None,
     key_user: str | None = None,
     password: str | None = None,
     regenerate=False,
 ):
-    db = init_db()
+    db = await BlDb.connect()
 
     if key_user:
-        validate_user(db, id_user, key_user)
+        await validate_user(db, id_user, key_user)
 
-    r = db.execute(
-        f"""
-        WITH logs AS (
+    r = await (
+        await db.execute(
+            f"""
+            WITH l AS (
+                SELECT
+                    id,
+                    CASE
+                        WHEN hide_user = 0
+                        THEN id_user
+                        ELSE NULL END
+                        id_user,
+                    COALESCE(published_at, submitted_at) added_at,
+                    COALESCE(generated_at, published_at, submitted_at) created_at,
+                    log,
+                    log_c
+                FROM logs l
+                WHERE
+                    id = :id
+                    AND (
+                        password = :password
+                        OR (id_user = :id_user AND :key_user IS NOT NULL)
+                        OR password IS NULL
+                    )
+            )
             SELECT
-                bl.id,
-                CASE
-                    WHEN hide_user = 0
-                    THEN id_user
-                    ELSE NULL END
-                    id_user,
-                COALESCE(bl.published_at, bl.submitted_at) added_at,
-                COALESCE(bl.generated_at, bl.published_at, bl.submitted_at) created_at,
-                bl.log,
-                bl.log_c
-            FROM battle_logs bl
-            WHERE
-                bl.id = :id
-                AND (
-                    bl.password = :password
-                    OR (bl.id_user = :id_user AND :key_user IS NOT NULL)
-                    OR password IS NULL
-                )
+                l.*,
+                u.name
+            FROM l
+            LEFT JOIN users u
+                ON u.id = l.id_user
+            """,
+            dict(
+                id=id,
+                id_user=id_user,
+                key_user=key_user,
+                password=password,
+            ),
         )
-        SELECT
-            bl.*,
-            u.name
-        FROM logs bl
-        LEFT JOIN users u
-            ON u.id = bl.id_user
-        """,
-        dict(
-            id=id,
-            id_user=id_user,
-            key_user=key_user,
-            password=password,
-        ),
     ).fetchone()
     if not r:
         raise HTTPException(404)
 
     r = dict(r)
 
-    if r["log_c"]:
-        dict_query = db.execute(
-            """
-            SELECT value FROM meta WHERE key = 'battle_log_compression_dict'
-            """
-        ).fetchone()
-        zstd_dict = zstd.ZstdDict(dict_query["value"])
+    # if r["log_c"]:
+    #     dict_query = await db.execute(
+    #         """
+    #         SELECT value FROM meta WHERE key = 'battle_log_compression_dict'
+    #         """
+    #     ).fetchone()
+    #     zstd_dict = zstd.ZstdDict(dict_query["value"])
 
-        r["log"] = zstd.decompress(
-            r["log_c"],
-            zstd_dict=zstd_dict,
-        )
+    #     r["log"] = zstd.decompress(
+    #         r["log_c"],
+    #         zstd_dict=zstd_dict,
+    #     )
 
     del r["log_c"]
 
-    r["parsed"] = parse_logs_cached(
-        db,
-        ids=[r["id"]],
-        stages=set(["events", "details", "search"]),
-        regenerate=regenerate,
+    r["parsed"] = (
+        await parse_logs_cached(
+            db,
+            ids=[r["id"]],
+            stages=set(["events", "details", "search"]),
+            regenerate=regenerate,
+        )
     )[0]
 
     log = r["log"]
@@ -237,7 +244,7 @@ def _select_log(
 
 
 @log_router.post("/battle_logs")
-def create_log(
+async def create_log(
     log: str = Body(...),
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
@@ -250,12 +257,12 @@ def create_log(
     if len(log) > 10_000 * 1_000 * 10:
         raise HTTPException(400, "Log too long")
 
-    db = init_db()
+    db = await BlDb.connect()
 
     id = uuid4().hex
 
     if id_user:
-        validate_user(db, id_user, key_user)
+        await validate_user(db, id_user, key_user)
 
     r = dict(
         id=id,
@@ -276,9 +283,9 @@ def create_log(
             datetime(year=now.year, month=now.month, day=now.day) + timedelta(days=1)
         ).isoformat()
 
-    db.execute(
+    await db.execute(
         """
-        INSERT INTO battle_logs (
+        INSERT INTO logs (
             id,
             id_user,
             generated_at,
@@ -301,7 +308,7 @@ def create_log(
         r,
     )
 
-    db.commit()
+    await db.commit()
 
     return r
 
@@ -396,23 +403,25 @@ def _generate_user_name():
     return random.choice(name_pool_1) + random.choice(name_pool_2)
 
 
-def _is_dupe_name(db, name: str):
+async def _is_dupe_name(db, name: str):
     return bool(
-        db.execute(
-            """
+        await (
+            await db.execute(
+                """
             SELECT 1 FROM users
             WHERE name = ?
             """,
-            [name],
+                [name],
+            )
         ).fetchone()
     )
 
 
 @log_router.post("/users")
-def create_user(
+async def create_user(
     name: str | None = Body(None),
 ):
-    db = init_db()
+    db = await BlDb.connect()
 
     id = uuid4().hex
     key = uuid4().hex
@@ -427,11 +436,11 @@ def create_user(
                 raise HTTPException(500, "name gen timeout")
 
             name = _generate_user_name()
-            if not _is_dupe_name(db, name):
+            if not await _is_dupe_name(db, name):
                 break
 
             name = name + random.randint(1, 999)
-            if not _is_dupe_name(db, name):
+            if not await _is_dupe_name(db, name):
                 break
 
         _validate_user_name(name)
@@ -442,7 +451,7 @@ def create_user(
         name=name,
         created_at=datetime.now().isoformat(),
     )
-    db.execute(
+    await db.execute(
         """
         INSERT INTO users (
             id, key, name, created_at
@@ -452,24 +461,24 @@ def create_user(
         """,
         r,
     )
-    db.commit()
+    await db.commit()
 
     return r
 
 
 @log_router.patch("/users")
-def patch_user(
+async def patch_user(
     id: str = Body(...),
     key: str = Body(...),
     name: str | None = Body(None),
 ):
-    db = init_db()
-    validate_user(db, id, key)
+    db = await BlDb.connect()
+    await validate_user(db, id, key)
 
     if name:
         _validate_user_name(name)
 
-    db.execute(
+    await db.execute(
         """
         UPDATE users
         SET name = ?
@@ -477,42 +486,44 @@ def patch_user(
         """,
         [name, id],
     )
-    db.commit()
+    await db.commit()
 
 
 @log_router.delete("/users")
-def delete_user(
+async def delete_user(
     id: str = Body(...),
     key: str = Body(...),
     force: bool = Body(False),
 ):
-    db = init_db()
-    validate_user(db, id, key)
+    db = await BlDb.connect()
+    await validate_user(db, id, key)
 
     has_logs = bool(
-        db.execute(
-            """
-            SELECT 1 FROM battle_logs
+        await (
+            await db.execute(
+                """
+            SELECT 1 FROM logs
             WHERE id_user = ?
             """,
-            [id],
-        ).fetchone()
+                [id],
+            ).fetchone()
+        )
     )
     if has_logs and not force:
         return
 
-    db.execute(
+    await db.execute(
         """
         DELETE FROM users
         WHERE id = ?
         """,
         [id],
     )
-    db.commit()
+    await db.commit()
 
 
 @log_router.post("/search_logs")
-def search_logs(
+async def search_logs(
     pageIdx: int = Body(...),
     pageSize: int = Body(40),
     battleType: list[str] | None = Body(None),
@@ -530,7 +541,7 @@ def search_logs(
     roundMin: int | None = Body(None),
     roundMax: int | None = Body(None),
 ):
-    join = ["LEFT JOIN battle_logs_search_summary search ON search.id = bl.id"]
+    join = ["LEFT JOIN search_summary search ON search.id = bl.id"]
     cols = ["search.data AS search_data"]
     order_by = "bl.created_at"
     order_by_desc = True
@@ -618,7 +629,7 @@ def search_logs(
     id_user = (idUser or "").strip() or None
     key_user = (keyUser or "").strip() or None
 
-    logs, log_count = _select_all_logs(
+    logs, log_count = await _select_all_logs(
         cond=wb,
         cond_join=join,
         cond_cols=cols,
@@ -636,8 +647,8 @@ def search_logs(
         id: p
         for id, p in zip(
             needs_parse,
-            parse_logs_cached(
-                init_db(),
+            await parse_logs_cached(
+                await BlDb.connect(),
                 needs_parse,
                 ["search"],
                 # regenerate=True,
@@ -649,7 +660,14 @@ def search_logs(
         (
             dict(
                 id=l["id"],
-                meta=_prepare_log_meta(l),
+                meta=dict(
+                    start=_py_iso_to_js_iso(l["created_at"]),
+                    lastUpdate=_py_iso_to_js_iso(l["created_at"]),
+                    version=-999,
+                    world="persistent",
+                    user_id=l["id_user"],
+                    user_name=l["name"],
+                ),
                 search=parsed[l["id"]]["search"],
             )
             if l["id"] in parsed
@@ -679,13 +697,13 @@ def search_logs(
 
 
 @log_router.get("/logs/{id:str}/data.js")
-def view_log_data(
+async def view_log_data(
     id: str,
     id_user: str | None = None,
     key_user: str | None = None,
     password: str | None = None,
 ):
-    log = _select_log(
+    log = await _select_log(
         id=id,
         id_user=id_user,
         key_user=key_user,
@@ -709,13 +727,13 @@ def view_log_data(
 
 
 @log_router.get("/battle_logs/{id:str}")
-def read_log(
+async def read_log(
     id: str,
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
     password: str | None = Body(None),
 ):
-    return _select_log(
+    return await _select_log(
         id=id,
         id_user=id_user,
         key_user=key_user,
@@ -752,16 +770,5 @@ def view_log(
     )
 
 
-def format_js_date(date: str):
+def _py_iso_to_js_iso(date: str):
     return date.replace("+00:00", "") + "Z"
-
-
-def _prepare_log_meta(log: dict):
-    return dict(
-        start=format_js_date(log["created_at"]),
-        lastUpdate=format_js_date(log["created_at"]),
-        version=-999,
-        world="persistent",
-        user_id=log["id_user"],
-        user_name=log["name"],
-    )

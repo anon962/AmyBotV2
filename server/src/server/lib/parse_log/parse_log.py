@@ -14,25 +14,29 @@ from typing import Any, IO
 HvEvent = dict[str, Any]
 
 
-def select_log_text(db, id: str):
-    r = db.execute(
-        """
-        SELECT
-            CASE WHEN log_c IS NOT NULL THEN log_c
-                ELSE log
-                END AS log,
-            log_c IS NOT NULL AS compressed
-        FROM battle_logs
-        WHERE id = ?
-        """,
-        [id],
+async def select_log_text(db, id: str):
+    r = await (
+        await db.execute(
+            """
+            SELECT
+                CASE WHEN log_c IS NOT NULL THEN log_c
+                    ELSE log
+                    END AS log,
+                log_c IS NOT NULL AS compressed
+            FROM logs
+            WHERE id = ?
+            """,
+            [id],
+        )
     ).fetchone()
 
     if r["compressed"]:
-        dict_query = db.execute(
-            """
-            SELECT value FROM meta WHERE key = 'battle_log_compression_dict'
-            """
+        dict_query = await (
+            await db.execute(
+                """
+                SELECT value FROM meta WHERE key = 'battle_log_compression_dict'
+                """
+            )
         ).fetchone()
         zstd_dict = zstd.ZstdDict(dict_query["value"])
 
@@ -44,7 +48,7 @@ def select_log_text(db, id: str):
         return r["log"]
 
 
-def parse_logs_cached(
+async def parse_logs_cached(
     db,
     ids: list[str],
     stages: set[_ParseStage],
@@ -54,15 +58,17 @@ def parse_logs_cached(
     details_cache = dict()
     search_cache = dict()
 
-    def select(id: str, table: str, cache: dict):
+    async def select(id: str, table: str, cache: dict):
         if id not in cache:
-            r = db.execute(
-                f"""
-                SELECT data
-                FROM {table}
-                WHERE id = ?
-                """,
-                [id],
+            r = await (
+                await db.execute(
+                    f"""
+                    SELECT data
+                    FROM {table}
+                    WHERE id = ?
+                    """,
+                    [id],
+                )
             ).fetchone()
 
             if r:
@@ -72,9 +78,9 @@ def parse_logs_cached(
 
         return cache[id]
 
-    select_events = lambda id: select(id, "battle_logs_events", events_cache)
-    select_details = lambda id: select(id, "battle_logs_details_summary", details_cache)
-    select_search = lambda id: select(id, "battle_logs_search_summary", search_cache)
+    select_events = lambda id: select(id, "events", events_cache)
+    select_details = lambda id: select(id, "details_summary", details_cache)
+    select_search = lambda id: select(id, "search_summary", search_cache)
 
     reqs = []
     prices = None
@@ -93,18 +99,18 @@ def parse_logs_cached(
             req["stages"] = set(["events", "details", "search"])
             prices = prices or load_prices()
             req["prices"] = prices
-            req["log"] = select_log_text(db, id)
+            req["log"] = await select_log_text(db, id)
             reqs.append(req)
             continue
 
         if "events" in stages:
-            if not select_events(id):
+            if not await select_events(id):
                 req["stages"].add("events")
         if "details" in stages:
-            if not select_details(id):
+            if not await select_details(id):
                 req["stages"].add("details")
         if "search" in stages:
-            if not select_search(id):
+            if not await select_search(id):
                 req["stages"].add("search")
 
         if req["stages"]:
@@ -113,13 +119,13 @@ def parse_logs_cached(
         if "search" in req["stages"]:
             if req["details"]:
                 pass
-            elif select_details(id):
-                req["details"] = select_details(id)
-            elif not req["events"] and select_events(id):
-                req["events"] = select_events(id)
+            elif await select_details(id):
+                req["details"] = await select_details(id)
+            elif not req["events"] and await select_events(id):
+                req["events"] = await select_events(id)
                 req["stages"].add("details")
             else:
-                req["log"] = req["log"] or select_log_text(db, id)
+                req["log"] = req["log"] or await select_log_text(db, id)
                 req["stages"].add("details")
                 req["stages"].add("events")
 
@@ -129,15 +135,15 @@ def parse_logs_cached(
         if "details" in req["stages"]:
             if req["events"]:
                 pass
-            elif select_events(id):
-                req["events"] = select_events(id)
+            elif await select_events(id):
+                req["events"] = await select_events(id)
             else:
-                req["log"] = req["log"] or select_log_text(db, id)
+                req["log"] = req["log"] or await select_log_text(db, id)
                 req["stages"].add("details")
                 req["stages"].add("events")
 
         if "events" in req["stages"]:
-            req["log"] = req["log"] or select_log_text(db, id)
+            req["log"] = req["log"] or await select_log_text(db, id)
 
     if reqs:
         parsed = parse_logs(reqs)
@@ -146,7 +152,7 @@ def parse_logs_cached(
             if res["events"]:
                 db.execute(
                     """
-                    INSERT OR REPLACE INTO battle_logs_events (
+                    INSERT OR REPLACE INTO events (
                         id, data
                     ) VALUES (
                         ?, ?
@@ -158,7 +164,7 @@ def parse_logs_cached(
             if res["details"]:
                 db.execute(
                     """
-                    INSERT OR REPLACE INTO battle_logs_details_summary (
+                    INSERT OR REPLACE INTO details_summary (
                         id, data
                     ) VALUES (
                         ?, ?
@@ -170,7 +176,7 @@ def parse_logs_cached(
             if res["search"]:
                 db.execute(
                     """
-                    INSERT OR REPLACE INTO battle_logs_search_summary (
+                    INSERT OR REPLACE INTO search_summary (
                         id, data
                     ) VALUES (
                         ?, ?

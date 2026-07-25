@@ -1,3 +1,4 @@
+from server.lib.battle_log_db import BlDb
 from fastapi import Request
 import hashlib
 from pathlib import Path
@@ -164,8 +165,8 @@ def create_session():
     return session
 
 
-def validate_user(
-    db: sqlite3.Connection,
+async def validate_user(
+    db: BlDb,
     id_user: str | None,
     key_user: str | None,
 ):
@@ -176,9 +177,11 @@ def validate_user(
         raise HTTPException(400, "Missing user key")
 
     is_valid = bool(
-        db.execute(
-            "SELECT 1 FROM users WHERE id = ? AND key = ?",
-            [id_user, key_user],
+        await (
+            await db.execute(
+                "SELECT 1 FROM users WHERE id = ? AND key = ?",
+                [id_user, key_user],
+            )
         ).fetchone()
     )
 

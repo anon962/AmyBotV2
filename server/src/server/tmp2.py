@@ -1,59 +1,85 @@
-import json
-
 from config.paths import DATA_DIR
+from server.lib.battle_log_db import BlDb
+import asyncio
 
-groups = [
-    [
-        # "Cotton Cap",
-        # "Cotton Robe",
-        # "Cotton Gloves",
-        # "Cotton Pants",
-        "Cotton Shoes",
-    ],
-    [
-        # "Leather Helmet",
-        # "Leather Breastplate",
-        # "Leather Gauntlets",
-        # "Leather Leggings",
-        "Leather Boots",
-    ],
-    [
-        # "Plate Helmet",
-        # "Plate Cuirass",
-        # "Plate Gauntlets",
-        # "Plate Greaves",
-        "Plate Sabatons",
-    ],
-]
 
-tiers = [
-    "Crude",
-    "Fair",
-    "Average",
-    "Superior",
-    "Magnificent",
-    "Legendary",
-    "Peerless",
-]
+async def main():
+    db = await BlDb.connect()
 
-lines = []
-ranges = json.loads((DATA_DIR / "ranges.json").read_text())
-for grp in groups:
-    series_name = grp[0].split()[0]
-    series = ranges[series_name]
+    await db.execute(
+        f"ATTACH DATABASE '{str(DATA_DIR / 'db.sqlite.bak/db.sqlite')}' AS old"
+    )
 
-    for type in grp:
-        ln = [type]
-        loc = type.split()[1]
-        for tier in tiers:
-            try:
-                r = series[loc][tier]["Endurance"]["all | all"]
-                ln.append(str(r["min"]))
-                ln.append(str(r["max"]))
-            except KeyError:
-                ln.append("0")
-                ln.append("0")
+    await db.execute(
+        """
+        INSERT OR IGNORE INTO users (
+            id,
+            key,
+            name,
+            created_at
+        )
+        SELECT
+            id,
+            key,
+            name,
+            created_at
+        FROM old.users
+        """
+    )
 
-        lines.append(ln)
+    await db.execute(
+        """
+        INSERT OR IGNORE INTO logs (
+            id,
+            id_user,
+            generated_at,
+            submitted_at,
+            published_at,
+            hide_user,
+            log,
+            log_c,
+            password
+        )
+        SELECT
+            id,
+            id_user,
+            generated_at,
+            submitted_at,
+            published_at,
+            hide_user,
+            log,
+            log_c,
+            password
+        FROM old.battle_logs
+        """
+    )
 
-print("\n".join(",".join(x) for x in zip(*lines)))
+    await db.execute(
+        """
+        INSERT OR IGNORE INTO events (id, data)
+        SELECT id, data
+        FROM old.battle_logs_events
+        """
+    )
+
+    await db.execute(
+        """
+        INSERT OR IGNORE INTO details_summary (id, data)
+        SELECT id, data
+        FROM old.battle_logs_details_summary
+        """
+    )
+
+    await db.execute(
+        """
+        INSERT OR IGNORE INTO search_summary (id, data)
+        SELECT id, data
+        FROM old.battle_logs_search_summary
+        """
+    )
+
+    await db.commit()
+    await db.close()
+
+
+asyncio.run(main())

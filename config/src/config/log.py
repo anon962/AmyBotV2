@@ -4,6 +4,14 @@ from loguru import logger
 from config import paths
 
 
+logger.add(
+    paths.LOG_DIR / "db.log",
+    filter=lambda record: record["extra"].get("name") == "db",
+    level="DEBUG",
+)
+DB_LOG = loguru.logger.bind(name="db")
+
+
 def init_logger():
     def main():
         logger.add(
