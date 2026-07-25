@@ -515,6 +515,7 @@ def search_logs(
     pageIdx: int = Body(...),
     pageSize: int = Body(40),
     battleType: list[str] | None = Body(None),
+    completionType: list[str] | None = Body(None),
     primaryStyle: list[str] | None = Body(None),
     secondaryStyle: list[str] | None = Body(None),
     isImperil: bool | None = Body(None),
@@ -541,6 +542,12 @@ def search_logs(
             val_id = "bt" + str(idx)
             battle_type_wb.add(f"search.data ->> '$.meta.battleType.id' = :{val_id}")
             vals[val_id] = bt_id
+    if completionType:
+        ct_wb = wb.add_builder(WhereBuilder("OR"))
+        for idx, ct_id in enumerate(completionType):
+            val_id = "ct" + str(idx)
+            ct_wb.add(f"search.data ->> '$.meta.completionType' = :{val_id}")
+            vals[val_id] = ct_id
     if primaryStyle:
         primary_style_wb = wb.add_builder(WhereBuilder("OR"))
         for idx, sp_id in enumerate(primaryStyle):

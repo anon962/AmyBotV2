@@ -161,7 +161,13 @@ def init_db() -> Db:
             "CREATE INDEX IF NOT EXISTS battle_logs_id_user ON battle_logs (id_user)"
         )
         db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_created_at ON battle_logs (COALESCE(generated_at, published_at, submitted_at))"
+        )
+        db.execute(
             "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_battleType_id ON battle_logs_search_summary (data ->> '$.meta.battleType.id')"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_completionType ON battle_logs_search_summary (data ->> '$.meta.completionType')"
         )
         db.execute(
             "CREATE INDEX IF NOT EXISTS battle_logs_search_summary_style_primary ON battle_logs_search_summary (data ->> '$.meta.style.primary.id')"
