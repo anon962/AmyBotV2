@@ -526,6 +526,8 @@ def search_logs(
     idUser: str | None = Body(None),
     keyUser: str | None = Body(None),
     seen: list[str] | None = Body(None),
+    roundMin: int | None = Body(None),
+    roundMax: int | None = Body(None),
 ):
     join = ["LEFT JOIN battle_logs_search_summary search ON search.id = bl.id"]
     cols = ["search.data AS search_data"]
@@ -586,6 +588,12 @@ def search_logs(
         ]:
             if errors.get(k) == False:
                 wb.add(f"search.data ->> 'bl.{k}' = 0")
+    if roundMin is not None:
+        wb.add("COALESCE(search.data ->> '$.meta.round.max', 1) >= :roundMin")
+        vals["roundMin"] = roundMin
+    if roundMax is not None:
+        wb.add("COALESCE(search.data ->> '$.meta.round.max', 1) <= :roundMax")
+        vals["roundMax"] = roundMax
 
     if sort:
         match sort["type"]:
