@@ -558,11 +558,17 @@ def search_logs(
     if isImperil is not None:
         wb.add(f"""search.data ->> '$.style.isImperil' = {int(isImperil)}""")
     if startDate:
-        wb.add("search.data ->> 'bl.created_at' >= :startDate")
-        vals["startDate"] = datetime.fromisoformat(startDate).isoformat()
+        wb.add("bl.created_at >= :startDate")
+        d = datetime.fromisoformat(startDate)
+        if not d.tzinfo:
+            d = d.replace(tzinfo=timezone.utc)
+        vals["startDate"] = d.isoformat()
     if endDate:
-        wb.add("search.data ->> 'bl.created_at' <= :endDate")
-        vals["endDate"] = datetime.fromisoformat(endDate).isoformat()
+        wb.add("bl.created_at <= :endDate")
+        d = datetime.fromisoformat(endDate)
+        if not d.tzinfo:
+            d = d.replace(tzinfo=timezone.utc)
+        vals["endDate"] = d.isoformat()
     if errors:
         for k in [
             "parsing",
