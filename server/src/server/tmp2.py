@@ -1,5 +1,5 @@
 from config.paths import DATA_DIR
-from server.lib.battle_log_db import BlDb
+from server.lib.battle_logs.battle_log_db import BlDb
 import asyncio
 
 

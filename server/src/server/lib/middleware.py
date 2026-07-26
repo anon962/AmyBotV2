@@ -82,8 +82,9 @@ class GZipWrapper(GZipMiddleware):
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         for ep in self.endpoints:
-            if (isinstance(ep, str) and scope.get("path") == ep) or (
-                isinstance(ep, re.Pattern) and ep.fullmatch(scope.get("path"))
+            path = scope.get("path")
+            if (isinstance(ep, str) and path == ep) or (
+                isinstance(ep, re.Pattern) and path and ep.fullmatch(path)
             ):
                 return await super().__call__(scope, receive, send)
         await self.app(scope, receive, send)

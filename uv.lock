@@ -7,6 +7,7 @@ members = [
     "amybotv2",
     "bot",
     "config",
+    "myutils",
     "server",
 ]
 
@@ -928,6 +929,10 @@ wheels = [
 ]
 
 [[package]]
+name = "myutils"
+source = { editable = "myutils.py" }
+
+[[package]]
 name = "numpy"
 version = "2.5.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1301,6 +1306,7 @@ dependencies = [
     { name = "httpx" },
     { name = "levenshtein" },
     { name = "loguru" },
+    { name = "myutils" },
     { name = "orjson" },
     { name = "pillow" },
     { name = "pytest" },
@@ -1324,6 +1330,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "levenshtein", specifier = ">=0.27.3" },
     { name = "loguru", specifier = ">=0.7.3" },
+    { name = "myutils", editable = "myutils.py" },
     { name = "orjson", specifier = ">=3.11.9" },
     { name = "pillow", specifier = ">=12.3.0" },
     { name = "pytest", specifier = ">=9.1.1" },

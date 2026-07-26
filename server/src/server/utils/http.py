@@ -1,4 +1,4 @@
-from server.lib.battle_log_db import BlDb
+from server.lib.battle_logs.battle_log_db import BlDb
 from fastapi import Request
 import hashlib
 from pathlib import Path

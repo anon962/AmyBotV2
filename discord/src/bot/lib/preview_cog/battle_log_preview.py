@@ -1,10 +1,8 @@
-from server.lib.parse_log.parse_log import humanize_battle_type
 from server.utils.discord import color_crop
 from PIL.Image import Resampling
 from bot.lib.preview_cog.thread_preview import _round_corners
-from server.utils.http import init_driver
 from datetime import datetime
-from config.paths import CONFIG_DIR, DATA_DIR
+from config.paths import DATA_DIR
 import httpx
 from PIL import Image
 from html2image import Html2Image
@@ -49,7 +47,7 @@ async def format_battle_log_preview(url: str):
     p = d["parsed"]
 
     template = (DATA_DIR / "log_preview_template.html").read_text()
-    template = template.replace("%TYPE%", humanize_battle_type(p["meta"]))
+    template = template.replace("%TYPE%", _humanize_battle_type(p["meta"]))
     template = template.replace("%PLAYER%", d["name"])
     template = template.replace(
         "%DATE%", datetime.fromisoformat(d["created_at"]).strftime("%Y-%m-%d")
@@ -123,3 +121,36 @@ async def format_battle_log_preview(url: str):
     preview_file.unlink()
 
     return im
+
+
+def _humanize_battle_type(meta: dict):
+    ARENA_ALIASES = {
+        "33": "Arena - DwD",
+        "34": "Arena - PGC",
+        "35": "Arena - SPL",
+        "105": "RoB - Konata",
+        "106": "RoB - Asahina",
+        "107": "RoB - Asakura",
+        "108": "RoB - Nagato",
+        "109": "RoB - Real Life",
+        "110": "RoB - Unicorn",
+        "111": "RoB - FSM",
+        "112": "RoB - TTT",
+    }
+
+    bt = meta["battleType"]
+    if not bt:
+        return "???"
+
+    match bt["category"]:
+        case "Arena":
+            name = ARENA_ALIASES.get(str(bt["categoryValue"]))
+            if name:
+                return name
+            else:
+                r = meta.get("round", dict()).get("max", "???")
+                return f"Arena {r}r"
+        case "Tower":
+            return f"Tower {bt['categoryValue']}f"
+        case _:
+            return bt["category"]

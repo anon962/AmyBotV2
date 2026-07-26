@@ -1,9 +1,8 @@
-import asyncio
 import uvloop
 from uvicorn import Config, Server
 
-from server.lib.app import (
-    app,
+from server.lib.app import app
+from server.lib.app_tasks import (
     create_name_dictionary_task,
     create_range_update_task,
     create_scan_auction_task,
@@ -11,8 +10,7 @@ from server.lib.app import (
 )
 
 if __name__ == "__main__":
-    asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
-    loop = asyncio.new_event_loop()
+    loop = uvloop.new_event_loop()
 
     loop.create_task(create_range_update_task())
     loop.create_task(create_name_dictionary_task())
@@ -28,6 +26,7 @@ if __name__ == "__main__":
             # port=4546,  # @DEBUG
             workers=1,
             forwarded_allow_ips=["*"],
+            lifespan="on",
         )
     )
 

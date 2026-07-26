@@ -1,17 +1,101 @@
-import traceback
+from myutils import WorkerProcessPool
+from server.lib.battle_logs.battle_log_db import BlDb
+from myutils import flatten
+import asyncio
+from itertools import batched
+from asyncio import subprocess
 from typing import Literal
 from typing import TypedDict
 import orjson
 from server.lib import SERVER_LOGGER
-import zstd  # type: ignore
-from tqdm import tqdm
+import zstd
 import subprocess
 from config.paths import ROOT_DIR, PRICES_FILE
 import json
-from typing import Any, IO
+from typing import IO
 
 
-HvEvent = dict[str, Any]
+class LogParserPool:
+    class _Pool(WorkerProcessPool):
+        @classmethod
+        def _spawn_proc(cls):
+            return subprocess.Popen(
+                [
+                    "pnpm",
+                    "-C",
+                    str(ROOT_DIR / "HvLogV3"),
+                    "exec",
+                    "tsx",
+                    "src/cli.ts",
+                ],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                bufsize=1,
+            )
+
+        async def _worker_state_init(self):
+            return dict(proc=self._spawn_proc())
+
+        async def _worker_state_close(self, state: dict):
+            state["proc"].kill()
+
+    def __init__(self, n: int = 4):
+        self.pool = self._Pool(n=n)
+
+    async def close(self):
+        await self.pool.close()
+
+    async def parse(self, reqs: list[_ParseRequest], batch_size=30):
+        return flatten(
+            await asyncio.gather(
+                *[
+                    self.pool.submit(
+                        self._parse,
+                        xs,
+                    )
+                    for xs in batched(reqs, batch_size)
+                ]
+            )
+        )
+
+    @classmethod
+    async def _parse(cls, state, reqs: list[_ParseRequest]):
+        try:
+            proc: subprocess.Popen = state["proc"]
+            stdin: IO = proc.stdin
+            stdout: IO = proc.stdout
+            stderr: IO = proc.stderr
+
+            def send(req: _ParseRequest):
+                req["stages"] = list(req["stages"])
+
+                stdin.write(json.dumps(req) + "\n")
+                stdin.flush()
+                resp = stdout.readline()
+                try:
+                    result = json.loads(resp)
+                except Exception:
+                    err = ""
+                    err = stderr.readlines()
+                    SERVER_LOGGER.exception(
+                        f"Bad response <{resp}> <{err}> for request <{json.dumps(req)[:300]}>"
+                    )
+                    raise
+
+                return result
+
+            data = []
+            for req in reqs:
+                parsed = send(req)
+                data.append(parsed)
+
+            return data
+        except Exception:
+            state["proc"].kill()
+            state["proc"] = LogParserPool._Pool._spawn_proc()
+            raise
 
 
 async def select_log_text(db, id: str):
@@ -49,7 +133,8 @@ async def select_log_text(db, id: str):
 
 
 async def parse_logs_cached(
-    db,
+    bldb: BlDb,
+    pool: LogParserPool,
     ids: list[str],
     stages: set[_ParseStage],
     regenerate=False,
@@ -61,7 +146,7 @@ async def parse_logs_cached(
     async def select(id: str, table: str, cache: dict):
         if id not in cache:
             r = await (
-                await db.execute(
+                await bldb.execute(
                     f"""
                     SELECT data
                     FROM {table}
@@ -99,7 +184,7 @@ async def parse_logs_cached(
             req["stages"] = set(["events", "details", "search"])
             prices = prices or load_prices()
             req["prices"] = prices
-            req["log"] = await select_log_text(db, id)
+            req["log"] = await select_log_text(bldb, id)
             reqs.append(req)
             continue
 
@@ -125,7 +210,7 @@ async def parse_logs_cached(
                 req["events"] = await select_events(id)
                 req["stages"].add("details")
             else:
-                req["log"] = req["log"] or await select_log_text(db, id)
+                req["log"] = req["log"] or await select_log_text(bldb, id)
                 req["stages"].add("details")
                 req["stages"].add("events")
 
@@ -138,19 +223,20 @@ async def parse_logs_cached(
             elif await select_events(id):
                 req["events"] = await select_events(id)
             else:
-                req["log"] = req["log"] or await select_log_text(db, id)
+                req["log"] = req["log"] or await select_log_text(bldb, id)
                 req["stages"].add("details")
                 req["stages"].add("events")
 
         if "events" in req["stages"]:
-            req["log"] = req["log"] or await select_log_text(db, id)
+            req["log"] = req["log"] or await select_log_text(bldb, id)
 
     if reqs:
-        parsed = parse_logs(reqs)
+        parsed = await pool.parse(reqs)
+
         for req, res in zip(reqs, parsed):
             id = req["id"]
             if res["events"]:
-                db.execute(
+                await bldb.execute(
                     """
                     INSERT OR REPLACE INTO events (
                         id, data
@@ -162,7 +248,7 @@ async def parse_logs_cached(
                 )
                 events_cache[id] = res["events"]
             if res["details"]:
-                db.execute(
+                await bldb.execute(
                     """
                     INSERT OR REPLACE INTO details_summary (
                         id, data
@@ -174,7 +260,7 @@ async def parse_logs_cached(
                 )
                 details_cache[id] = res["details"]
             if res["search"]:
-                db.execute(
+                await bldb.execute(
                     """
                     INSERT OR REPLACE INTO search_summary (
                         id, data
@@ -186,7 +272,7 @@ async def parse_logs_cached(
                 )
                 search_cache[id] = res["search"]
 
-            db.commit()
+            await bldb.commit()
 
     if reqs:
         SERVER_LOGGER.info(f"Summarized {len(reqs)} battle logs")
@@ -199,113 +285,6 @@ async def parse_logs_cached(
         )
         for id in ids
     ]
-
-
-def parse_logs(reqs: list[_ParseRequest]):
-    proc = subprocess.Popen(
-        ["pnpm", "-C", str(ROOT_DIR / "HvLogV3"), "exec", "tsx", "src/cli.ts"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        bufsize=1,
-    )
-    stdin: IO = proc.stdin  # type: ignore
-    stdout: IO = proc.stdout  # type: ignore
-    stderr: IO = proc.stderr  # type: ignore
-
-    def send(req: _ParseRequest):
-        req["stages"] = list(req["stages"])
-
-        stdin.write(json.dumps(req) + "\n")
-        stdin.flush()
-        resp = stdout.readline()
-        try:
-            result = json.loads(resp)
-        except Exception:
-            err = ""
-            err = stderr.readlines()
-            SERVER_LOGGER.exception(
-                f"Bad response <{resp}> <{err}> for request <{json.dumps(req)[:300]}>"
-            )
-            raise
-
-        return result
-
-    data = []
-    try:
-        pbar = reqs if len(reqs) < 10 else tqdm(reqs)
-        for req in pbar:
-            parsed = send(req)
-            data.append(parsed)
-
-        return data
-    finally:
-        traceback.print_exc()
-        proc.kill()
-
-
-def humanize_battle_type(meta: dict):
-    ARENA_ALIASES = {
-        "33": "Arena - DwD",
-        "34": "Arena - PGC",
-        "35": "Arena - SPL",
-        "105": "RoB - Konata",
-        "106": "RoB - Asahina",
-        "107": "RoB - Asakura",
-        "108": "RoB - Nagato",
-        "109": "RoB - Real Life",
-        "110": "RoB - Unicorn",
-        "111": "RoB - FSM",
-        "112": "RoB - TTT",
-    }
-
-    bt = meta["battleType"]
-    if not bt:
-        return "???"
-
-    match bt["category"]:
-        case "Arena":
-            name = ARENA_ALIASES.get(str(bt["categoryValue"]))
-            if name:
-                return name
-            else:
-                r = meta.get("round", dict()).get("max", "???")
-                return f"Arena {r}r"
-        case "Tower":
-            return f"Tower {bt['categoryValue']}f"
-        case _:
-            return bt["category"]
-
-
-def humanize_fighting_style(combat: dict):
-    try:
-        p = combat["style"]["primary"]
-        s = combat["style"]["secondary"]
-
-        if p and not s:
-            return p["name"]
-        elif p and s:
-            return f"{p['name']} + {s['name']}"
-    except Exception:
-        print(combat)
-        raise
-
-
-def _summarize_equips(drops: dict):
-    equips = []
-    for name, count in drops.items():
-        if "magnificent" in name.lower():
-            equips.append(dict(name=name, value=1))
-        elif "legendary" in name.lower():
-            equips.append(dict(name=name, value=2))
-        elif "peerless" in name.lower():
-            equips.append(dict(name=name, value=3))
-
-    equips.sort(key=lambda x: x["value"], reverse=True)
-    equips = [x["name"] for x in equips]
-
-    return equips
 
 
 def load_prices():

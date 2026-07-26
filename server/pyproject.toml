@@ -24,8 +24,10 @@ dependencies = [
     "uvicorn>=0.50.2",
     "uvloop>=0.22.1",
     "zstd>=1.5.7.2",
+    "myutils",
 ]
 
 
 [tool.uv.sources]
 config = { workspace = true }
+myutils = { workspace = true }

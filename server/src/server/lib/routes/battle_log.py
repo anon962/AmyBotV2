@@ -1,4 +1,5 @@
-from server.lib.battle_log_db import BlDb
+from server.lib.battle_logs.parse_log import LogParserPool
+from server.lib.battle_logs.battle_log_db import BlDb
 import json
 import hashlib
 from server.utils.http import format_etag
@@ -7,7 +8,7 @@ from fastapi import Request
 from server.utils.http import serve_file_with_etag
 import math
 import orjson
-from server.lib.parse_log.parse_log import (
+from server.lib.battle_logs.parse_log import (
     parse_logs_cached,
     load_prices,
 )
@@ -157,6 +158,7 @@ async def _select_all_logs(
 
 
 async def _select_log(
+    pool: LogParserPool,
     id: str,
     id_user: str | None = None,
     key_user: str | None = None,
@@ -230,6 +232,7 @@ async def _select_log(
     r["parsed"] = (
         await parse_logs_cached(
             db,
+            pool,
             ids=[r["id"]],
             stages=set(["events", "details", "search"]),
             regenerate=regenerate,
@@ -524,6 +527,7 @@ async def delete_user(
 
 @log_router.post("/search_logs")
 async def search_logs(
+    request: Request,
     pageIdx: int = Body(...),
     pageSize: int = Body(40),
     battleType: list[str] | None = Body(None),
@@ -648,9 +652,10 @@ async def search_logs(
         for id, p in zip(
             needs_parse,
             await parse_logs_cached(
-                await BlDb.connect(),
-                needs_parse,
-                ["search"],
+                bldb=await BlDb.connect(),
+                pool=request.app.state.log_parser_pool,
+                ids=needs_parse,
+                stages=["search"],
                 # regenerate=True,
             ),
         )
@@ -698,17 +703,19 @@ async def search_logs(
 
 @log_router.get("/logs/{id:str}/data.js")
 async def view_log_data(
+    request: Request,
     id: str,
     id_user: str | None = None,
     key_user: str | None = None,
     password: str | None = None,
 ):
     log = await _select_log(
+        pool=request.app.state["log_parser_pool"],
         id=id,
         id_user=id_user,
         key_user=key_user,
         password=password,
-        regenerate=True,
+        # regenerate=True,
     )
     apiData = dict(
         logs=[log],
@@ -728,12 +735,14 @@ async def view_log_data(
 
 @log_router.get("/battle_logs/{id:str}")
 async def read_log(
+    request: Request,
     id: str,
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
     password: str | None = Body(None),
 ):
     return await _select_log(
+        pool=request.app.state.log_parser_pool,
         id=id,
         id_user=id_user,
         key_user=key_user,
