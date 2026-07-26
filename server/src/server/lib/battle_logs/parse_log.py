@@ -1,3 +1,4 @@
+from myutils import PoolWorker
 from myutils import WorkerProcessPool
 from server.lib.battle_logs.battle_log_db import BlDb
 from myutils import flatten
@@ -16,7 +17,17 @@ from typing import IO
 
 
 class LogParserPool:
-    class _Pool(WorkerProcessPool):
+    class _Worker(PoolWorker):
+        @classmethod
+        def init(cls):
+            super().init()
+            cls.state["proc"] = cls._spawn_proc()
+
+        @classmethod
+        async def close(cls, state: dict):
+            state["proc"].kill()
+            state["proc"].wait()
+
         @classmethod
         def _spawn_proc(cls):
             return subprocess.Popen(
@@ -35,67 +46,69 @@ class LogParserPool:
                 bufsize=1,
             )
 
-        async def _worker_state_init(self):
-            return dict(proc=self._spawn_proc())
+        @classmethod
+        async def _parse(
+            cls,
+            proc: subprocess.Popen,
+            reqs: list[_ParseRequest],
+            **kwargs,
+        ):
+            try:
+                stdin: IO = proc.stdin
+                stdout: IO = proc.stdout
+                stderr: IO = proc.stderr
 
-        async def _worker_state_close(self, state: dict):
-            state["proc"].kill()
+                def send(req: _ParseRequest):
+                    req["stages"] = list(req["stages"])
+
+                    stdin.write(json.dumps(req) + "\n")
+                    stdin.flush()
+                    resp = stdout.readline()
+                    try:
+                        result = json.loads(resp)
+                    except Exception:
+                        err = ""
+                        err = stderr.readlines()
+                        SERVER_LOGGER.exception(
+                            f"Bad response <{resp}> <{err}> for request <{json.dumps(req)[:300]}>"
+                        )
+                        raise
+
+                    return result
+
+                data = []
+                for req in reqs:
+                    parsed = send(req)
+                    data.append(parsed)
+
+                return data
+            except Exception:
+                proc.kill()
+                proc.wait()
+                cls.state["proc"] = cls._spawn_proc()
+                raise
 
     def __init__(self, n: int = 4):
-        self.pool = self._Pool(n=n)
+        self.pool = WorkerProcessPool(
+            n=n,
+            worker_cls=LogParserPool._Worker,
+        )
 
-    async def close(self):
-        await self.pool.close()
+    def close(self):
+        self.pool.close()
 
     async def parse(self, reqs: list[_ParseRequest], batch_size=30):
         return flatten(
             await asyncio.gather(
                 *[
                     self.pool.submit(
-                        self._parse,
-                        xs,
+                        LogParserPool._Worker._parse,
+                        reqs=xs,
                     )
                     for xs in batched(reqs, batch_size)
                 ]
             )
         )
-
-    @classmethod
-    async def _parse(cls, state, reqs: list[_ParseRequest]):
-        try:
-            proc: subprocess.Popen = state["proc"]
-            stdin: IO = proc.stdin
-            stdout: IO = proc.stdout
-            stderr: IO = proc.stderr
-
-            def send(req: _ParseRequest):
-                req["stages"] = list(req["stages"])
-
-                stdin.write(json.dumps(req) + "\n")
-                stdin.flush()
-                resp = stdout.readline()
-                try:
-                    result = json.loads(resp)
-                except Exception:
-                    err = ""
-                    err = stderr.readlines()
-                    SERVER_LOGGER.exception(
-                        f"Bad response <{resp}> <{err}> for request <{json.dumps(req)[:300]}>"
-                    )
-                    raise
-
-                return result
-
-            data = []
-            for req in reqs:
-                parsed = send(req)
-                data.append(parsed)
-
-            return data
-        except Exception:
-            state["proc"].kill()
-            state["proc"] = LogParserPool._Pool._spawn_proc()
-            raise
 
 
 async def select_log_text(db, id: str):
@@ -136,12 +149,14 @@ async def parse_logs_cached(
     bldb: BlDb,
     pool: LogParserPool,
     ids: list[str],
-    stages: set[_ParseStage],
+    stages: set[_ParseStage] | None,
     regenerate=False,
 ):
     events_cache = dict()
     details_cache = dict()
     search_cache = dict()
+
+    stages = stages or set(["events", "details", "search"])
 
     async def select(id: str, table: str, cache: dict):
         if id not in cache:
@@ -247,6 +262,18 @@ async def parse_logs_cached(
                     [id, orjson.dumps(res["events"])],
                 )
                 events_cache[id] = res["events"]
+
+                await bldb.execute(
+                    """
+                    UPDATE logs
+                    SET version = :version
+                    WHERE id = :id
+                    """,
+                    dict(
+                        version=BlDb.PARSER_VERSION,
+                        id=id,
+                    ),
+                )
             if res["details"]:
                 await bldb.execute(
                     """

@@ -1,3 +1,4 @@
+from config.log import TIME_LOG
 from server.lib.battle_logs.parse_log import LogParserPool
 from server.lib.battle_logs.battle_log_db import BlDb
 import json
@@ -52,6 +53,7 @@ async def _select_all_logs(
     limit=999_999,
 ):
     db = await BlDb.connect()
+    t = TIME_LOG("_select_all_logs()")
 
     wb = WhereBuilder("AND")
 
@@ -128,6 +130,7 @@ async def _select_all_logs(
         )
     ).fetchone()
     count = count_query["count"]
+    t.log("count", 50)
 
     log_query = await (
         await db.execute(
@@ -148,6 +151,7 @@ async def _select_all_logs(
             vals,
         )
     ).fetchall()
+    t.log("select", 50)
 
     logs = []
     for r in log_query:

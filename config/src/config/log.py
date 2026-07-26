@@ -1,15 +1,44 @@
+from typing import TYPE_CHECKING
+from typing import Literal
 import loguru
 from loguru import logger
+from myutils import TL, TimeLogState
 
 from config import paths
 
+if TYPE_CHECKING:
+    from loguru import Logger
 
-logger.add(
-    paths.LOG_DIR / "db.log",
-    filter=lambda record: record["extra"].get("name") == "db",
-    level="DEBUG",
+
+def _create_logger(filename: str, **kwargs) -> "Logger":
+    logger.add(
+        paths.LOG_DIR / f"{filename}.log",
+        filter=lambda record: record["extra"].get("name") == filename,
+        rotation="10 MB",
+        compression="gz",
+        level="DEBUG",
+        retention=5,
+        **kwargs,
+    )
+    return loguru.logger.bind(name=filename)
+
+
+DB_LOG = _create_logger("db")
+_TIME_LOG = _create_logger(
+    "time",
+    format="{time:YYYY-MM-DD HH:mm:ss.SSS} - {message}",
 )
-DB_LOG = loguru.logger.bind(name="db")
+
+
+def TIME_LOG(
+    id: str,
+    since: Literal["last", "init"] = "last",
+) -> TimeLogState:
+    return TL(
+        id=id,
+        since=since,
+        cb=lambda x: _TIME_LOG.info(x),
+    )
 
 
 def init_logger():

@@ -1,3 +1,4 @@
+from server.lib.app_tasks import create_log_parser_task
 import uvloop
 from uvicorn import Config, Server
 
@@ -16,6 +17,7 @@ if __name__ == "__main__":
     loop.create_task(create_name_dictionary_task())
     loop.create_task(create_scan_auction_task())
     loop.create_task(create_price_update_task())
+    loop.create_task(create_log_parser_task(app.state))
 
     server = Server(
         config=Config(

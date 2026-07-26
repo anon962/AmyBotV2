@@ -25,7 +25,7 @@ from server.utils.sql import WhereBuilder
 async def _init_app_state(app: FastAPI):
     app.state.log_parser_pool = LogParserPool()
     yield
-    await app.state.log_parser_pool.close()
+    app.state.log_parser_pool.close()
 
 
 app = FastAPI(lifespan=_init_app_state)

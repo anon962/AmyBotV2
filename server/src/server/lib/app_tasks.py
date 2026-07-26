@@ -1,3 +1,7 @@
+from itertools import batched
+import asyncio
+from server.lib.battle_logs.parse_log import parse_logs_cached
+from config.log import DB_LOG
 from server.lib.battle_logs.battle_log_db import BlDb
 from server.lib.battle_logs.parse_log import LogParserPool
 from server.lib.scrapers.market_scraper import MarketScraper
@@ -182,22 +186,41 @@ def create_price_update_task():
     return poll()
 
 
-def create_log_parser_task(pool: LogParserPool):
+def create_log_parser_task(state):
     async def run():
+        while not hasattr(state, "log_parser_pool"):
+            await asyncio.sleep(0.5)
+
+        pool: LogParserPool = state.log_parser_pool
         bldb = await BlDb.connect()
-        logs = await (
+
+        logs_query = await (
             await bldb.execute(
                 """
-                SELECT id
+                SELECT id, version
                 FROM logs
                 WHERE version < ?
                 """,
                 [BlDb.PARSER_VERSION],
             )
         ).fetchall()
+        if len(logs_query) == 0:
+            return
 
-        ids = []
-        for r in logs:
-            pass
+        DB_LOG.info(
+            f"Migrating {len(logs_query):,} battle logs from v{logs_query[0]['version']} to v{BlDb.PARSER_VERSION}"
+        )
+
+        ids = [r["id"] for r in logs_query]
+        for batch in batched(ids, 256):
+            await parse_logs_cached(
+                bldb,
+                pool,
+                batch,
+                None,
+                regenerate=True,
+            )
+
+        DB_LOG.info(f"Migration done")
 
     return run()
