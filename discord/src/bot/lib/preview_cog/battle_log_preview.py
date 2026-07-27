@@ -9,39 +9,36 @@ from html2image import Html2Image
 
 
 async def format_battle_log_preview(id: str):
-    url = "https://hvdata.gisadan.dev/battle_logs/" + id + "?"
+    url = "https://hvdata.gisadan.dev/battle_logs/" + id + "?search=1&details=1"
     resp = await httpx.AsyncClient().get(url)
     d = resp.json()
-    p = d["parsed"]
+    search = d["parsed"]["search"]
+    details = d["parsed"]["details"]
 
     template = (DATA_DIR / "log_preview_template.html").read_text()
-    template = template.replace("%TYPE%", _humanize_battle_type(p["meta"]))
+    template = template.replace("%TYPE%", _humanize_battle_type(search["meta"]))
     template = template.replace("%PLAYER%", d["name"])
     template = template.replace(
         "%DATE%", datetime.fromisoformat(d["created_at"]).strftime("%Y-%m-%d")
     )
+
+    style = "???"
+    if sp := search["style"].get("primary"):
+        style = _humanize_fighting_style(sp["id"])
+        if ss := search["style"].get("secondary"):
+            style += " + " + _humanize_fighting_style(ss["id"])
+    template = template.replace("%STYLE%", style)
+
+    template = template.replace("%TURNS%", format(search["meta"]["turnCount"], ","))
     template = template.replace(
-        "%STYLE%",
-        p["combat"]["style"]["primary"]["name"]
-        + " + "
-        + (p["combat"]["style"].get("secondary") or dict()).get("name", ""),
+        "%PROFIT%", format(round(search["finances"]["profit"]), ",") + "c"
     )
-    template = template.replace("%TURNS%", format(len(p["meta"]["turnIndices"]), ","))
     template = template.replace(
-        "%PROFIT%",
-        "∞",  # format(round(p["finances"]["profit"]), ",") + "c"
-    )
-    template = template.replace(
-        r"%GROSS%",
-        "∞",  #  format(round(p["finances"]["income"]), ",") + "c"
+        r"%GROSS%", format(round(search["finances"]["income"]), ",") + "c"
     )
 
     eqs = []
-    for x in p["drops"].values():
-        if not x["isEquip"]:
-            continue
-
-        eq = x["name"]
+    for eq in search["equips"]:
         if not any(
             eq.startswith(tier)
             for tier in [
@@ -66,7 +63,7 @@ async def format_battle_log_preview(id: str):
         ("Spirit Elixir", "sp"),
         ("Spirit Potion", "sp"),
     ]:
-        cat = p["combat"]["spell"].get(key) or p["usage"].get(key)
+        cat = details["usage"].get(key) or details["combat"]["heal"].get(key)
         if not cat:
             continue
         count = len(cat["events"]["logIdx"])
@@ -122,3 +119,53 @@ def _humanize_battle_type(meta: dict):
             return f"Tower {bt['categoryValue']}f"
         case _:
             return bt["category"]
+
+
+def _humanize_fighting_style(id: str):
+    names = {
+        "Dark Mage": {
+            "long": "Dark Mage",
+            "short": "Dark",
+        },
+        "Holy Mage": {
+            "long": "Holy Mage",
+            "short": "Holy",
+        },
+        "Wind Mage": {
+            "long": "Wind Mage",
+            "short": "Wind",
+        },
+        "Elec Mage": {
+            "long": "Elec Mage",
+            "short": "Elec",
+        },
+        "Fire Mage": {
+            "long": "Fire Mage",
+            "short": "Fire",
+        },
+        "Cold Mage": {
+            "long": "Cold Mage",
+            "short": "Cold",
+        },
+        "One-Handed": {
+            "long": "One-Handed",
+            "short": "1H",
+        },
+        "Dual Wield": {
+            "long": "Dual Wield",
+            "short": "DW",
+        },
+        "Two-Handed": {
+            "long": "Two-Handed",
+            "short": "2H",
+        },
+        "Niten": {
+            "long": "Niten",
+            "short": "Niten",
+        },
+        "Bonk": {
+            "long": "Bonk",
+            "short": "Bonk",
+        },
+    }
+    return names.get(id, dict(short=""))["short"]

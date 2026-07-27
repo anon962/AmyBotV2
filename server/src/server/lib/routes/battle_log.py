@@ -102,7 +102,8 @@ async def _select_all_logs(
                     ELSE NULL END
                     id_user,
                 COALESCE(l.published_at, l.submitted_at) added_at,
-                COALESCE(l.generated_at, l.published_at, l.submitted_at) created_at
+                COALESCE(l.generated_at, l.published_at, l.submitted_at) created_at,
+                l.version
             FROM logs l
             {wb.print()[0]}
         )
@@ -167,10 +168,10 @@ async def _select_log(
     key_user: str | None = None,
     password: str | None = None,
     regenerate=False,
-    events=True,
-    details=True,
-    search=True,
-    raw=True,
+    events=False,
+    details=False,
+    search=False,
+    raw=False,
 ):
     db = await BlDb.connect()
 
@@ -191,8 +192,9 @@ async def _select_log(
                     COALESCE(published_at, submitted_at) added_at,
                     COALESCE(generated_at, published_at, submitted_at) created_at,
                     {"log" if raw else "NULL"} AS log,
-                    log_c
-                FROM logs l
+                    log_c,
+                    version
+                FROM logs
                 WHERE
                     id = :id
                     AND (
@@ -663,7 +665,7 @@ async def search_logs(
                 meta=dict(
                     start=_py_iso_to_js_iso(l["created_at"]),
                     lastUpdate=_py_iso_to_js_iso(l["created_at"]),
-                    version=-999,
+                    version=l["version"],
                     world="persistent",
                     user_id=l["id_user"],
                     user_name=l["name"],
