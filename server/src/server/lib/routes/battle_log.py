@@ -620,7 +620,7 @@ async def search_logs(
             case "profit":
                 order_by = "search.data ->> '$.finances.profit'"
             case "turns":
-                order_by = "JSON_ARRAY_LENGTH(search.data -> '$.meta.turnIndices')"
+                order_by = "search.data ->> '$.meta.turnCount'"
 
         if sort.get("order"):
             order_by_desc = sort["order"] == "desc"

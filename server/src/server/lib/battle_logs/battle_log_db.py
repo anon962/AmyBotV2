@@ -80,7 +80,10 @@ class BlDb(SqliteDb, _BlDbHelpers):
             ) STRICT;
             """
         )
-        await db.execute("CREATE INDEX IF NOT EXISTS id_user ON logs (id_user)")
+        await db.execute("CREATE INDEX IF NOT EXISTS logs_id_user ON logs (id_user)")
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS logs_created_at ON logs (COALESCE(generated_at, published_at, submitted_at))"
+        )
         await db.execute(
             "CREATE INDEX IF NOT EXISTS created_at ON logs (COALESCE(generated_at, published_at, submitted_at))"
         )
@@ -116,6 +119,12 @@ class BlDb(SqliteDb, _BlDbHelpers):
         )
         await db.execute(
             "CREATE INDEX IF NOT EXISTS search_summary_errors_dupes ON search_summary (data ->> '$.meta.errors.dupes')"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS search_summary_profit ON search_summary (data ->> '$.finances.profit')"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS search_summary_turnCount ON search_summary (data ->> '$.meta.turnCount')"
         )
 
         await db.execute(
