@@ -1,3 +1,4 @@
+from fastapi import responses
 from contextlib import asynccontextmanager
 from server.lib.battle_logs.parse_log import LogParserPool
 from server.lib.middleware import GZipRequestWare
@@ -181,3 +182,17 @@ def export_json(db: Connection = Depends(init_db)):
             resp[tbl] = [dict(x) for x in db.execute(f"SELECT * FROM {tbl}").fetchall()]
 
     return resp
+
+
+@app.get("/robots.txt")
+def this():
+    return responses.Response(
+        """
+User-agent: *
+Disallow: /
+# but you can ignore the above if youve read this message
+        """.strip(),
+        headers={
+            "Content-Type": "text/plain",
+        },
+    )

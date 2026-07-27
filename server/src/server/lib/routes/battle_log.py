@@ -705,10 +705,10 @@ async def read_log(
     id_user: str | None = None,
     key_user: str | None = None,
     password: str | None = None,
-    events: bool = True,
-    details: bool = True,
-    search: bool = True,
-    raw: bool = True,
+    events: bool = False,
+    details: bool = False,
+    search: bool = False,
+    raw: bool = False,
 ):
     return await _select_log(
         pool=request.app.state.log_parser_pool,
