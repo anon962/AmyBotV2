@@ -7,41 +7,9 @@ import httpx
 from PIL import Image
 from html2image import Html2Image
 
-# async def format_battle_log_preview(url: str):
-#     """
-#     @ Grindfest
-#     Dark Mage • 4424 turns • 4 Sparks
-#     +44kc (= 293k - 203k)
-#     # Legendary Cursed Staff of Pray
-#     # Magnificent Holy Bow of Fenrir
-#     """
-#     resp = await httpx.AsyncClient().get(url)
-#     d = resp.json()
-#     p = d["parsed"]
 
-#     style_turns_sparks = []
-#     style_turns_sparks.append(p["style"] or "???")
-#     style_turns_sparks.append(f"{p["num_turns"]} turns")
-#     style_turns_sparks.append(f"{p["num_sparks"]} Sparks")
-
-#     def fmt_price(x: int, sign=False):
-#         y = round(x / 1000)
-#         if sign:
-#             return f"{y:+}k"
-#         else:
-#             return f"{y}k"
-
-#     return f"""
-# ```py
-# @ {p['meta']['type_alias'] or p['meta']['type']}
-# {" • ".join(style_turns_sparks)}
-# {fmt_price(p['money']['net'], True)}c (= {fmt_price(p['money']['income'])} - {fmt_price(abs(p['money']['expenses']))})
-# {"\n".join([ "# " + eq for eq in p['equips'] ])}
-# ```
-# """.strip()
-
-
-async def format_battle_log_preview(url: str):
+async def format_battle_log_preview(id: str):
+    url = "https://hvdata.gisadan.dev/battle_logs/" + id + "?"
     resp = await httpx.AsyncClient().get(url)
     d = resp.json()
     p = d["parsed"]

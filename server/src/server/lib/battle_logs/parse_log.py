@@ -157,7 +157,7 @@ async def parse_logs_cached(
     details_cache = dict()
     search_cache = dict()
 
-    stages = stages or set(["events", "details", "search"])
+    stages = stages if stages is not None else set(["events", "details", "search"])
 
     async def select(id: str, table: str, cache: dict):
         if id not in cache:

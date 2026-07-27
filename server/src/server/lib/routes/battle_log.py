@@ -22,7 +22,6 @@ from server.utils.http import validate_user
 from uuid import uuid4
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, HTTPException, Body
-from compression import zstd
 
 log_router = APIRouter()
 
@@ -168,6 +167,10 @@ async def _select_log(
     key_user: str | None = None,
     password: str | None = None,
     regenerate=False,
+    events=True,
+    details=True,
+    search=True,
+    raw=True,
 ):
     db = await BlDb.connect()
 
@@ -187,7 +190,7 @@ async def _select_log(
                         id_user,
                     COALESCE(published_at, submitted_at) added_at,
                     COALESCE(generated_at, published_at, submitted_at) created_at,
-                    log,
+                    {"log" if raw else "NULL"} AS log,
                     log_c
                 FROM logs l
                 WHERE
@@ -233,12 +236,22 @@ async def _select_log(
 
     del r["log_c"]
 
+    stages = set(
+        x
+        for x in [
+            "events" if events else None,
+            "details" if details else None,
+            "search" if search else None,
+        ]
+        if x
+    )
+
     r["parsed"] = (
         await parse_logs_cached(
             db,
             pool,
             ids=[r["id"]],
-            stages=set(["events", "details", "search"]),
+            stages=stages,
             regenerate=regenerate,
         )
     )[0]
@@ -690,6 +703,10 @@ async def read_log(
     id_user: str | None = None,
     key_user: str | None = None,
     password: str | None = None,
+    events: bool = True,
+    details: bool = True,
+    search: bool = True,
+    raw: bool = True,
 ):
     return await _select_log(
         pool=request.app.state.log_parser_pool,
@@ -697,6 +714,10 @@ async def read_log(
         id_user=id_user,
         key_user=key_user,
         password=password,
+        events=events,
+        details=details,
+        search=search,
+        raw=raw,
     )
 
 

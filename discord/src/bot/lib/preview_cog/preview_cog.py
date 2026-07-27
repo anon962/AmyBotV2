@@ -390,11 +390,7 @@ class PreviewCog(commands.Cog):
             async with msg.channel.typing():
                 previews = []
                 for id in ids:
-                    buf = _get_thumbnail_file(
-                        await format_battle_log_preview(
-                            "https://hvdata.gisadan.dev/battle_logs/" + id
-                        )
-                    )
+                    buf = _get_thumbnail_file(await format_battle_log_preview(id))
                     buf.seek(0)
                     file = File(buf, uuid.uuid4().hex[:5] + ".png")
                     previews.append(file)
