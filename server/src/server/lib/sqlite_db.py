@@ -1,3 +1,4 @@
+from typing import Any
 from config.log import DB_LOG
 import asyncio
 import time
@@ -246,6 +247,51 @@ class _SqliteDbHelpers:
             results.append(r is not None)
 
         return results
+
+    # pyrefly: ignore [invalid-annotation]
+    async def select_one(
+        self: Db,
+        query: str,
+        **values,
+    ) -> dict | None:
+        return await (
+            await self.execute(
+                query,
+                values,
+            )
+        ).fetchone()
+
+    # pyrefly: ignore [invalid-annotation]
+    async def select_all(
+        self: Db,
+        query: str,
+        **values,
+    ) -> list[dict]:
+        return await (
+            await self.execute(
+                query,
+                values,
+            )
+        ).fetchall()
+
+    # pyrefly: ignore [invalid-annotation]
+    async def select_col(
+        self: Db,
+        col: str,
+        query: str,
+        **values,
+    ) -> Any | None:
+        r = await (
+            await self.execute(
+                query,
+                values,
+            )
+        ).fetchone()
+
+        if r:
+            return r[col]
+        else:
+            return None
 
 
 class SqliteDb(aiosqlite.Connection, _SqliteDbHelpers):

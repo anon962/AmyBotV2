@@ -345,8 +345,8 @@ def view_log_css(request: Request):
 
 
 @log_router.get("/logs/prices.js")
-def get_prices(request: Request):
-    prices_str = json.dumps(load_prices())
+async def get_prices(request: Request):
+    prices_str = json.dumps(await load_prices())
     etag = format_etag(
         hashlib.md5(prices_str.encode()).hexdigest(),
         False,

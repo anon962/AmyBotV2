@@ -117,3 +117,16 @@ class BlDb(SqliteDb, _BlDbHelpers):
         await db.execute(
             "CREATE INDEX IF NOT EXISTS search_summary_errors_dupes ON search_summary (data ->> '$.meta.errors.dupes')"
         )
+
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS prices (
+                id          INTEGER     PRIMARY KEY,
+                created_at  TEXT        NOT NULL,
+                data        BLOB        NOT NULL
+            )
+            """
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS prices_created_at ON prices (created_at)"
+        )

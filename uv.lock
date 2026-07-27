@@ -103,6 +103,12 @@ wheels = [
 name = "amybotv2"
 version = "0.1.0"
 source = { virtual = "." }
+dependencies = [
+    { name = "watchdog" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "watchdog", specifier = "==1.0.2" }]
 
 [[package]]
 name = "annotated-doc"
@@ -224,7 +230,7 @@ requires-dist = [
     { name = "botasaurus", specifier = ">=4.0.97" },
     { name = "config", editable = "config" },
     { name = "discord", specifier = ">=2.3.2" },
-    { name = "hachiko", specifier = "==0.4.0" },
+    { name = "hachiko", specifier = "==0.3.0" },
     { name = "html2image", specifier = ">=2.0.7" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "loguru", specifier = ">=0.7.3" },
@@ -233,7 +239,7 @@ requires-dist = [
     { name = "server", editable = "server" },
     { name = "tomli", specifier = ">=2.4.1" },
     { name = "tomlkit", specifier = ">=0.15.0" },
-    { name = "watchdog", specifier = "<3" },
+    { name = "watchdog", specifier = "<=1.0.2" },
     { name = "yarl", specifier = ">=1.24.2" },
 ]
 
@@ -691,12 +697,12 @@ wheels = [
 
 [[package]]
 name = "hachiko"
-version = "0.4.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "watchdog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3e/88/2468e7c64b62e56635be7da419cafb83b1ebe526fd55ca7ec04972943f3e/hachiko-0.4.0.tar.gz", hash = "sha256:44bf57789cbccc6c15118a8aac663086277e855154e834c3266ee9db3070c315", size = 1488, upload-time = "2021-11-17T17:54:56.749Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/bc/b8/143cb2ed4349aba2b4adab93f55bac7eb96dca1d2897c101267182af0d6a/hachiko-0.3.0.tar.gz", hash = "sha256:b826bc8d25b53f92f039d56ecb4d881a320edac3952b0187ed431a1e7230b330", size = 1419, upload-time = "2020-03-10T18:56:35.539Z" }
 
 [[package]]
 name = "html2image"
@@ -1477,20 +1483,20 @@ wheels = [
 
 [[package]]
 name = "watchdog"
-version = "2.3.1"
+version = "1.0.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a5/17/a31fc6b90ff861a27debd0650bfbca17e074fdc3e037f392872fad76c726/watchdog-2.3.1.tar.gz", hash = "sha256:d9f9ed26ed22a9d331820a8432c3680707ea8b54121ddcc9dc7d9f2ceeb36906", size = 123140, upload-time = "2023-02-28T08:40:06.488Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5f/39/e9e2aa6f22983b682dda2daccd3151c706d3da66d989c78c038d6b94b962/watchdog-1.0.2.tar.gz", hash = "sha256:376cbc2a35c0392b0fe7ff16fbc1b303fd99d4dd9911ab5581ee9d69adc88982", size = 98483, upload-time = "2020-12-18T11:15:49.816Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/08/ede6b9c674c429f80c79e00ceb457bc3d01f18f4f71e7e7e986604b39c16/watchdog-2.3.1-py3-none-manylinux2014_aarch64.whl", hash = "sha256:7a596f9415a378d0339681efc08d2249e48975daae391d58f2e22a3673b977cf", size = 80639, upload-time = "2023-02-28T08:39:48.239Z" },
-    { url = "https://files.pythonhosted.org/packages/be/fc/fb45f9d64ec043bd92b2c3e36754d68a09991e670d53ad39060a0be0ae03/watchdog-2.3.1-py3-none-manylinux2014_armv7l.whl", hash = "sha256:0e1dd6d449267cc7d6935d7fe27ee0426af6ee16578eed93bacb1be9ff824d2d", size = 80638, upload-time = "2023-02-28T08:39:50.222Z" },
-    { url = "https://files.pythonhosted.org/packages/1e/68/1efdedc26132a6f65712654c56f09b3c2f98e1b6e9178b94c2ffeed04271/watchdog-2.3.1-py3-none-manylinux2014_i686.whl", hash = "sha256:7a1876f660e32027a1a46f8a0fa5747ad4fcf86cb451860eae61a26e102c8c79", size = 80638, upload-time = "2023-02-28T08:39:51.771Z" },
-    { url = "https://files.pythonhosted.org/packages/4d/9b/25e1250d65295124d3b0600e578fe5b901d1c626bbcbb33539aee873f95d/watchdog-2.3.1-py3-none-manylinux2014_ppc64.whl", hash = "sha256:2caf77ae137935c1466f8cefd4a3aec7017b6969f425d086e6a528241cba7256", size = 80638, upload-time = "2023-02-28T08:39:53.696Z" },
-    { url = "https://files.pythonhosted.org/packages/74/6e/ba47e5856aaf8df80d689519d1f3097f310976708515a67aa2eccf8ce615/watchdog-2.3.1-py3-none-manylinux2014_ppc64le.whl", hash = "sha256:53f3e95081280898d9e4fc51c5c69017715929e4eea1ab45801d5e903dd518ad", size = 80640, upload-time = "2023-02-28T08:39:55.291Z" },
-    { url = "https://files.pythonhosted.org/packages/f4/2d/ad35f33b7bfeac899bc31aaf12f4ee7fa53cc2710ad1274654c1dd63a6f1/watchdog-2.3.1-py3-none-manylinux2014_s390x.whl", hash = "sha256:9da7acb9af7e4a272089bd2af0171d23e0d6271385c51d4d9bde91fe918c53ed", size = 80638, upload-time = "2023-02-28T08:39:57.315Z" },
-    { url = "https://files.pythonhosted.org/packages/79/21/ffd41427b724a6468c6c5c7f083f8e59948eabe2538538e3a15ff15c33cb/watchdog-2.3.1-py3-none-manylinux2014_x86_64.whl", hash = "sha256:8a4d484e846dcd75e96b96d80d80445302621be40e293bfdf34a631cab3b33dc", size = 80639, upload-time = "2023-02-28T08:39:58.76Z" },
-    { url = "https://files.pythonhosted.org/packages/92/2a/cfa6e32f200b304f647374eff1779cd66f7f714d152d3e84f2f813d2ddd9/watchdog-2.3.1-py3-none-win32.whl", hash = "sha256:a74155398434937ac2780fd257c045954de5b11b5c52fc844e2199ce3eecf4cf", size = 80625, upload-time = "2023-02-28T08:40:00.934Z" },
-    { url = "https://files.pythonhosted.org/packages/c6/b4/5b4a76b566d1e55a1b90b183775e8b502fe0aefb076128778843f223e392/watchdog-2.3.1-py3-none-win_amd64.whl", hash = "sha256:5defe4f0918a2a1a4afbe4dbb967f743ac3a93d546ea4674567806375b024adb", size = 80630, upload-time = "2023-02-28T08:40:02.737Z" },
-    { url = "https://files.pythonhosted.org/packages/4c/0c/9952176a2d8a775be3a2f360bf1be97e9ebc6c82b05592600dff1e53e607/watchdog-2.3.1-py3-none-win_ia64.whl", hash = "sha256:4109cccf214b7e3462e8403ab1e5b17b302ecce6c103eb2fc3afa534a7f27b96", size = 80627, upload-time = "2023-02-28T08:40:04.953Z" },
+    { url = "https://files.pythonhosted.org/packages/73/9a/1597c678e18c8eec1a0a3b76514436bd51e100d9d6d76196b4d12d6422d7/watchdog-1.0.2-py3-none-manylinux2014_aarch64.whl", hash = "sha256:d948ad9ab9aba705f9836625b32e965b9ae607284811cd98334423f659ea537a", size = 72571, upload-time = "2020-12-18T11:15:35.788Z" },
+    { url = "https://files.pythonhosted.org/packages/23/0c/5f86bc499e5b95e242f8841b7e4d5531816e5b7cef737bde1adea540ccd3/watchdog-1.0.2-py3-none-manylinux2014_armv7l.whl", hash = "sha256:101532b8db506559e52a9b5d75a308729b3f68264d930670e6155c976d0e52a0", size = 72570, upload-time = "2020-12-18T11:15:37.354Z" },
+    { url = "https://files.pythonhosted.org/packages/66/f0/e94c49630cff54bc8fc15abe58bd8dd038de825681eea12d41c29dafc000/watchdog-1.0.2-py3-none-manylinux2014_i686.whl", hash = "sha256:b1d723852ce90a14abf0ec0ca9e80689d9509ee4c9ee27163118d87b564a12ac", size = 72568, upload-time = "2020-12-18T11:15:38.563Z" },
+    { url = "https://files.pythonhosted.org/packages/43/ab/aeb7fb23e06306c5650cb9bacb8db49f9f5deebee3074729757734cb4585/watchdog-1.0.2-py3-none-manylinux2014_ppc64.whl", hash = "sha256:68744de2003a5ea2dfbb104f9a74192cf381334a9e2c0ed2bbe1581828d50b61", size = 72568, upload-time = "2020-12-18T11:15:40.065Z" },
+    { url = "https://files.pythonhosted.org/packages/6a/a4/9ba99e93f58d34f8d215f648085e90c491cef802c44363c03f558c9026dc/watchdog-1.0.2-py3-none-manylinux2014_ppc64le.whl", hash = "sha256:602dbd9498592eacc42e0632c19781c3df1728ef9cbab555fab6778effc29eeb", size = 72572, upload-time = "2020-12-18T11:15:41.453Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/bf/4120ce3c66eabbd439deeae1fde3288486805800ed9575d5f53bfb8f5865/watchdog-1.0.2-py3-none-manylinux2014_s390x.whl", hash = "sha256:016b01495b9c55b5d4126ed8ae75d93ea0d99377084107c33162df52887cee18", size = 72569, upload-time = "2020-12-18T11:15:42.848Z" },
+    { url = "https://files.pythonhosted.org/packages/83/d9/3d1f46b428fd7b646725896b58d2eddb84f79fd76912773e6193cf74263d/watchdog-1.0.2-py3-none-manylinux2014_x86_64.whl", hash = "sha256:5f1f3b65142175366ba94c64d8d4c8f4015825e0beaacee1c301823266b47b9b", size = 72572, upload-time = "2020-12-18T11:15:44.124Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/2e/26058560e6836ae654af7a67069effd0f4942216c52b2960b593bf8f0ba1/watchdog-1.0.2-py3-none-win32.whl", hash = "sha256:57f05e55aa603c3b053eed7e679f0a83873c540255b88d58c6223c7493833bac", size = 72556, upload-time = "2020-12-18T11:15:45.476Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/db/8b7c15e98bf54931a980e5430838fb35f3a5b112a0f4fb9609a07e80f949/watchdog-1.0.2-py3-none-win_amd64.whl", hash = "sha256:f84146f7864339c8addf2c2b9903271df21d18d2c721e9a77f779493234a82b5", size = 72559, upload-time = "2020-12-18T11:15:46.961Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/cb/8a592d3670c61a99d71544821458c2f9038bba427be8c1996d5490a5d9ec/watchdog-1.0.2-py3-none-win_ia64.whl", hash = "sha256:ee21aeebe6b3e51e4ba64564c94cee8dbe7438b9cb60f0bb350c4fa70d1b52c2", size = 72557, upload-time = "2020-12-18T11:15:48.235Z" },
 ]
 
 [[package]]

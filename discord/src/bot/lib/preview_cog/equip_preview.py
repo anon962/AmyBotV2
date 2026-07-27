@@ -397,7 +397,7 @@ def _get_header(info: dict):
     # Level 196 • Tradeable
     if not info["level"] == "Soulbound":
         status = "Soulbound"
-    if not info["level"] == "Unassigned":
+    if info["level"] == "Unassigned":
         status = "Unassigned"
     elif info["is_tradeable"]:
         status = f'Level {info["level"]} • Tradeable'

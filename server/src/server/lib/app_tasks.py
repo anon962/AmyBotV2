@@ -1,3 +1,4 @@
+import orjson
 from itertools import batched
 import asyncio
 from server.lib.battle_logs.parse_log import parse_logs_cached
@@ -163,25 +164,45 @@ def create_name_dictionary_task():
 def create_price_update_task():
     async def poll():
         while True:
-            db = init_db()
+            db = await BlDb.connect()
 
-            last_fetch = select_metadata(db, "last_price_update")
+            last_fetch = await db.select_col(
+                "created_at",
+                """
+                SELECT created_at
+                FROM prices
+                ORDER by created_at DESC
+                """,
+            )
 
             if last_fetch:
                 last_fetch = datetime.datetime.fromisoformat(last_fetch)
                 next_fetch = last_fetch + datetime.timedelta(seconds=PRICE_UPDATE_DELAY)
-                now = datetime.datetime.now()
+                now = datetime.datetime.now(tz=datetime.timezone.utc)
 
                 if now < next_fetch:
                     delay = (next_fetch - now).seconds
                     LOGGER.info(f"Sleeping for {delay}s before price_update...")
                     await asyncio.sleep(delay)
 
-            now = datetime.datetime.now()
-            insert_metadata(db, "last_price_update", now.isoformat())
-            db.commit()
-
-            await MarketScraper.update()
+            data = await MarketScraper.update()
+            update = dict(
+                created_at=datetime.datetime.now(tz=datetime.timezone.utc).isoformat(),
+                data=orjson.dumps(data),
+            )
+            await db.execute(
+                """
+                INSERT INTO prices (
+                    created_at,
+                    data
+                ) VALUES (
+                    :created_at,
+                    :data
+                )
+                """,
+                update,
+            )
+            await db.commit()
 
     return poll()
 

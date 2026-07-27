@@ -1,3 +1,4 @@
+import orjson
 from myutils import PoolWorker
 from myutils import WorkerProcessPool
 from server.lib.battle_logs.battle_log_db import BlDb
@@ -11,7 +12,7 @@ import orjson
 from server.lib import SERVER_LOGGER
 import zstd
 import subprocess
-from config.paths import ROOT_DIR, PRICES_FILE
+from config.paths import ROOT_DIR
 import json
 from typing import IO
 
@@ -197,7 +198,7 @@ async def parse_logs_cached(
 
         if regenerate:
             req["stages"] = set(["events", "details", "search"])
-            prices = prices or load_prices()
+            prices = prices or await load_prices()
             req["prices"] = prices
             req["log"] = await select_log_text(bldb, id)
             reqs.append(req)
@@ -229,7 +230,7 @@ async def parse_logs_cached(
                 req["stages"].add("details")
                 req["stages"].add("events")
 
-            prices = prices or load_prices()
+            prices = prices or await load_prices()
             req["prices"] = prices
 
         if "details" in req["stages"]:
@@ -314,8 +315,19 @@ async def parse_logs_cached(
     ]
 
 
-def load_prices():
-    prices = json.loads(PRICES_FILE.read_text())
+async def load_prices():
+    bldb = await BlDb.connect()
+
+    prices = orjson.loads(
+        await bldb.select_col(
+            "data",
+            """
+            SELECT data
+            FROM prices
+            ORDER BY created_at DESC
+            """,
+        )
+    )
 
     by_name = dict()
     for info in prices:
