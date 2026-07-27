@@ -367,32 +367,6 @@ async def get_prices(request: Request):
     )
 
 
-@log_router.get("/logs/")
-def view_all_logs(
-    request: Request,
-):
-    html_etag, is_weak, _ = get_etag_for_file(WEB_LOG_TEMPLATE_DIR / "logList.html")
-    js_etag, is_weak, _ = get_etag_for_file(
-        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"
-    )
-    css_etag, is_weak, _ = get_etag_for_file(
-        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.css"
-    )
-
-    combined_etag = format_etag(html_etag + js_etag + css_etag, is_weak)
-
-    if combined_etag == request.headers.get("If-None-Match"):
-        return responses.Response(
-            status_code=304,
-            headers=dict(ETag=combined_etag),
-        )
-
-    return responses.Response(
-        content=(WEB_LOG_TEMPLATE_DIR / "logList.html").read_bytes(),
-        headers=dict(ETag=combined_etag),
-    )
-
-
 def _validate_user_name(name: str):
     if len(name) > 30 or len(name) <= 0 or name.startswith(" ") or name.endswith(" "):
         raise HTTPException(400, "Invalid username")
@@ -709,38 +683,6 @@ async def search_logs(
     )
 
 
-@log_router.get("/logs/{id:str}/data.js")
-async def view_log_data(
-    request: Request,
-    id: str,
-    id_user: str | None = None,
-    key_user: str | None = None,
-    password: str | None = None,
-):
-    log = await _select_log(
-        pool=request.app.state["log_parser_pool"],
-        id=id,
-        id_user=id_user,
-        key_user=key_user,
-        password=password,
-        # regenerate=True,
-    )
-    apiData = dict(
-        logs=[log],
-    )
-
-    js = f"""
-        var HV_LOG = {{
-            apiData: ({orjson.dumps(apiData).decode('utf-8')}),
-        }};
-        """
-
-    return responses.Response(
-        content=js,
-        media_type="text/javascript",
-    )
-
-
 @log_router.get("/battle_logs/{id:str}")
 async def read_log(
     request: Request,
@@ -758,32 +700,41 @@ async def read_log(
     )
 
 
-@log_router.get("/logs/{id:str}")
-def view_log(
-    id: str,
-    id_user: str | None = None,
-    key_user: str | None = None,
-    password: str | None = None,
+@log_router.get("/logs/")
+def view_all_logs(
+    request: Request,
 ):
-    # template = (WEB_LOG_TEMPLATE_DIR / ".." / "index.html").read_text()
-    template = (WEB_LOG_TEMPLATE_DIR / "logDetails.html").read_text()
+    return serve_hvlog_template(request)
 
-    template = template.replace("%ID%", id)
 
-    query = f""
-    if id_user:
-        query += f"id_user={id_user}"
-    if key_user:
-        query += f"key_user={key_user}"
-    if password:
-        query += f"password={password}"
-    template = template.replace("%QUERY%", "?" + query if query else "")
+@log_router.get("/logs/{id:str}")
+def get_log_details_page(
+    request: Request,
+    id: str,
+):
+    return serve_hvlog_template(request)
 
-    return responses.HTMLResponse(
-        template,
-        headers={
-            "Cache-Control": "max-age=120",
-        },
+
+def serve_hvlog_template(request: Request):
+    html_etag, is_weak, _ = get_etag_for_file(WEB_LOG_TEMPLATE_DIR / "server.html")
+    js_etag, is_weak, _ = get_etag_for_file(
+        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"
+    )
+    css_etag, is_weak, _ = get_etag_for_file(
+        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.css"
+    )
+
+    combined_etag = format_etag(html_etag + js_etag + css_etag, is_weak)
+
+    if combined_etag == request.headers.get("If-None-Match"):
+        return responses.Response(
+            status_code=304,
+            headers=dict(ETag=combined_etag),
+        )
+
+    return responses.Response(
+        content=(WEB_LOG_TEMPLATE_DIR / "server.html").read_bytes(),
+        headers=dict(ETag=combined_etag),
     )
 
 
