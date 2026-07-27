@@ -606,6 +606,7 @@ async def search_logs(
             "missingStart",
             "missingEnd",
             "dupes",
+            "unknownSequence",
         ]
         for k in error_keys:
             if errors.get(k):

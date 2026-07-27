@@ -9,7 +9,7 @@ class _BlDbHelpers:
 class BlDb(SqliteDb, _BlDbHelpers):
     db_path = DATA_DIR / "bl.sqlite"
 
-    PARSER_VERSION = 3
+    PARSER_VERSION = 1
 
     @classmethod
     async def ainit(cls, db: SqliteDb):
