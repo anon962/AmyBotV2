@@ -31,8 +31,8 @@ WEB_LOG_TEMPLATE_DIR = paths.ROOT_DIR / "HvLogV3" / "src" / "templates"
 
 @log_router.get("/battle_logs")
 async def list_logs(
-    id_user: str | None = Body(None),
-    key_user: str | None = Body(None),
+    id_user: str | None = None,
+    key_user: str | None = None,
 ):
     return await _select_all_logs(
         id_user=id_user,
@@ -282,6 +282,7 @@ async def create_log(
         log=log,
         password=password,
         hide_user=True if hide_user and id_user else False,
+        version=BlDb.PARSER_VERSION,
     )
 
     if publish_at_dawn:
@@ -300,7 +301,8 @@ async def create_log(
             published_at,
             log,
             password,
-            hide_user
+            hide_user,
+            version
         ) VALUES (
             :id,
             :id_user,
@@ -309,7 +311,8 @@ async def create_log(
             :published_at,
             :log,
             :password,
-            :hide_user
+            :hide_user,
+            :version
         )
         """,
         r,
@@ -742,9 +745,9 @@ async def view_log_data(
 async def read_log(
     request: Request,
     id: str,
-    id_user: str | None = Body(None),
-    key_user: str | None = Body(None),
-    password: str | None = Body(None),
+    id_user: str | None = None,
+    key_user: str | None = None,
+    password: str | None = None,
 ):
     return await _select_log(
         pool=request.app.state.log_parser_pool,
