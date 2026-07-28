@@ -1,3 +1,4 @@
+import asyncio
 import orjson
 from myutils import PoolWorker
 from myutils import WorkerProcessPool
@@ -70,8 +71,14 @@ class LogParserPool:
                     except Exception:
                         err = ""
                         err = stderr.readlines()
+
+                        req_debug = dict(**req)
+                        for k in ["log", "events", "prices"]:
+                            if k in req and req[k] is not None:
+                                req_debug[k] = f"({k})"
+
                         SERVER_LOGGER.exception(
-                            f"Bad response <{resp}> <{err}> for request <{json.dumps(req)[:300]}>"
+                            f"Bad response <{resp}> <{err}> for request <{json.dumps(req_debug)[:300]}>"
                         )
                         raise
 
@@ -146,6 +153,9 @@ async def select_log_text(db, id: str):
         return r["log"]
 
 
+_parse_lock = asyncio.Lock()
+
+
 async def parse_logs_cached(
     bldb: BlDb,
     pool: LogParserPool,
@@ -153,166 +163,203 @@ async def parse_logs_cached(
     stages: set[_ParseStage] | None,
     regenerate=False,
 ):
-    events_cache = dict()
-    details_cache = dict()
-    search_cache = dict()
-
-    stages = stages if stages is not None else set(["events", "details", "search"])
-
-    async def select(id: str, table: str, cache: dict):
-        if id not in cache:
-            r = await (
-                await bldb.execute(
-                    f"""
-                    SELECT data
-                    FROM {table}
-                    WHERE id = ?
-                    """,
-                    [id],
-                )
-            ).fetchone()
-
-            if r:
-                cache[id] = orjson.loads(r["data"])
-            else:
-                cache[id] = None
-
-        return cache[id]
-
-    select_events = lambda id: select(id, "events", events_cache)
-    select_details = lambda id: select(id, "details_summary", details_cache)
-    select_search = lambda id: select(id, "search_summary", search_cache)
-
-    reqs = []
-    prices = None
-    for id in ids:
-        req = _ParseRequest(
-            type="parse",
-            id=id,
-            stages=set(),
-            prices=None,
-            log=None,
-            events=None,
-            details=None,
+    async with _parse_lock:
+        stages = (
+            stages
+            if stages is not None
+            else set(["events", "details", "search", "monsters"])
         )
 
-        if regenerate:
-            req["stages"] = set(["events", "details", "search"])
-            prices = prices or await load_prices()
-            req["prices"] = prices
-            req["log"] = await select_log_text(bldb, id)
-            reqs.append(req)
-            continue
+        async def select(id: str, table: str, cache: dict):
+            if id not in cache:
+                r = await (
+                    await bldb.execute(
+                        f"""
+                        SELECT data
+                        FROM {table}
+                        WHERE id = ?
+                        """,
+                        [id],
+                    )
+                ).fetchone()
 
-        if "events" in stages:
-            if not await select_events(id):
-                req["stages"].add("events")
-        if "details" in stages:
-            if not await select_details(id):
-                req["stages"].add("details")
-        if "search" in stages:
-            if not await select_search(id):
-                req["stages"].add("search")
+                if r:
+                    cache[id] = orjson.loads(r["data"])
+                else:
+                    cache[id] = None
 
-        if req["stages"]:
-            reqs.append(req)
+            return cache[id]
 
-        if "search" in req["stages"]:
-            if req["details"]:
-                pass
-            elif await select_details(id):
-                req["details"] = await select_details(id)
-            elif not req["events"] and await select_events(id):
-                req["events"] = await select_events(id)
-                req["stages"].add("details")
+        events_cache = dict()
+        details_cache = dict()
+        search_cache = dict()
+        monsters_cache = dict()
+        select_events = lambda id: select(id, "events", events_cache)
+        select_details = lambda id: select(id, "details_summary", details_cache)
+        select_search = lambda id: select(id, "search_summary", search_cache)
+        select_monsters = lambda id: select(id, "monsters_summary", monsters_cache)
+
+        reqs = []
+        prices = None
+        for id in ids:
+            req = _ParseRequest(
+                type="parse",
+                id=id,
+                stages=set(),
+                prices=None,
+                log=None,
+                events=None,
+                details=None,
+                monsters=None,
+            )
+
+            if regenerate:
+                req["stages"] = set(["events", "details", "search", "monsters"])
+                prices = prices or await load_prices()
+                req["prices"] = prices
+                req["log"] = await select_log_text(bldb, id)
+                reqs.append(req)
+                continue
+
+            if "events" in stages:
+                if not await select_events(id):
+                    req["stages"].add("events")
+            if "details" in stages:
+                if not await select_details(id):
+                    req["stages"].add("details")
+            if "search" in stages:
+                if not await select_search(id):
+                    req["stages"].add("search")
+            if "monsters" in stages:
+                if not await select_monsters(id):
+                    req["stages"].add("monsters")
+
+            if req["stages"]:
+                reqs.append(req)
             else:
+                continue
+
+            if "monsters" in req["stages"]:
+                if req["details"]:
+                    pass
+                elif await select_details(id):
+                    req["details"] = await select_details(id)
+                elif not req["events"] and await select_events(id):
+                    req["events"] = await select_events(id)
+                    req["stages"].add("details")
+                else:
+                    req["log"] = req["log"] or await select_log_text(bldb, id)
+                    req["stages"].add("details")
+                    req["stages"].add("events")
+
+            if "search" in req["stages"]:
+                if req["details"]:
+                    pass
+                elif await select_details(id):
+                    req["details"] = await select_details(id)
+                elif not req["events"] and await select_events(id):
+                    req["events"] = await select_events(id)
+                    req["stages"].add("details")
+                else:
+                    req["log"] = req["log"] or await select_log_text(bldb, id)
+                    req["stages"].add("details")
+                    req["stages"].add("events")
+
+                prices = prices or await load_prices()
+                req["prices"] = prices
+
+            if "details" in req["stages"]:
+                if req["events"]:
+                    pass
+                elif await select_events(id):
+                    req["events"] = await select_events(id)
+                else:
+                    req["log"] = req["log"] or await select_log_text(bldb, id)
+                    req["stages"].add("events")
+
+            if "events" in req["stages"]:
                 req["log"] = req["log"] or await select_log_text(bldb, id)
-                req["stages"].add("details")
-                req["stages"].add("events")
 
-            prices = prices or await load_prices()
-            req["prices"] = prices
+            print("req", {k: type(v) for k, v in req.items()})
 
-        if "details" in req["stages"]:
-            if req["events"]:
-                pass
-            elif await select_events(id):
-                req["events"] = await select_events(id)
-            else:
-                req["log"] = req["log"] or await select_log_text(bldb, id)
-                req["stages"].add("details")
-                req["stages"].add("events")
+        if reqs:
+            SERVER_LOGGER.info(f"Summarizing {len(reqs)} battle logs")
+            parsed = await pool.parse(reqs)
 
-        if "events" in req["stages"]:
-            req["log"] = req["log"] or await select_log_text(bldb, id)
-
-    if reqs:
-        parsed = await pool.parse(reqs)
-
-        for req, res in zip(reqs, parsed):
-            id = req["id"]
-            if res["events"]:
-                await bldb.execute(
-                    """
-                    INSERT OR REPLACE INTO events (
-                        id, data
-                    ) VALUES (
-                        ?, ?
+            for req, res in zip(reqs, parsed):
+                id = req["id"]
+                if res["events"]:
+                    await bldb.execute(
+                        """
+                        INSERT OR REPLACE INTO events (
+                            id, data
+                        ) VALUES (
+                            ?, ?
+                        )
+                        """,
+                        [id, orjson.dumps(res["events"])],
                     )
-                    """,
-                    [id, orjson.dumps(res["events"])],
-                )
-                events_cache[id] = res["events"]
+                    events_cache[id] = res["events"]
 
-                await bldb.execute(
-                    """
-                    UPDATE logs
-                    SET version = :version
-                    WHERE id = :id
-                    """,
-                    dict(
-                        version=BlDb.PARSER_VERSION,
-                        id=id,
-                    ),
-                )
-            if res["details"]:
-                await bldb.execute(
-                    """
-                    INSERT OR REPLACE INTO details_summary (
-                        id, data
-                    ) VALUES (
-                        ?, ?
+                    await bldb.execute(
+                        """
+                        UPDATE logs
+                        SET version = :version
+                        WHERE id = :id
+                        """,
+                        dict(
+                            version=BlDb.PARSER_VERSION,
+                            id=id,
+                        ),
                     )
-                    """,
-                    [id, orjson.dumps(res["details"])],
-                )
-                details_cache[id] = res["details"]
-            if res["search"]:
-                await bldb.execute(
-                    """
-                    INSERT OR REPLACE INTO search_summary (
-                        id, data
-                    ) VALUES (
-                        ?, ?
+                if res["details"]:
+                    await bldb.execute(
+                        """
+                        INSERT OR REPLACE INTO details_summary (
+                            id, data
+                        ) VALUES (
+                            ?, ?
+                        )
+                        """,
+                        [id, orjson.dumps(res["details"])],
                     )
-                    """,
-                    [id, orjson.dumps(res["search"])],
-                )
-                search_cache[id] = res["search"]
+                    details_cache[id] = res["details"]
+                if res["search"]:
+                    await bldb.execute(
+                        """
+                        INSERT OR REPLACE INTO search_summary (
+                            id, data
+                        ) VALUES (
+                            ?, ?
+                        )
+                        """,
+                        [id, orjson.dumps(res["search"])],
+                    )
+                    search_cache[id] = res["search"]
+                if res["monsters"]:
+                    await bldb.execute(
+                        """
+                        INSERT OR REPLACE INTO monsters_summary (
+                            id, data
+                        ) VALUES (
+                            ?, ?
+                        )
+                        """,
+                        [id, orjson.dumps(res["monsters"])],
+                    )
+                    monsters_cache[id] = res["monsters"]
 
-            await bldb.commit()
+                await bldb.commit()
 
-    if reqs:
-        SERVER_LOGGER.info(f"Summarized {len(reqs)} battle logs")
-
-    return [
-        dict(
-            events=events_cache.get(id),
-            details=details_cache.get(id),
-            search=search_cache.get(id),
-        )
-        for id in ids
-    ]
+        return [
+            dict(
+                events=events_cache.get(id),
+                details=details_cache.get(id),
+                search=search_cache.get(id),
+                monsters=monsters_cache.get(id),
+            )
+            for id in ids
+        ]
 
 
 async def load_prices():
@@ -355,3 +402,4 @@ class _ParseRequest(TypedDict):
     log: str | None
     events: list[dict] | None
     details: dict | None
+    monsters: dict | None

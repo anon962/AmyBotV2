@@ -1,3 +1,5 @@
+import json
+import orjson
 from typing import Any
 from config.log import DB_LOG
 import asyncio
@@ -293,6 +295,29 @@ class _SqliteDbHelpers:
         else:
             return None
 
+    # pyrefly: ignore [invalid-annotation]
+    async def select_col_json(
+        self: Db,
+        col: str,
+        query: str,
+        with_orjson=False,
+        **values,
+    ) -> Any | None:
+        r = await (
+            await self.execute(
+                query,
+                values,
+            )
+        ).fetchone()
+
+        if r:
+            if with_orjson:
+                return orjson.loads(r[col])
+            else:
+                return json.loads(r[col])
+        else:
+            return None
+
 
 class SqliteDb(aiosqlite.Connection, _SqliteDbHelpers):
     db_path: ClassVar[str]
@@ -337,3 +362,122 @@ class SqliteDb(aiosqlite.Connection, _SqliteDbHelpers):
 class SqliteDbConnect(TypedDict, total=False):
     isolation_level: str | None
     timeout: float
+
+
+class MetaHelpers:
+    meta_table: ClassVar[str] = "meta"
+
+    def __init_subclass__(
+        cls,
+        meta_table: str = "meta",
+        **kwargs,
+    ) -> None:
+        super().__init_subclass__(**kwargs)
+        cls.meta_table = meta_table
+
+    @classmethod
+    async def create_meta_table(cls, db: SqliteDb):
+        await db.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS {cls.meta_table} (
+                key     TEXT    PRIMARY KEY,
+                value   BLOB
+            )
+            """
+        )
+
+    # pyrefly: ignore [invalid-annotation]
+    async def has_metadata(
+        self: SqliteDb,
+        key: str,
+    ) -> str | None:
+        r = await (
+            await self.execute(
+                f"""
+                SELECT 1 FROM {self.meta_table}
+                WHERE key = ?
+                """,
+                [key],
+            )
+        ).fetchone()
+
+        return bool(r)
+
+    # pyrefly: ignore [invalid-annotation]
+    async def select_metadata(
+        self: SqliteDb,
+        key: str,
+        default: Any | None = None,
+    ) -> str | None:
+        v = await self.select_col(
+            "value",
+            f"""
+            SELECT value FROM {self.meta_table}
+            WHERE key = :key
+            """,
+            key=key,
+        )
+
+        if v is not None:
+            return v
+        elif default:
+            return default
+        else:
+            return None
+
+    # pyrefly: ignore [invalid-annotation]
+    async def select_metadata_json(
+        self: SqliteDb,
+        key: str,
+        default: dict | None = None,
+        with_orjson=False,
+    ) -> str | None:
+        v = await self.select_col_json(
+            "value",
+            f"""
+            SELECT value FROM {self.meta_table}
+            WHERE key = :key
+            """,
+            key=key,
+            with_orjson=with_orjson,
+        )
+
+        if v is not None:
+            return v
+        elif default:
+            return default
+        else:
+            return None
+
+    # pyrefly: ignore [invalid-annotation]
+    async def insert_metadata(
+        self: SqliteDb,
+        key: str,
+        value: Any,
+        with_orjson=False,
+    ):
+        await self.execute(
+            f"""
+            INSERT OR REPLACE INTO {self.meta_table} (
+                key, value
+            ) VALUES (
+                :key, :value
+            )
+            """,
+            dict(
+                key=key,
+                value=value if not with_orjson else orjson.dumps(value),
+            ),
+        )
+
+    # pyrefly: ignore [invalid-annotation]
+    async def delete_metadata(self: SqliteDb, key: str):
+        await self.execute(
+            f"""
+            DELETE FROM {self.meta_table} 
+            WHERE key = :key
+            """,
+            dict(
+                key=key,
+            ),
+        )

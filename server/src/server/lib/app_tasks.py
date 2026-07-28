@@ -1,3 +1,8 @@
+import datetime
+from datetime import timedelta
+from myutils import utcnow
+from typing import Literal
+import json
 import orjson
 from itertools import batched
 import asyncio
@@ -207,6 +212,9 @@ def create_price_update_task():
     return poll()
 
 
+is_migration_done = asyncio.Event()
+
+
 def create_log_parser_task(state):
     async def run():
         while not hasattr(state, "log_parser_pool"):
@@ -226,14 +234,17 @@ def create_log_parser_task(state):
             )
         ).fetchall()
         if len(logs_query) == 0:
+            is_migration_done.set()
             return
+
+        await bldb.delete_metadata("global_monsters_summary")
 
         DB_LOG.info(
             f"Migrating {len(logs_query):,} battle logs from v{logs_query[0]['version']} to v{BlDb.PARSER_VERSION}"
         )
 
         ids = [r["id"] for r in logs_query]
-        for batch in batched(ids, 256):
+        for batch in batched(ids, 128):
             await parse_logs_cached(
                 bldb,
                 pool,
@@ -243,5 +254,196 @@ def create_log_parser_task(state):
             )
 
         DB_LOG.info(f"Migration done")
+        is_migration_done.set()
 
     return run()
+
+
+def create_global_monsters_task():
+    async def poll():
+        while True:
+            await is_migration_done.wait()
+
+            bldb = await BlDb.connect()
+
+            has_raw = await bldb.has_metadata("global_monsters_summary")
+            if has_raw:
+                missing = await bldb.select_all(
+                    """
+                    SELECT g.id
+                    FROM global_summary_progress g
+                    INNER JOIN monsters_summary m
+                        ON m.id = g.id
+                    INNER JOIN logs l
+                        ON l.id = g.id
+                    WHERE g.monsters_done = 0
+                    ORDER BY l.submitted_at ASC
+                    """
+                )
+            else:
+                missing = await bldb.select_all(
+                    """
+                    SELECT m.id
+                    FROM monsters_summary m
+                    INNER JOIN logs l
+                        ON l.id = m.id
+                    ORDER BY COALESCE(l.generated_at, l.published_at, l.submitted_at) ASC
+                    """
+                )
+                await bldb.execute(
+                    """
+                    UPDATE global_summary_progress
+                    SET monsters_done = 0;
+                    """
+                )
+                await bldb.commit()
+
+            if not missing:
+                await asyncio.sleep(60)
+                continue
+
+            if has_raw:
+                data = await bldb.select_metadata_json(
+                    "global_monsters_summary",
+                    with_orjson=True,
+                )
+            else:
+                data = [
+                    _init(None),
+                    _init(365),
+                    _init(90),
+                    _init(7),
+                    _init(1),
+                ]
+
+            DB_LOG.debug(f"Updating global monsters summary with {len(missing)} logs")
+            for r in missing:
+                summary_query = await _select_summary(bldb, r["id"])
+
+                for d in data:
+                    _merge(d, summary_query["data"], "add")
+
+                    if d["days"] is not None:
+                        expiry = summary_query["created_at"] + timedelta(days=d["days"])
+                        d["expiry"].append([r["id"], expiry.isoformat()])
+
+            for d in data:
+                now = utcnow().isoformat()
+
+                cutIdx = 0
+                to_sub = []
+                for idx in range(len(d["expiry"])):
+                    id, expiry = d["expiry"][idx]
+                    if expiry < now:
+                        cutIdx = idx + 1
+                        to_sub.append(id)
+                    else:
+                        break
+
+                d["expiry"] = d["expiry"][:cutIdx]
+
+                for id in to_sub:
+                    summary_query = await _select_summary(bldb, id)
+                    _merge(d, summary_query["data"], "sub")
+
+            await bldb.insert_metadata(
+                "global_monsters_summary",
+                data,
+                with_orjson=True,
+            )
+            await bldb.commit()
+            DB_LOG.debug(f"Done updating global monsters summary")
+
+            await asyncio.sleep(60)
+            continue
+
+    async def _select_summary(bldb: BlDb, id: str):
+        r = await bldb.select_one(
+            """
+            SELECT
+                m.data,
+                COALESCE(l.generated_at, l.published_at, l.submitted_at) created_at
+            FROM monsters_summary m
+            INNER JOIN logs l
+                ON l.id = m.id
+            WHERE m.id = :id
+            """,
+            id=id,
+        )
+        return dict(
+            data=orjson.loads(r["data"]),
+            created_at=datetime.datetime.fromisoformat(r["created_at"]),
+        )
+
+    def _init(days: int | None):
+        soa_template = lambda: dict(count=[], total=[])
+        return dict(
+            days=days,
+            round_count=0,
+            mid_to_idx=dict(),
+            expiry=[],
+            monsters=dict(
+                mid=[],
+                name=[],
+                hp=[],
+                level=[],
+                appearances=[],
+                damage=dict(
+                    taken=dict(
+                        attack=soa_template(),
+                        skill=soa_template(),
+                        spell=soa_template(),
+                        other=soa_template(),
+                    ),
+                    given=dict(
+                        attack=soa_template(),
+                        skill=soa_template(),
+                        spell=soa_template(),
+                        other=soa_template(),
+                    ),
+                ),
+            ),
+        )
+
+    def _merge(acc: dict, s: dict, mode: Literal["add", "sub"]):
+        m = acc["monsters"]
+
+        sgn = 1 if mode == "add" else -1
+        acc["round_count"] += sgn * s["roundCount"]
+
+        for sIdx in range(len(s["mid"])):
+            # Allocate array entry
+            k = str(s["mid"][sIdx])
+            if k in acc["mid_to_idx"]:
+                idx = acc["mid_to_idx"].get(k)
+            else:
+                idx = len(acc["mid_to_idx"])
+                acc["mid_to_idx"][k] = idx
+                m["mid"].append(s["mid"][sIdx])
+                m["name"].append(s["name"][sIdx])
+                m["hp"].append(s["hp"][sIdx])
+                m["level"].append(s["level"][sIdx])
+                m["appearances"].append(0)
+
+                for k1 in m["damage"]:
+                    for k2 in m["damage"][k1]:
+                        for k3 in m["damage"][k1][k2]:
+                            m["damage"][k1][k2][k3].append(0)
+
+            # Update metadata (only if newer === "add" mode)
+            if mode == "add":
+                m["mid"][idx] = s["mid"][sIdx]
+                m["name"][idx] = s["name"][sIdx]
+                m["hp"][idx] = s["hp"][sIdx]
+                m["level"][idx] = s["level"][sIdx]
+
+            # Increment / decrement stats
+            m["appearances"][idx] += sgn * s["appearances"][sIdx]
+            for k1 in m["damage"]:
+                for k2 in m["damage"][k1]:
+                    for k3 in m["damage"][k1][k2]:
+                        m["damage"][k1][k2][k3][idx] += (
+                            sgn * s["damage"][k1][k2][k3][sIdx]
+                        )
+
+    return poll()

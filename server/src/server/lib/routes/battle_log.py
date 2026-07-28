@@ -171,6 +171,7 @@ async def _select_log(
     events=False,
     details=False,
     search=False,
+    monsters=False,
     raw=False,
 ):
     db = await BlDb.connect()
@@ -244,6 +245,7 @@ async def _select_log(
             "events" if events else None,
             "details" if details else None,
             "search" if search else None,
+            "monsters" if monsters else None,
         ]
         if x
     )
@@ -338,7 +340,7 @@ async def create_log(
     return r
 
 
-@log_router.get("/logs/hvlog.js")
+@log_router.get("/battle_logs/hvlog.js")
 def view_log_js(request: Request):
     return serve_file_with_etag(
         request=request,
@@ -349,7 +351,7 @@ def view_log_js(request: Request):
     )
 
 
-@log_router.get("/logs/hvlog.css")
+@log_router.get("/battle_logs/hvlog.css")
 def view_log_css(request: Request):
     return serve_file_with_etag(
         request=request,
@@ -359,11 +361,11 @@ def view_log_css(request: Request):
     )
 
 
-@log_router.get("/logs/prices.js")
+@log_router.get("/battle_logs/prices.json")
 async def get_prices(request: Request):
-    prices_str = json.dumps(await load_prices())
+    prices = json.dumps(await load_prices()).encode()
     etag = format_etag(
-        hashlib.md5(prices_str.encode()).hexdigest(),
+        hashlib.md5(prices).hexdigest(),
         False,
     )
 
@@ -374,9 +376,32 @@ async def get_prices(request: Request):
         )
 
     return responses.Response(
-        f"var HV_LOG_PRICES = {prices_str}",
+        prices,
         headers={
-            "Content-Type": "text/javascript",
+            "Content-Type": "application/json",
+            "ETag": etag,
+        },
+    )
+
+
+@log_router.get("/battle_logs/monsters_summary.json")
+async def get_monsters_summary(request: Request):
+    prices = json.dumps(await load_prices()).encode()
+    etag = format_etag(
+        hashlib.md5(prices).hexdigest(),
+        False,
+    )
+
+    if etag == request.headers.get("If-None-Match"):
+        return responses.Response(
+            status_code=304,
+            headers=dict(ETag=etag),
+        )
+
+    return responses.Response(
+        f"var HV_LOG_PRICES = {prices}",
+        headers={
+            "Content-Type": "application/json",
             "ETag": etag,
         },
     )
@@ -708,6 +733,7 @@ async def read_log(
     events: bool = False,
     details: bool = False,
     search: bool = False,
+    monsters: bool = False,
     raw: bool = False,
 ):
     return await _select_log(
@@ -719,6 +745,7 @@ async def read_log(
         events=events,
         details=details,
         search=search,
+        monsters=monsters,
         raw=raw,
     )
 

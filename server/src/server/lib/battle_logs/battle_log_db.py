@@ -1,3 +1,4 @@
+from server.lib.sqlite_db import MetaHelpers
 from config.paths import DATA_DIR
 from server.lib.sqlite_db import SqliteDb
 
@@ -6,7 +7,7 @@ class _BlDbHelpers:
     pass
 
 
-class BlDb(SqliteDb, _BlDbHelpers):
+class BlDb(SqliteDb, _BlDbHelpers, MetaHelpers):
     db_path = DATA_DIR / "bl.sqlite"
 
     PARSER_VERSION = 1
@@ -14,6 +15,7 @@ class BlDb(SqliteDb, _BlDbHelpers):
     @classmethod
     async def ainit(cls, db: SqliteDb):
         await super().ainit(db)
+        await super().create_meta_table(db)
 
         await db.execute(
             """
@@ -60,6 +62,17 @@ class BlDb(SqliteDb, _BlDbHelpers):
         await db.execute(
             """
             CREATE TABLE IF NOT EXISTS search_summary (
+                id          TEXT        NOT NULL,
+                data        BLOB        NOT NULL,
+
+                PRIMARY KEY (id),
+                FOREIGN KEY (id) REFERENCES logs (id)
+            ) STRICT;
+            """
+        )
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS monsters_summary (
                 id          TEXT        NOT NULL,
                 data        BLOB        NOT NULL,
 
@@ -129,11 +142,23 @@ class BlDb(SqliteDb, _BlDbHelpers):
 
         await db.execute(
             """
+            CREATE TABLE IF NOT EXISTS global_summary_progress (
+                id              TEXT        NOT NULL,
+                monsters_done   INTEGER     NOT NULL,
+
+                PRIMARY KEY (id),
+                FOREIGN KEY (id) REFERENCES logs (id)
+            ) STRICT;
+            """
+        )
+
+        await db.execute(
+            """
             CREATE TABLE IF NOT EXISTS prices (
                 id          INTEGER     PRIMARY KEY,
                 created_at  TEXT        NOT NULL,
                 data        BLOB        NOT NULL
-            )
+            ) STRICT;
             """
         )
         await db.execute(
