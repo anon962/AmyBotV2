@@ -384,11 +384,14 @@ async def get_prices(request: Request):
     )
 
 
-@log_router.get("/battle_logs/monsters_summary.json")
-async def get_monsters_summary(request: Request):
-    prices = json.dumps(await load_prices()).encode()
+@log_router.get("/battle_logs/monsters.json")
+async def get_monsters(request: Request):
+    bldb = await BlDb.connect()
+    monsters = await bldb.select_metadata(
+        "global_monsters_summary",
+    )
     etag = format_etag(
-        hashlib.md5(prices).hexdigest(),
+        hashlib.md5(monsters).hexdigest(),
         False,
     )
 
@@ -399,7 +402,7 @@ async def get_monsters_summary(request: Request):
         )
 
     return responses.Response(
-        f"var HV_LOG_PRICES = {prices}",
+        monsters,
         headers={
             "Content-Type": "application/json",
             "ETag": etag,
