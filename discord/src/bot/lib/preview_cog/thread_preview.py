@@ -203,7 +203,7 @@ async def fetch_thread(
         resp = await session.get(url)
         LOGGER.info(f"{resp.status} for {url}")
 
-        html = await resp.text()
+        html = await resp.text(errors="ignore")
 
     if resp.status == 403:
         LOGGER.info(f"Fetching (via browser) {url}")
