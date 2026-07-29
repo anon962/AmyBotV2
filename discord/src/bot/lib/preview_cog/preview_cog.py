@@ -390,32 +390,41 @@ class PreviewCog(commands.Cog):
             async with msg.channel.typing():
                 previews = []
                 for id in ids:
-                    buf = _get_thumbnail_file(await format_battle_log_preview(id))
+                    im, info = await format_battle_log_preview(id)
+                    buf = _get_thumbnail_file(im)
                     buf.seek(0)
                     file = File(buf, uuid.uuid4().hex[:5] + ".png")
                     previews.append(file)
 
-                # embed = Embed()
-                # embed.set_thumbnail(url=f"attachment://{previews[0].filename}")
-                # resp = await msg.channel.send(embed=embed, files=[previews[0]])
-                resp = await msg.channel.send(files=previews)
+                    embed = Embed(
+                        title=f"{info['bt']} - {info['name']}",
+                        url=f"https://hvdata.gisadan.dev/logs/{id}",
+                        description=f"""
+Style: {info['style']}
+Turns: {info['turns']}
+ Date: {info['date']}
+""".strip(),
+                    )
+                    embed.set_thumbnail(url=f"attachment://{previews[0].filename}")
+                    resp = await msg.channel.send(embed=embed, files=[previews[0]])
+                    # resp = await msg.channel.send(files=previews)
 
-                self.bot.watcher_cog.register(
-                    await EditWatcher(
-                        msg.id,
-                        [resp.id],
-                        msg.channel.id,
-                        self.bot,
-                    ).__ainit__()
-                )
-                self.bot.watcher_cog.register(
-                    await DeleteWatcher(
-                        msg.id,
-                        [resp.id],
-                        msg.channel.id,
-                        self.bot,
-                    ).__ainit__()
-                )
+                    self.bot.watcher_cog.register(
+                        await EditWatcher(
+                            msg.id,
+                            [resp.id],
+                            msg.channel.id,
+                            self.bot,
+                        ).__ainit__()
+                    )
+                    self.bot.watcher_cog.register(
+                        await DeleteWatcher(
+                            msg.id,
+                            [resp.id],
+                            msg.channel.id,
+                            self.bot,
+                        ).__ainit__()
+                    )
         except Exception:
             traceback.print_exc()
             await msg.add_reaction("❌")

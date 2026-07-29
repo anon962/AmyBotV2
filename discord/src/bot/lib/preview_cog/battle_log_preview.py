@@ -15,9 +15,11 @@ async def format_battle_log_preview(id: str):
     search = d["parsed"]["search"]
     details = d["parsed"]["details"]
 
+    bt = _humanize_battle_type(search["meta"])
+    name = d["name"]
     template = (DATA_DIR / "log_preview_template.html").read_text()
-    template = template.replace("%TYPE%", _humanize_battle_type(search["meta"]))
-    template = template.replace("%PLAYER%", d["name"])
+    template = template.replace("%TYPE%", bt)
+    template = template.replace("%PLAYER%", name)
     template = template.replace(
         "%DATE%", datetime.fromisoformat(d["created_at"]).strftime("%Y-%m-%d")
     )
@@ -85,7 +87,14 @@ async def format_battle_log_preview(id: str):
     )
     preview_file.unlink()
 
-    return im
+    return im, dict(
+        bt=bt,
+        name=name,
+        turns=format(search["meta"]["turnCount"], ","),
+        profit=format(round(search["finances"]["profit"]), ",") + "c",
+        style=style,
+        date=datetime.fromisoformat(d["created_at"]).strftime("%Y-%m-%d"),
+    )
 
 
 def _humanize_battle_type(meta: dict):

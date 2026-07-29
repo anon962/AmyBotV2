@@ -28,7 +28,7 @@ log_router = APIRouter()
 WEB_LOG_TEMPLATE_DIR = paths.ROOT_DIR / "HvLogV3" / "src" / "templates"
 
 
-@log_router.get("/battle_logs")
+@log_router.get("/api/battle_logs")
 async def list_logs(
     id_user: str | None = None,
     key_user: str | None = None,
@@ -267,8 +267,29 @@ async def _select_log(
     return r
 
 
-@log_router.post("/battle_logs")
+@log_router.post("/api/battle_logs")
 async def create_log(
+    log: str = Body(...),
+    id_user: str | None = Body(None),
+    key_user: str | None = Body(None),
+    generated_at: str | None = Body(None),
+    publish_at_dawn: bool = Body(False),
+    password: str | None = Body(None),
+    hide_user: bool = Body(False),
+):
+    return await create_log_legacy(
+        log=log,
+        id_user=id_user,
+        key_user=key_user,
+        generated_at=generated_at,
+        publish_at_dawn=publish_at_dawn,
+        password=password,
+        hide_user=hide_user,
+    )
+
+
+@log_router.post("/battle_logs")
+async def create_log_legacy(
     log: str = Body(...),
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
@@ -340,7 +361,7 @@ async def create_log(
     return r
 
 
-@log_router.get("/battle_logs/hvlog.js")
+@log_router.get("/api/battle_logs/hvlog.js")
 def view_log_js(request: Request):
     return serve_file_with_etag(
         request=request,
@@ -351,7 +372,7 @@ def view_log_js(request: Request):
     )
 
 
-@log_router.get("/battle_logs/hvlog.css")
+@log_router.get("/api/battle_logs/hvlog.css")
 def view_log_css(request: Request):
     return serve_file_with_etag(
         request=request,
@@ -361,7 +382,7 @@ def view_log_css(request: Request):
     )
 
 
-@log_router.get("/battle_logs/prices.json")
+@log_router.get("/api/battle_logs/prices.json")
 async def get_prices(request: Request):
     prices = json.dumps(await load_prices()).encode()
     etag = format_etag(
@@ -384,7 +405,7 @@ async def get_prices(request: Request):
     )
 
 
-@log_router.get("/battle_logs/monsters.json")
+@log_router.get("/api/battle_logs/monsters.json")
 async def get_monsters(request: Request):
     bldb = await BlDb.connect()
     monsters = await bldb.select_metadata(
@@ -444,8 +465,17 @@ async def _is_dupe_name(db, name: str):
     )
 
 
-@log_router.post("/users")
+@log_router.post("/api/users")
 async def create_user(
+    name: str | None = Body(None),
+):
+    return await create_user_legacy(
+        name=name,
+    )
+
+
+@log_router.post("/users")
+async def create_user_legacy(
     name: str | None = Body(None),
 ):
     db = await BlDb.connect()
@@ -493,8 +523,21 @@ async def create_user(
     return r
 
 
-@log_router.patch("/users")
+@log_router.patch("/api/users")
 async def patch_user(
+    id: str = Body(...),
+    key: str = Body(...),
+    name: str | None = Body(None),
+):
+    return await patch_user_legacy(
+        id=id,
+        key=key,
+        name=name,
+    )
+
+
+@log_router.patch("/users")
+async def patch_user_legacy(
     id: str = Body(...),
     key: str = Body(...),
     name: str | None = Body(None),
@@ -516,8 +559,21 @@ async def patch_user(
     await db.commit()
 
 
-@log_router.delete("/users")
+@log_router.delete("/api/users")
 async def delete_user(
+    id: str = Body(...),
+    key: str = Body(...),
+    force: bool = Body(False),
+):
+    return await delete_user_legacy(
+        id=id,
+        key=key,
+        force=force,
+    )
+
+
+@log_router.delete("/users")
+async def delete_user_legacy(
     id: str = Body(...),
     key: str = Body(...),
     force: bool = Body(False),
@@ -549,7 +605,7 @@ async def delete_user(
     await db.commit()
 
 
-@log_router.post("/search_logs")
+@log_router.post("/api/search_logs")
 async def search_logs(
     request: Request,
     pageIdx: int = Body(...),
@@ -726,7 +782,7 @@ async def search_logs(
     )
 
 
-@log_router.get("/battle_logs/{id:str}")
+@log_router.get("/api/battle_logs/{id:str}")
 async def read_log(
     request: Request,
     id: str,
@@ -753,22 +809,19 @@ async def read_log(
     )
 
 
-@log_router.get("/logs/")
-def view_all_logs(
-    request: Request,
-):
-    return serve_hvlog_template(request)
+def __serve_hvlog_template(request: Request):
+    return _serve_hvlog_template(request)
 
 
-@log_router.get("/logs/{id:str}")
-def get_log_details_page(
-    request: Request,
-    id: str,
-):
-    return serve_hvlog_template(request)
+for path in ("/logs/", "/logs/{id:str}"):
+    log_router.add_api_route(
+        path,
+        __serve_hvlog_template,
+        methods=["GET"],
+    )
 
 
-def serve_hvlog_template(request: Request):
+def _serve_hvlog_template(request: Request):
     html_etag, is_weak, _ = get_etag_for_file(WEB_LOG_TEMPLATE_DIR / "server.html")
     js_etag, is_weak, _ = get_etag_for_file(
         paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"

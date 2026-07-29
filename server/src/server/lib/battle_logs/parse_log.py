@@ -280,8 +280,6 @@ async def parse_logs_cached(
             if "events" in req["stages"]:
                 req["log"] = req["log"] or await select_log_text(bldb, id)
 
-            print("req", {k: type(v) for k, v in req.items()})
-
         if reqs:
             SERVER_LOGGER.info(f"Summarizing {len(reqs)} battle logs")
             parsed = await pool.parse(reqs)
