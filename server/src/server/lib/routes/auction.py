@@ -475,6 +475,8 @@ async def get_equip(
                     [eid, key, int(is_isekai), now.isoformat(), json.dumps(data)],
                 )
 
+        data["eid"] = eid
+        data["key"] = key
         return data
 
 

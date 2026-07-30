@@ -1,0 +1,334 @@
+<svg
+    fill="none"
+    viewBox="0 0 350 150"
+    width="350"
+    height="150"
+    xmlns="http://www.w3.org/2000/svg"
+>
+    <!-- 
+https://github.com/SukkaW/pure-svg-countdown/
+
+===
+
+MIT License
+
+Copyright (c) 2021 Sukka
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+
+    <image
+        class="%TIMER_HIDDEN%"
+        href="%I1_D%"
+        x="0"
+        y="0"
+        width="%I1_W%"
+        height="%I1_H%"
+        preserveAspectRatio="xMidYMid slice"
+    />
+    <image
+        class="overlay-image %FINISH_SHOWN%"
+        href="%I3_D%"
+        x="0"
+        y="0"
+        width="%I3_W%"
+        height="%I3_H%"
+        preserveAspectRatio="xMidYMid slice"
+    />
+
+    <foreignObject width="100%" height="100%">
+        <style>
+            :root {
+                --M_PRIMARY: %M_PRIMARY%;
+                --M_BACKGROUND: %M_BACKGROUND%;
+                --M_PRIMARY_END: %M_PRIMARY_END%;
+                --M_BACKGROUND_END: %M_BACKGROUND_END%;
+            }
+            .main.shown {
+                --M_PRIMARY: var(--M_PRIMARY_END);
+                --M_BACKGROUND: var(--M_BACKGROUND_END);
+            }
+            @font-face {
+                font-family: "mine";
+                src: url("data:font/otf;base64,%F1%") format("opentype");
+            }
+            @font-face {
+                font-family: "mine2";
+                src: url("data:font/otf;base64,%F2%") format("truetype");
+            }
+
+            .main {
+                height: 142px;
+            }
+            .contain {
+                position: absolute;
+                width: 100%;
+                height: 100%;
+            }
+            .timer,
+            .finish {
+                font-size: 1.75em;
+                position: absolute;
+                top: 54px;
+                margin-left: 60px;
+                padding-left: 60px;
+                height: 62px;
+                width: calc(100% - 120px);
+
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                gap: 0.3em;
+                background: color-mix(
+                    in oklab,
+                    var(--M_BACKGROUND),
+                    transparent 60%
+                );
+                border: 0.1em solid var(--M_BACKGROUND);
+                text-shadow:
+                    color-mix(in oklab, var(--M_BACKGROUND), transparent 30%)
+                        1.5px 0px 0px,
+                    color-mix(in oklab, var(--M_BACKGROUND), transparent 30%)
+                        1.275px 0.675px 0px,
+                    color-mix(in oklab, var(--M_BACKGROUND), transparent 30%)
+                        0.75px 1.2px 0px,
+                    color-mix(in oklab, var(--M_BACKGROUND), transparent 30%)
+                        0.075px 1.425px 0px,
+                    color-mix(
+                            in oklab,
+                            var(--M_BACKGROUND),
+                            transparent 30%
+                        ) -0.6px
+                        1.35px 0px,
+                    color-mix(
+                            in oklab,
+                            var(--M_BACKGROUND),
+                            transparent 30%
+                        ) -1.2px
+                        0.825px 0px,
+                    color-mix(
+                            in oklab,
+                            var(--M_BACKGROUND),
+                            transparent 30%
+                        ) -1.425px
+                        0.15px 0px,
+                    color-mix(
+                            in oklab,
+                            var(--M_BACKGROUND),
+                            transparent 30%
+                        ) -1.35px -0.525px
+                        0px,
+                    color-mix(
+                            in oklab,
+                            var(--M_BACKGROUND),
+                            transparent 30%
+                        ) -0.975px -1.125px
+                        0px,
+                    color-mix(
+                            in oklab,
+                            var(--M_BACKGROUND),
+                            transparent 30%
+                        ) -0.3px -1.425px
+                        0px,
+                    color-mix(in oklab, var(--M_BACKGROUND), transparent 30%)
+                        0.375px -1.425px 0px,
+                    color-mix(in oklab, var(--M_BACKGROUND), transparent 30%)
+                        1.05px -1.05px 0px,
+                    color-mix(in oklab, var(--M_BACKGROUND), transparent 30%)
+                        1.425px -0.375px 0px;
+            }
+            .title {
+                font-family: "mine", system-ui;
+            }
+            .finish {
+                font-family: "mine", system-ui;
+                font-weight: 500;
+                font-size: 2.25em;
+            }
+            .finish > * {
+                padding-top: 0.125em;
+            }
+            .timer {
+                font-family: mine2, system-ui;
+                font-weight: 600;
+                font-style: normal;
+            }
+            .title > * {
+                top: 10px;
+                position: absolute;
+                margin-left: 60px;
+                padding-left: 60px;
+                height: 52px;
+                width: calc(100% - 120px);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                font-size: 1.25em;
+                font-weight: 600;
+
+                text-shadow:
+                    0.75px -0.75px 0 var(--M_BACKGROUND),
+                    -0.75px -0.75001px 0 var(--M_BACKGROUND),
+                    -0.75001px 0.74999px 0 var(--M_BACKGROUND),
+                    0.74999px 0.75px 0 var(--M_BACKGROUND);
+            }
+            .timer > span:before {
+                width: 0;
+                animation-timing-function: step-end;
+                animation-direction: normal;
+                animation-play-state: running;
+                animation-fill-mode: forwards;
+                animation-iteration-count: infinite;
+            }
+            .error {
+                <!-- color: red; -->
+            }
+            .seconds::before {
+                content: "%SECONDS_LEFT%";
+                animation-name: countdown-seconds;
+                animation-duration: 60s;
+            }
+            .minutes::before {
+                content: "%MINUTES_LEFT%";
+                animation-name: countdown-minutes;
+                animation-duration: 3600s;
+                animation-delay: %MINUTES_DELAY%s;
+            }
+            .hours::before {
+                content: "%HOURS_LEFT%";
+                animation-name: countdown-hours;
+                animation-duration: 86400s;
+                animation-delay: %HOURS_DELAY%s;
+            }
+            .days::before {
+                content: "%DAYS_LEFT%";
+                animation-name: countdown-days;
+                animation-duration: %DAYS_LEFT_2%s;
+                animation-delay: %DAYS_DELAY%s;
+            }
+            .timer {
+                opacity: 100%;
+                animation-name: timer-disappear;
+                animation-duration: 1s;
+                animation-timing-function: step-end;
+                animation-direction: normal;
+                animation-play-state: running;
+                animation-fill-mode: forwards;
+                animation-delay: %ALL_SECONDS_LEFT%s;
+            }
+            .finish {
+                opacity: 0%;
+                animation-name: finish-appear;
+                animation-duration: 1s;
+                animation-timing-function: step-end;
+                animation-direction: normal;
+                animation-play-state: running;
+                animation-fill-mode: forwards;
+                animation-delay: %ALL_SECONDS_LEFT%s;
+            }
+            %KEYFRAMES_SECONDS%
+                %KEYFRAMES_MINUTES%
+                %KEYFRAMES_HOURS%
+                %KEYFRAMES_DAYS%
+                @keyframes
+                finish-appear {
+                0% {
+                    opacity: 0%;
+                }
+                100% {
+                    opacity: 100%;
+                }
+            }
+            .main {
+                color: color-mix(in oklab, var(--M_PRIMARY), transparent 0%);
+            }
+            .hidden {
+                visibility: hidden;
+            }
+
+            .title.hidden {
+                visibility: unset;
+            }
+            .title.hidden .run {
+                visibility: hidden;
+            }
+            .title.hidden .stop {
+                visibility: visible;
+            }
+            .title:not(.hidden) .run {
+                visibility: visible;
+            }
+            .title:not(.hidden) .stop {
+                visibility: hidden;
+            }
+
+            .overlay-image {
+                visibility: hidden;
+            }
+            .overlay-image.shown {
+                visibility: visible;
+            }
+        </style>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <div class="main %FINISH_SHOWN%">
+                <div class="contain">
+                    <div class="title %TIMER_HIDDEN%">
+                        <div class="run">
+                            <span>%TITLE%</span>
+                        </div>
+                        <div class="stop">
+                            <span>Auction Over!</span>
+                        </div>
+                    </div>
+
+                    <div class="timer %TIMER_HIDDEN%">
+                        <!-- <span class="days">d</span> -->
+                        <span class="hours">h</span>
+                        <span class="minutes">m</span>
+                        <span class="seconds">s</span>
+                    </div>
+                    <div class="finish">
+                        <span class="error">%FINISH%</span>
+                    </div>
+                </div>
+                <!-- <div class="end">%END_DATE%</div> -->
+            </div>
+        </div>
+    </foreignObject>
+
+    <image
+        href="%I2_D% %TIMER_HIDDEN%"
+        x="0"
+        y="0"
+        width="%I2_W%"
+        height="%I2_H%"
+        preserveAspectRatio="xMidYMid slice"
+    />
+    <image
+        class="overlay-image %FINISH_SHOWN%"
+        href="%I4_D%"
+        x="0"
+        y="0"
+        width="%I4_W%"
+        height="%I4_H%"
+        preserveAspectRatio="xMidYMid slice"
+    />
+</svg>

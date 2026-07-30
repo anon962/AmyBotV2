@@ -4,7 +4,10 @@ def parse_equip_name(name: str) -> dict:
     try:
         tier, rem = _find(rem, TIERS, raise_on_missing=True)
         prefix, rem = _find(rem, PREFIXES)
-        type, rem = _find(rem, TYPES, raise_on_missing=True)
+        armor_type, rem = _find(rem, ARMOR_TYPES)
+        slot_type, rem = _find(rem, SLOT_TYPES)
+        weapon_type, rem = _find(rem, WEAPON_TYPES)
+        type = armor_type + " " + slot_type if armor_type else weapon_type
         suf_art, rem = _find(rem, SUFFIX_ARTICLES)
         suffix, rem = _find(rem, SUFFIXES)
     except Exception:
@@ -16,6 +19,9 @@ def parse_equip_name(name: str) -> dict:
         tier=tier,
         prefix=prefix,
         type=type,
+        armor_type=armor_type,
+        slot_type=slot_type,
+        weapon_type=weapon_type,
         suf_art=suf_art,
         suffix=suffix,
     )
@@ -72,80 +78,49 @@ PREFIXES = [
     "Demonic",
 ]
 
-TYPES = [
+ARMOR_TYPES = [
+    "Kevlar",
+    "Shade",
+    "Leather",
+    "Power",
+    "Plate",
+    "Reactive",
+    "Cotton",
+    "Chain",
+    "Phase",
+    "Ironsilk",
+    "Gossamer",
+    "Drakehide",
+]
+
+SLOT_TYPES = [
     #
-    "Kevlar Helmet",
-    "Kevlar Breastplate",
-    "Kevlar Gauntlets",
-    "Kevlar Leggings",
-    "Kevlar Boots",
+    "Helmet",
+    "Breastplate",
+    "Gauntlets",
+    "Leggings",
+    "Boots",
     #
-    "Shade Helmet",
-    "Shade Breastplate",
-    "Shade Gauntlets",
-    "Shade Leggings",
-    "Shade Boots",
+    "Helmet",
+    "Armor",
+    "Gauntlets",
+    "Leggings",
+    "Boots",
     #
-    "Leather Helmet",
-    "Leather Breastplate",
-    "Leather Gauntlets",
-    "Leather Leggings",
-    "Leather Boots",
+    "Helmet",
+    "Cuirass",
+    "Gauntlets",
+    "Greaves",
+    "Sabatons",
     #
-    "Power Helmet",
-    "Power Armor",
-    "Power Gauntlets",
-    "Power Leggings",
-    "Power Boots",
-    #
-    "Plate Helmet",
-    "Plate Cuirass",
-    "Plate Gauntlets",
-    "Plate Greaves",
-    "Plate Sabatons",
-    #
-    "Reactive Helmet",
-    "Reactive Cuirass",
-    "Reactive Gauntlets",
-    "Reactive Greaves",
-    "Reactive Sabatons",
-    #
-    "Cotton Cap",
-    "Cotton Robe",
-    "Cotton Gloves",
-    "Cotton Pants",
-    "Cotton Shoes",
-    #
-    "Chain Helmet",
-    "Chain Cuirass",
-    "Chain Gauntlets",
-    "Chain Greaves",
-    "Chain Sabatons",
-    #
-    "Phase Cap",
-    "Phase Robe",
-    "Phase Gloves",
-    "Phase Pants",
-    "Phase Shoes",
-    #
-    "Ironsilk Cap",
-    "Ironsilk Robe",
-    "Ironsilk Gloves",
-    "Ironsilk Pants",
-    "Ironsilk Shoes",
-    #
-    "Gossamer Cap",
-    "Gossamer Robe",
-    "Gossamer Gloves",
-    "Gossamer Pants",
-    "Gossamer Shoes",
-    #
-    "Drakehide Helmet",
-    "Drakehide Breastplate",
-    "Drakehide Gauntlets",
-    "Drakehide Leggings",
-    "Drakehide Boots",
-    #
+    "Cap",
+    "Robe",
+    "Gloves",
+    "Pants",
+    "Shoes",
+]
+
+WEAPON_TYPES = [
     "Willow Staff",
     "Redwood Staff",
     "Oak Staff",
@@ -171,6 +146,8 @@ TYPES = [
     "Great Mace",
     "Mace",
 ]
+
+TYPES = [*WEAPON_TYPES, *[a + " " + s for a in ARMOR_TYPES for s in SLOT_TYPES]]
 
 SUFFIX_ARTICLES = [
     "of the",
