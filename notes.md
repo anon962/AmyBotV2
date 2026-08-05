@@ -59,3 +59,11 @@ random encounter|
 "111": "RoB - FSM",
 "112": "RoB - TTT",
 ```
+
+rclone copy ./data/bl.sqlite ./data/bak/
+rclone copy ./data/bl.sqlite-shm ./data/bak/
+rclone copy ./data/bl.sqlite-wal ./data/bak/
+rclone copy ./data/cache ./data/bak/
+rclone copy ./data/db.sqlite ./data/bak/
+rclone copy ./data/db.sqlite-shm ./data/bak/
+rclone copy ./data/db.sqlite-wal ./data/bak/

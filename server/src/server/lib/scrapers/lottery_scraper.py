@@ -68,7 +68,7 @@ class LotteryScraper:
                             SERVER_LOGGER.exception(
                                 f"Unable to fetch lottery {type} {index}"
                             )
-                            return
+                            return False
 
                         data = parse_page(page)
                         data["id"] = index
@@ -91,6 +91,7 @@ class LotteryScraper:
                                 """,
                                 data,
                             )
+                return True
             finally:
                 await session.close()
 
@@ -117,6 +118,7 @@ class LotteryScraper:
         async def fetch_page(
             id: int, type: LotteryType, session: ClientSession, allow_cached=True
         ):
+            SERVER_LOGGER.info(f"Fetching lottery {type}={id}")
             cache_id = f"{id}_{type}"
 
             if not allow_cached or cache_id not in cls.html_cache:
@@ -129,7 +131,7 @@ class LotteryScraper:
 
                 # If fetch not successful, we're probably in-battle
                 if 'id="lotteryform"' not in html:
-                    raise ValueError
+                    raise ValueError()
 
                 cls.html_cache[cache_id] = html
                 cls.HTML_CACHE_FILE.dump(cls.html_cache)
@@ -149,8 +151,10 @@ class LotteryScraper:
 
             # Extract ticket pool size
             rightpane_text = page.select_one("#rightpane").text  # type: ignore
-            tickets = re.search(r"You hold \d+ of (\d+) sold tickets.", rightpane_text)
-            result["tickets"] = int(tickets.group(1))  # type: ignore
+            tickets = re.search(
+                r"You hold \d+ of ([\d,]+) sold tickets.", rightpane_text
+            )
+            result["tickets"] = int(tickets.group(1).replace(",", ""))  # type: ignore
 
             # Extract equip name
             result["1_prize"] = page.select_one("#lottery_eqname").text  # type: ignore

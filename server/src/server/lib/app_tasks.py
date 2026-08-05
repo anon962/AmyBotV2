@@ -1,3 +1,4 @@
+from server.lib.scrapers.lottery_scraper import LotteryScraper
 import datetime
 from datetime import timedelta
 from myutils import utcnow
@@ -28,6 +29,7 @@ from server.utils.html import select_one_or_raise
 HV_FETCH_DELAY_SECONDS = 0.5
 RANGE_FETCH_DELAY_SECONDS = 86400 * 3
 AUCTION_FETCH_DELAY_SECONDS = 86400 * 3
+LOTTERY_DELAY_SECONDS = 86400 * 0.5
 NAME_UPDATE_DELAY = 86400 * 1
 PRICE_UPDATE_DELAY = 86400 * 1
 
@@ -99,6 +101,36 @@ def create_scan_auction_task():
 
             await SuperScraper.update()
             await SiriusScraper.update()
+
+    return poll()
+
+
+def create_lottery_task():
+    async def poll():
+        while True:
+            db = init_db()
+
+            last_fetch = select_metadata(db, "last_lottery_update")
+
+            if last_fetch:
+                last_fetch = datetime.datetime.fromisoformat(last_fetch)
+                next_fetch = last_fetch + datetime.timedelta(
+                    seconds=LOTTERY_DELAY_SECONDS
+                )
+                now = datetime.datetime.now()
+
+                if now < next_fetch:
+                    delay = (next_fetch - now).seconds
+                    LOGGER.info(f"Sleeping for {delay}s before lottery scan...")
+                    await asyncio.sleep(delay)
+
+            done = await LotteryScraper.update()
+            if done:
+                now = datetime.datetime.now()
+                insert_metadata(db, "last_lottery_update", now.isoformat())
+                db.commit()
+            else:
+                await asyncio.sleep(60)
 
     return poll()
 

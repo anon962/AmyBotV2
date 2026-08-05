@@ -60,7 +60,6 @@ async def download_image(
     **kwargs,
 ) -> PILImage:
     buffer, err = await _download_image(url, headers or dict(), **kwargs)
-    print(buffer, err)
     if err in [403, 429]:
         try:
             fp = await emulate_browser_download(url)

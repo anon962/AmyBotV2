@@ -1,3 +1,4 @@
+from server.lib.app_tasks import create_lottery_task
 from server.lib.app_tasks import create_global_monsters_task
 from server.lib.app_tasks import create_log_parser_task
 import uvloop
@@ -20,6 +21,7 @@ if __name__ == "__main__":
     loop.create_task(create_price_update_task())
     loop.create_task(create_log_parser_task(app.state))
     loop.create_task(create_global_monsters_task())
+    loop.create_task(create_lottery_task())
 
     server = Server(
         config=Config(

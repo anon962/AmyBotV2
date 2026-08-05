@@ -99,7 +99,8 @@ class PreviewCog(commands.Cog):
                 blame=msg.author.name,
             )
             if has_fail:
-                await msg.add_reaction("❌")
+                # await msg.add_reaction("❌")
+                pass
 
             if not equip_previews:
                 return
@@ -275,10 +276,12 @@ class PreviewCog(commands.Cog):
 
                 # Notify error
                 if has_fail:
-                    await msg.add_reaction("❌")
+                    # await msg.add_reaction("❌")
+                    pass
             except Exception:
                 SERVER_LOGGER.exception("")
-                await msg.add_reaction("❌")
+                # await msg.add_reaction("❌")
+                pass
 
     async def scan_bounty_previews(self, msg: Message):
         links = extract_bounty_links(msg.content)
@@ -341,42 +344,44 @@ class PreviewCog(commands.Cog):
 
             # Notify error
             if has_fail:
-                await msg.add_reaction("❌")
+                # await msg.add_reaction("❌")
+                pass
 
-    # async def scan_battle_log_previews(self, msg: Message):
-    #     try:
-    #         ids = re.findall(r"hvdata.gisadan.dev/logs/([^\s]+)", msg.content)
-    #         if not ids:
-    #             return
+            # async def scan_battle_log_previews(self, msg: Message):
+            #     try:
+            #         ids = re.findall(r"hvdata.gisadan.dev/logs/([^\s]+)", msg.content)
+            #         if not ids:
+            #             return
 
-    #         async with msg.channel.typing():
-    #             previews = []
-    #             for id in ids:
-    #                 previews.append(
-    #                     await format_battle_log_preview(
-    #                         "https://hvdata.gisadan.dev/battle_logs/" + id
-    #                     )
-    #                 )
+            #         async with msg.channel.typing():
+            #             previews = []
+            #             for id in ids:
+            #                 previews.append(
+            #                     await format_battle_log_preview(
+            #                         "https://hvdata.gisadan.dev/battle_logs/" + id
+            #                     )
+            #                 )
 
-    #             pages = paginate("".join(previews))
-    #             resps = []
-    #             for pg in pages:
-    #                 resp = await msg.channel.send(pg)
-    #                 resps.append(resp)
+            #             pages = paginate("".join(previews))
+            #             resps = []
+            #             for pg in pages:
+            #                 resp = await msg.channel.send(pg)
+            #                 resps.append(resp)
 
-    #             self.bot.watcher_cog.register(
-    #                 await EditWatcher(
-    #                     msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
-    #                 ).__ainit__()
-    #             )
-    #             self.bot.watcher_cog.register(
-    #                 await DeleteWatcher(
-    #                     msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
-    #                 ).__ainit__()
-    #             )
-    #     except Exception:
-    #         traceback.print_exc()
-    #         await msg.add_reaction("❌")
+            #             self.bot.watcher_cog.register(
+            #                 await EditWatcher(
+            #                     msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
+            #                 ).__ainit__()
+            #             )
+            #             self.bot.watcher_cog.register(
+            #                 await DeleteWatcher(
+            #                     msg.id, [resp.id for resp in resps], msg.channel.id, self.bot
+            #                 ).__ainit__()
+            #             )
+            #     except Exception:
+            #         traceback.print_exc()
+            await msg.add_reaction("❌")
+            pass
 
     async def scan_battle_log_previews(self, msg: Message):
         try:
@@ -427,7 +432,8 @@ Turns: {info['turns']}
                     )
         except Exception:
             traceback.print_exc()
-            await msg.add_reaction("❌")
+            # await msg.add_reaction("❌")
+            pass
 
     def __hash__(self) -> int:
         return self.__class__.__name__.__hash__()
@@ -562,7 +568,7 @@ def generate_thread_embed(
 
     discord_color = Colour.from_rgb(*color) if color else None
 
-    if not ims or force_mini:
+    if not ims or force_mini or True:
         parts, meta = format_thread_preview(
             thread,
             is_expanded=is_expanded,

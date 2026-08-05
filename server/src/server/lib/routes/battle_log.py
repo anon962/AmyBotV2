@@ -33,9 +33,11 @@ async def list_logs(
     id_user: str | None = None,
     key_user: str | None = None,
 ):
-    return await _select_all_logs(
-        id_user=id_user,
-        key_user=key_user,
+    return (
+        await _select_all_logs(
+            id_user=id_user,
+            key_user=key_user,
+        )
     )[0]
 
 
@@ -585,12 +587,12 @@ async def delete_user_legacy(
         await (
             await db.execute(
                 """
-            SELECT 1 FROM logs
-            WHERE id_user = ?
-            """,
+                SELECT 1 FROM logs
+                WHERE id_user = ?
+                """,
                 [id],
-            ).fetchone()
-        )
+            )
+        ).fetchone()
     )
     if has_logs and not force:
         return

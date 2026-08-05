@@ -66,6 +66,11 @@ app.add_middleware(GZipRequestWare)
 EXPORTED_TABLES = ['super_auctions', 'super_equips', 'super_mats', 'super_fails', 'kedama_auctions' ,'kedama_equips', 'kedama_mats', 'kedama_fails_item', 'lottery_weapon', 'lottery_armor', 'equips']  # fmt: skip
 
 
+@app.get("/ping")
+def ping():
+    return "pong"
+
+
 @app.get("/lottery/search")
 def get_lottery(
     equip: Optional[str] = None,
