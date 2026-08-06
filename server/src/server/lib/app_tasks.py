@@ -1,3 +1,7 @@
+from server.lib.battle_logs.parse_log import select_log_text
+from myutils import throttle
+from myutils import rate_limit
+import itertools
 from server.lib.scrapers.lottery_scraper import LotteryScraper
 import datetime
 from datetime import timedelta
@@ -34,8 +38,10 @@ NAME_UPDATE_DELAY = 86400 * 1
 PRICE_UPDATE_DELAY = 86400 * 1
 
 
-def create_range_update_task():
-    async def poll_ranges():
+def create_range_update_task(
+    loop: asyncio.EventLoop,
+):
+    async def poll():
         while True:
             db = init_db()
 
@@ -73,10 +79,12 @@ def create_range_update_task():
             RANGES_FILE.write_text(json.dumps(data))
             LOGGER.info("Range update complete")
 
-    return poll_ranges()
+    return loop.create_task(poll())
 
 
-def create_scan_auction_task():
+def create_scan_auction_task(
+    loop: asyncio.EventLoop,
+):
     async def poll():
         while True:
             db = init_db()
@@ -102,10 +110,12 @@ def create_scan_auction_task():
             await SuperScraper.update()
             await SiriusScraper.update()
 
-    return poll()
+    return loop.create_task(poll())
 
 
-def create_lottery_task():
+def create_lottery_task(
+    loop: asyncio.EventLoop,
+):
     async def poll():
         while True:
             db = init_db()
@@ -130,13 +140,15 @@ def create_lottery_task():
                 insert_metadata(db, "last_lottery_update", now.isoformat())
                 db.commit()
             else:
-                await asyncio.sleep(60)
+                await asyncio.sleep(300)
 
-    return poll()
+    return loop.create_task(poll())
 
 
-def create_name_dictionary_task():
-    async def poll_ranges():
+def create_name_dictionary_task(
+    loop: asyncio.EventLoop,
+):
+    async def poll():
         while True:
             db = init_db()
 
@@ -195,10 +207,12 @@ def create_name_dictionary_task():
 
         return all_words
 
-    return poll_ranges()
+    return loop.create_task(poll())
 
 
-def create_price_update_task():
+def create_price_update_task(
+    loop: asyncio.EventLoop,
+):
     async def poll():
         while True:
             db = await BlDb.connect()
@@ -241,13 +255,13 @@ def create_price_update_task():
             )
             await db.commit()
 
-    return poll()
+    return loop.create_task(poll())
 
 
 is_migration_done = asyncio.Event()
 
 
-def create_log_parser_task(state):
+def create_log_parser_task(loop: asyncio.EventLoop, state):
     async def run():
         while not hasattr(state, "log_parser_pool"):
             await asyncio.sleep(0.5)
@@ -288,10 +302,10 @@ def create_log_parser_task(state):
         DB_LOG.info(f"Migration done")
         is_migration_done.set()
 
-    return run()
+    return loop.create_task(run())
 
 
-def create_global_monsters_task():
+def create_global_monsters_task(loop: asyncio.EventLoop):
     async def poll():
         while True:
             await is_migration_done.wait()
@@ -478,4 +492,60 @@ def create_global_monsters_task():
                             sgn * s["damage"][k1][k2][k3][sIdx]
                         )
 
-    return poll()
+    return loop.create_task(poll())
+
+
+def create_log_compression_task(loop: asyncio.EventLoop, state):
+    async def poll():
+        db = await BlDb.connect()
+        pool: LogParserPool = state.log_parser_pool
+
+        while True:
+            rem = await db.select_all(
+                """
+                SELECT id
+                FROM logs
+                WHERE log_c is NULL AND log IS NOT NULL
+                """
+            )
+            if not rem:
+                await asyncio.sleep(30)
+                continue
+
+            log_progress = throttle(60)(
+                lambda: (
+                    DB_LOG.info(f"Compressing logs ({(idx) * 10} / {len(rem)}) ...")
+                    if len(rem) > 10
+                    else ""
+                )
+            )
+            for idx, batch in enumerate(itertools.batched(rem, 10)):
+                log_progress()
+                logs = await asyncio.gather(*[
+                    select_log_text(db, r['id'])
+                    for r in rem
+                ])
+                for r, log, log_c in zip(rem, logs, await pool.compress(logs)):
+                    if len(log_c) < 100:
+                        raise Exception()
+
+                    await db.execute(
+                        """
+                        UPDATE logs
+                        SET 
+                            log_c = :log_c,
+                            log = NULL
+                        WHERE id = :id
+                        """,
+                        dict(
+                            log_c=log_c,
+                            id=r["id"],
+                            log=log,
+                        ),
+                    )
+                
+                if len(rem) > 10:
+                    DB_LOG.info(f"Log compression complete ({len(rem)})")
+                await db.commit()
+
+    return loop.create_task(poll())

@@ -65,9 +65,9 @@ class LotteryScraper:
                         try:
                             page = await fetch_page(index, type, session)
                         except ValueError:
-                            SERVER_LOGGER.exception(
-                                f"Unable to fetch lottery {type} {index}"
-                            )
+                            # SERVER_LOGGER.exception(
+                            #     f"Unable to fetch lottery {type} {index}"
+                            # )
                             return False
 
                         data = parse_page(page)

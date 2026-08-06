@@ -355,8 +355,9 @@ class SqliteDb(aiosqlite.Connection, _SqliteDbHelpers):
     @abstractmethod
     async def ainit(cls, conn: "SqliteDb"):
         conn.row_factory = _dict_row_factory
-        # await conn.execute("PRAGMA foreign_keys = ON")
-        await conn.execute("PRAGMA journal_mode = WAL")
+        await conn.execute("PRAGMA foreign_keys = ON")
+        # await conn.execute("PRAGMA journal_mode = WAL")
+        await conn.execute("PRAGMA auto_vacuum = FULL")
 
 
 class SqliteDbConnect(TypedDict, total=False):

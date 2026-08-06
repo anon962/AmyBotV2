@@ -1,3 +1,5 @@
+import os
+import base64
 import asyncio
 import orjson
 from myutils import PoolWorker
@@ -41,6 +43,7 @@ class LogParserPool:
                     "tsx",
                     "src/cli.ts",
                 ],
+                env=dict(**os.environ, NODE_OPTIONS="--trace-uncaught"),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -96,6 +99,46 @@ class LogParserPool:
                 cls.state["proc"] = cls._spawn_proc()
                 raise
 
+        @classmethod
+        async def _compress(
+            cls,
+            proc: subprocess.Popen,
+            reqs: list[str],
+            **kwargs,
+        ):
+            try:
+                stdin: IO = proc.stdin
+                stdout: IO = proc.stdout
+                stderr: IO = proc.stderr
+
+                def send(r: str):
+                    req = dict(
+                        type="compress",
+                        data=r,
+                    )
+
+                    stdin.write(json.dumps(req) + "\n")
+                    stdin.flush()
+                    resp64: str = stdout.readline()
+                    resp = base64.b64decode(resp64)
+                    return resp
+
+                result = []
+                for r in reqs:
+                    parsed = send(r)
+                    result.append(parsed)
+
+                return result
+            except Exception:
+                err = ""
+                err = stderr.readlines()
+                print(err)
+
+                proc.kill()
+                proc.wait()
+                cls.state["proc"] = cls._spawn_proc()
+                raise
+
     def __init__(self, n: int = 4):
         self.pool = WorkerProcessPool(
             n=n,
@@ -118,6 +161,19 @@ class LogParserPool:
             )
         )
 
+    async def compress(self, data: list[str], batch_size=1) -> list[bytes]:
+        return flatten(
+            await asyncio.gather(
+                *[
+                    self.pool.submit(
+                        LogParserPool._Worker._compress,
+                        reqs=xs,
+                    )
+                    for xs in batched(data, batch_size)
+                ]
+            )
+        )
+
 
 async def select_log_text(db, id: str):
     r = await (
@@ -127,7 +183,8 @@ async def select_log_text(db, id: str):
                 CASE WHEN log_c IS NOT NULL THEN log_c
                     ELSE log
                     END AS log,
-                log_c IS NOT NULL AS compressed
+                log_c IS NOT NULL AS compressed,
+                log as aa
             FROM logs
             WHERE id = ?
             """,
@@ -136,19 +193,7 @@ async def select_log_text(db, id: str):
     ).fetchone()
 
     if r["compressed"]:
-        dict_query = await (
-            await db.execute(
-                """
-                SELECT value FROM meta WHERE key = 'battle_log_compression_dict'
-                """
-            )
-        ).fetchone()
-        zstd_dict = zstd.ZstdDict(dict_query["value"])
-
-        return zstd.decompress(
-            r["log"],
-            zstd_dict=zstd_dict,  # type: ignore
-        )
+        return zstd.decompress(r["log"]).decode("utf-8")
     else:
         return r["log"]
 
@@ -287,16 +332,16 @@ async def parse_logs_cached(
             for req, res in zip(reqs, parsed):
                 id = req["id"]
                 if res["events"]:
-                    await bldb.execute(
-                        """
-                        INSERT OR REPLACE INTO events (
-                            id, data
-                        ) VALUES (
-                            ?, ?
-                        )
-                        """,
-                        [id, orjson.dumps(res["events"])],
-                    )
+                    # await bldb.execute(
+                    #     """
+                    #     INSERT OR REPLACE INTO events (
+                    #         id, data
+                    #     ) VALUES (
+                    #         ?, ?
+                    #     )
+                    #     """,
+                    #     [id, orjson.dumps(res["events"])],
+                    # )
                     events_cache[id] = res["events"]
 
                     await bldb.execute(

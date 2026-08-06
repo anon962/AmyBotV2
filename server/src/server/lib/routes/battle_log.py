@@ -1,3 +1,4 @@
+from server.lib.battle_logs.parse_log import select_log_text
 from config.log import TIME_LOG
 from server.lib.battle_logs.parse_log import LogParserPool
 from server.lib.battle_logs.battle_log_db import BlDb
@@ -194,8 +195,6 @@ async def _select_log(
                         id_user,
                     COALESCE(published_at, submitted_at) added_at,
                     COALESCE(generated_at, published_at, submitted_at) created_at,
-                    {"log" if raw else "NULL"} AS log,
-                    log_c,
                     version
                 FROM logs
                 WHERE
@@ -225,21 +224,7 @@ async def _select_log(
         raise HTTPException(404)
 
     r = dict(r)
-
-    # if r["log_c"]:
-    #     dict_query = await db.execute(
-    #         """
-    #         SELECT value FROM meta WHERE key = 'battle_log_compression_dict'
-    #         """
-    #     ).fetchone()
-    #     zstd_dict = zstd.ZstdDict(dict_query["value"])
-
-    #     r["log"] = zstd.decompress(
-    #         r["log_c"],
-    #         zstd_dict=zstd_dict,
-    #     )
-
-    del r["log_c"]
+    r["log"] = await select_log_text(db, r["id"]) if raw else None
 
     stages = set(
         x
