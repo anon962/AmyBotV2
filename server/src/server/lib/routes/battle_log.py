@@ -800,7 +800,7 @@ def __serve_hvlog_template(request: Request):
     return _serve_hvlog_template(request)
 
 
-for path in ("/logs/", "/logs/{id:str}"):
+for path in ("/logs", "/logs/{id:str}", "/mobs"):
     log_router.add_api_route(
         path,
         __serve_hvlog_template,

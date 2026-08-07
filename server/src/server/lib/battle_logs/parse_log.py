@@ -285,16 +285,12 @@ async def parse_logs_cached(
                 continue
 
             if "monsters" in req["stages"]:
-                if req["details"]:
+                if req["events"]:
                     pass
-                elif await select_details(id):
-                    req["details"] = await select_details(id)
-                elif not req["events"] and await select_events(id):
+                elif await select_events(id):
                     req["events"] = await select_events(id)
-                    req["stages"].add("details")
                 else:
                     req["log"] = req["log"] or await select_log_text(bldb, id)
-                    req["stages"].add("details")
                     req["stages"].add("events")
 
             if "search" in req["stages"]:
@@ -396,10 +392,10 @@ async def parse_logs_cached(
 
         return [
             dict(
-                events=events_cache.get(id),
-                details=details_cache.get(id),
-                search=search_cache.get(id),
-                monsters=monsters_cache.get(id),
+                events=events_cache[id] if "events" in stages else None,
+                details=details_cache[id] if "details" in stages else None,
+                search=search_cache[id] if "search" in stages else None,
+                monsters=monsters_cache[id] if "monsters" in stages else None,
             )
             for id in ids
         ]

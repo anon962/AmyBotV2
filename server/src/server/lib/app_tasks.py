@@ -274,7 +274,12 @@ def create_log_parser_task(loop: asyncio.EventLoop, state):
                 """
                 SELECT id, version
                 FROM logs
-                WHERE version < ?
+                WHERE
+                    version < ?
+                    AND (
+                        log IS NOT NULL
+                        OR length(log_c) >= 50
+                    )
                 """,
                 [BlDb.PARSER_VERSION],
             )
@@ -521,10 +526,9 @@ def create_log_compression_task(loop: asyncio.EventLoop, state):
             )
             for idx, batch in enumerate(itertools.batched(rem, 10)):
                 log_progress()
-                logs = await asyncio.gather(*[
-                    select_log_text(db, r['id'])
-                    for r in rem
-                ])
+                logs = await asyncio.gather(
+                    *[select_log_text(db, r["id"]) for r in rem]
+                )
                 for r, log, log_c in zip(rem, logs, await pool.compress(logs)):
                     if len(log_c) < 100:
                         raise Exception()
@@ -543,7 +547,7 @@ def create_log_compression_task(loop: asyncio.EventLoop, state):
                             log=log,
                         ),
                     )
-                
+
                 if len(rem) > 10:
                     DB_LOG.info(f"Log compression complete ({len(rem)})")
                 await db.commit()
