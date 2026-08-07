@@ -1,4 +1,4 @@
-from server.lib.app_tasks import create_log_compression_task
+from server.lib.app_tasks import create_log_compression_task, create_monlab_update_task
 from server.lib.app_tasks import create_lottery_task
 from server.lib.app_tasks import create_global_monsters_task
 from server.lib.app_tasks import create_log_parser_task
@@ -24,6 +24,7 @@ if __name__ == "__main__":
     create_global_monsters_task(loop)
     create_lottery_task(loop)
     create_log_compression_task(loop, app.state)
+    create_monlab_update_task(loop)
 
     server = Server(
         config=Config(

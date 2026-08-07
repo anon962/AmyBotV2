@@ -164,3 +164,16 @@ class BlDb(SqliteDb, _BlDbHelpers, MetaHelpers):
         await db.execute(
             "CREATE INDEX IF NOT EXISTS prices_created_at ON prices (created_at)"
         )
+
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS monlab (
+                id          INTEGER     PRIMARY KEY,
+                created_at  TEXT        NOT NULL,
+                data        BLOB        NOT NULL
+            ) STRICT;
+            """
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS monlab_created_at ON monlab (created_at)"
+        )

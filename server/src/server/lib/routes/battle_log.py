@@ -369,7 +369,7 @@ def view_log_css(request: Request):
     )
 
 
-@log_router.get("/api/battle_logs/prices.json")
+@log_router.get("/api/fapspreader.json")
 async def get_prices(request: Request):
     prices = json.dumps(await load_prices()).encode()
     etag = format_etag(
@@ -395,11 +395,11 @@ async def get_prices(request: Request):
 @log_router.get("/api/battle_logs/monsters.json")
 async def get_monsters(request: Request):
     bldb = await BlDb.connect()
-    monsters = await bldb.select_metadata(
+    data = await bldb.select_metadata(
         "global_monsters_summary",
     )
     etag = format_etag(
-        hashlib.md5(monsters).hexdigest(),
+        hashlib.md5(data).hexdigest(),
         False,
     )
 
@@ -410,7 +410,38 @@ async def get_monsters(request: Request):
         )
 
     return responses.Response(
-        monsters,
+        data,
+        headers={
+            "Content-Type": "application/json",
+            "ETag": etag,
+        },
+    )
+
+
+@log_router.get("/api/hv-monsterdb.json")
+async def get_monlab(request: Request):
+    db = await BlDb.connect()
+    data: bytes = await db.select_col(
+        "data",
+        """
+        SELECT data
+        FROM monlab
+        ORDER BY created_at DESC
+        """,
+    )  # type: ignore
+    etag = format_etag(
+        hashlib.md5(data).hexdigest(),
+        False,
+    )
+
+    if etag == request.headers.get("If-None-Match"):
+        return responses.Response(
+            status_code=304,
+            headers=dict(ETag=etag),
+        )
+
+    return responses.Response(
+        data,
         headers={
             "Content-Type": "application/json",
             "ETag": etag,

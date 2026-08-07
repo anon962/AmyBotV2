@@ -22,6 +22,7 @@ import asyncio
 import datetime
 import json
 
+import httpx
 import aiohttp
 from bs4 import BeautifulSoup
 
@@ -36,6 +37,7 @@ AUCTION_FETCH_DELAY_SECONDS = 86400 * 3
 LOTTERY_DELAY_SECONDS = 86400 * 0.5
 NAME_UPDATE_DELAY = 86400 * 1
 PRICE_UPDATE_DELAY = 86400 * 1
+MONLAB_UPDATE_DELAY = 86400 * 1
 
 
 def create_range_update_task(
@@ -258,6 +260,60 @@ def create_price_update_task(
     return loop.create_task(poll())
 
 
+def create_monlab_update_task(
+    loop: asyncio.EventLoop,
+):
+    client = httpx.AsyncClient()
+
+    async def poll():
+        while True:
+            db = await BlDb.connect()
+
+            last_fetch = await db.select_col(
+                "created_at",
+                """
+                SELECT created_at
+                FROM monlab
+                ORDER by created_at DESC
+                """,
+            )
+
+            if last_fetch:
+                last_fetch = datetime.datetime.fromisoformat(last_fetch)
+                next_fetch = last_fetch + datetime.timedelta(
+                    seconds=MONLAB_UPDATE_DELAY
+                )
+                now = datetime.datetime.now(tz=datetime.timezone.utc)
+
+                if now < next_fetch:
+                    delay = (next_fetch - now).seconds
+                    LOGGER.info(f"Sleeping for {delay}s before monlab update...")
+                    await asyncio.sleep(delay)
+
+            data = (
+                await client.get("https://hv-monsterdb-data.skk.moe/persistent.json")
+            ).json()
+            update = dict(
+                created_at=datetime.datetime.now(tz=datetime.timezone.utc).isoformat(),
+                data=orjson.dumps(data),
+            )
+            await db.execute(
+                """
+                INSERT INTO monlab (
+                    created_at,
+                    data
+                ) VALUES (
+                    :created_at,
+                    :data
+                )
+                """,
+                update,
+            )
+            await db.commit()
+
+    return loop.create_task(poll())
+
+
 is_migration_done = asyncio.Event()
 
 
@@ -269,21 +325,19 @@ def create_log_parser_task(loop: asyncio.EventLoop, state):
         pool: LogParserPool = state.log_parser_pool
         bldb = await BlDb.connect()
 
-        logs_query = await (
-            await bldb.execute(
-                """
+        logs_query = await bldb.select_all(
+            """
                 SELECT id, version
                 FROM logs
                 WHERE
-                    version < ?
+                    version < :version
                     AND (
                         log IS NOT NULL
                         OR length(log_c) >= 50
                     )
                 """,
-                [BlDb.PARSER_VERSION],
-            )
-        ).fetchall()
+            version=BlDb.PARSER_VERSION,
+        )
         if len(logs_query) == 0:
             is_migration_done.set()
             return
