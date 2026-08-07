@@ -60,9 +60,5 @@ random encounter|
 "112": "RoB - TTT",
 ```
 
-rclone copy ./data/bl.sqlite ./data/bak/
-rclone copy ./data/bl.sqlite-shm ./data/bak/
-rclone copy ./data/bl.sqlite-wal ./data/bak/
-rclone copy ./data/db.sqlite ./data/bak/
-rclone copy ./data/db.sqlite-shm ./data/bak/
-rclone copy ./data/db.sqlite-wal ./data/bak/
+sqlite3 data/bl.sqlite ".backup data/bak/bl.sqlite.bak"
+sqlite3 data/db.sqlite ".backup data/bak/db.sqlite.bak"
