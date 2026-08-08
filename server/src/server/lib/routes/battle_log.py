@@ -26,8 +26,6 @@ from fastapi import APIRouter, HTTPException, Body
 
 log_router = APIRouter()
 
-WEB_LOG_TEMPLATE_DIR = paths.ROOT_DIR / "HvLogV3" / "src" / "templates"
-
 
 @log_router.get("/api/battle_logs")
 async def list_logs(
@@ -132,7 +130,7 @@ async def _select_all_logs(
             vals,
         )
     ).fetchone()
-    count = count_query["count"]
+    count = count_query["count"]  # type: ignore
     t.log("count", 50)
 
     log_query = await (
@@ -242,7 +240,7 @@ async def _select_log(
             db,
             pool,
             ids=[r["id"]],
-            stages=stages,
+            stages=stages,  # type: ignore
             regenerate=regenerate,
         )
     )[0]
@@ -395,9 +393,9 @@ async def get_prices(request: Request):
 @log_router.get("/api/battle_logs/monsters.json")
 async def get_monsters(request: Request):
     bldb = await BlDb.connect()
-    data = await bldb.select_metadata(
+    data: bytes = await bldb.select_metadata(
         "global_monsters_summary",
-    )
+    )  # type: ignore
     etag = format_etag(
         hashlib.md5(data).hexdigest(),
         False,
@@ -754,7 +752,7 @@ async def search_logs(
                 bldb=await BlDb.connect(),
                 pool=request.app.state.log_parser_pool,
                 ids=needs_parse,
-                stages=["search"],
+                stages=set(["search"]),
                 # regenerate=True,
             ),
         )
@@ -840,7 +838,9 @@ for path in ("/logs", "/logs/{id:str}", "/mobs"):
 
 
 def _serve_hvlog_template(request: Request):
-    html_etag, is_weak, _ = get_etag_for_file(WEB_LOG_TEMPLATE_DIR / "server.html")
+    template_file = paths.ROOT_DIR / "HvLogV3" / "src" / "server.html"
+
+    html_etag, is_weak, _ = get_etag_for_file(template_file)
     js_etag, is_weak, _ = get_etag_for_file(
         paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"
     )
@@ -857,7 +857,7 @@ def _serve_hvlog_template(request: Request):
         )
 
     return responses.Response(
-        content=(WEB_LOG_TEMPLATE_DIR / "server.html").read_bytes(),
+        content=(template_file).read_bytes(),
         headers=dict(ETag=combined_etag),
     )
 
