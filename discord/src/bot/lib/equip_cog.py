@@ -733,8 +733,8 @@ async def fetch_equips(
         del x["start_bid"]
     for x in misc_data:
         x["auction"]["title_short"] = x["auction"]["title"].zfill(2)
-        x["auction"]["time"] = x["auction"]["start_time"]
-        del x["auction"]["start_time"]
+        x["auction"]["time"] = x["auction"]["end_time"]
+        del x["auction"]["end_time"]
         x["min_bid"] = x["start_bid"]
         del x["start_bid"]
 

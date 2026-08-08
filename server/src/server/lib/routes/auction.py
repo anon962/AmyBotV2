@@ -410,7 +410,7 @@ def get_misc_equips(
             400, detail=f"a.min_date > a.max_date ({min_date} > {max_date})"
         )
     if min_date is not None:
-        where_builder.add("a.start_time >= ?", min_date)
+        where_builder.add("a.end_time >= ?", min_date)
     if max_date is not None:
         where_builder.add("a.end_time <= ?", max_date)
 
@@ -458,20 +458,14 @@ def get_misc_equips(
         query = f"""
             SELECT
                 eq.*,
-                s.name seller,
-                s.uid seller_uid,
                 a.title as a_title,
-                a.title_short as a_title_short,
-                a.start_time as a_start_time,
+                a.end_time as a_end_time,
                 a.id as a_id,
                 a.type as a_type,
                 a.type_value as a_type_value
             FROM misc_equips eq
             INNER JOIN misc_auctions a
                 ON a.id = eq.id_auction
-            INNER JOIN misc_equips_seller s
-                ON s.id = eq.id
-                AND s.id_auction = a.id
             {where}
             """
         SERVER_LOGGER.trace(f"Search super equips {query} {data}")
@@ -480,6 +474,7 @@ def get_misc_equips(
     # Massage data structure
     result = [dict(row) for row in rows]
     for r in result:
+        r["auction"] = dict()
         for k in list(r.keys()):
             if k.startswith("a_"):
                 r["auction"][k.replace("a_", "")] = r[k]

@@ -57,7 +57,7 @@ def init_db() -> Db:
             """
         )
         db.execute(
-            "CREATE INDEX super_equips_seller_id_auction ON super_equips_seller (id_auction)"
+            "CREATE INDEX IF NOT EXISTS super_equips_id_auction ON super_equips (id_auction)"
         )
 
         db.execute(
@@ -140,7 +140,7 @@ def init_db() -> Db:
             """
         )
         db.execute(
-            "CREATE INDEX kedama_equips_id_auction ON kedama_equips (id_auction)"
+            "CREATE INDEX IF NOT EXISTS kedama_equips_id_auction ON kedama_equips (id_auction)"
         )
 
         db.execute(
@@ -164,7 +164,9 @@ def init_db() -> Db:
             ) STRICT;
             """
         )
-        db.execute("CREATE INDEX kedama_mats_id_auction ON kedama_mats (id_auction)")
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS kedama_mats_id_auction ON kedama_mats (id_auction)"
+        )
 
         db.execute(
             """
@@ -220,7 +222,7 @@ def init_db() -> Db:
             """
         )
         db.execute(
-            "CREATE INDEX sirius_equips_id_auction ON sirius_equips (id_auction)"
+            "CREATE INDEX IF NOT EXISTS sirius_equips_id_auction ON sirius_equips (id_auction)"
         )
 
         db.execute(
@@ -239,7 +241,7 @@ def init_db() -> Db:
             """
         )
         db.execute(
-            "CREATE INDEX sirius_equips_seller_id_auction ON sirius_equips_seller (id_auction)"
+            "CREATE INDEX IF NOT EXISTS sirius_equips_seller_id_auction ON sirius_equips_seller (id_auction)"
         )
 
         db.execute(
@@ -295,7 +297,9 @@ def init_db() -> Db:
             ) STRICT;
             """
         )
-        db.execute("CREATE INDEX misc_equips_id_auction ON misc_equips (id_auction)")
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS misc_equips_id_auction ON misc_equips (id_auction)"
+        )
 
     # Discord
     with db:
