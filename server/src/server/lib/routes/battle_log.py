@@ -302,7 +302,7 @@ async def create_log_legacy(
         ),
         submitted_at=datetime.now(tz=timezone.utc).isoformat(),
         published_at=(None),
-        log=log,
+        # log=log,
         password=password,
         hide_user=True if hide_user and id_user else False,
         version=BlDb.PARSER_VERSION,
@@ -346,7 +346,7 @@ async def create_log_legacy(
     return r
 
 
-@log_router.get("/api/battle_logs/hvlog.js")
+@log_router.get("/assets/hvlog.js")
 def view_log_js(request: Request):
     return serve_file_with_etag(
         request=request,
@@ -356,7 +356,7 @@ def view_log_js(request: Request):
     )
 
 
-@log_router.get("/api/battle_logs/hvlog.css")
+@log_router.get("/assets/hvlog.css")
 def view_log_css(request: Request):
     return serve_file_with_etag(
         request=request,

@@ -50,9 +50,9 @@ app.add_middleware(
 GZipWrapper.endpoints = [
     "/export/sqlite",
     "/export/json",
-    re.compile("/battle_logs/.+"),
-    re.compile("/logs/.*.js"),
-    re.compile("/search_logs"),
+    re.compile("/api/battle_logs/.+"),
+    re.compile("/api/logs/.*.js"),
+    re.compile("/api/search_logs"),
     re.compile("/api/timer.*"),
 ]
 
