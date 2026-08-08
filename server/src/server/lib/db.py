@@ -1,3 +1,4 @@
+from config.paths import DATA_DIR
 import sqlite3
 from typing import TypeAlias
 
@@ -242,6 +243,46 @@ def init_db() -> Db:
             """
         )
 
+    # region: misc
+    with db:
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS misc_auctions (
+                id                      TEXT,
+                type                    TEXT    NOT NULL,
+                type_value              REAL,
+                title                   TEXT    NOT NULL,
+                end_time                REAL    NOT NULL,
+                last_fetch_time         REAL,
+                PRIMARY KEY (id)
+            ) STRICT;
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS misc_equips (
+                id                  TEXT,
+                id_auction          TEXT,
+
+                name                TEXT        NOT NULL,
+                eid                 INTEGER     NOT NULL,
+                key                 TEXT        NOT NULL,
+                is_isekai           INTEGER     NOT NULL,
+                level               INTEGER,
+                stats               TEXT        NOT NULL,       --json
+
+                price               INTEGER,
+                bid_link            TEXT,
+                start_bid           INTEGER     NOT NULL,
+                buyer               TEXT,
+                seller              TEXT        NOT NULL,
+
+                PRIMARY KEY (id, id_auction),
+                FOREIGN KEY (id_auction) REFERENCES misc_auctions (id)
+            ) STRICT;
+            """
+        )
+
     # Discord
     with db:
         db.execute(
@@ -412,6 +453,8 @@ def init_db() -> Db:
             ) STRICT;
             """
         )
+
+        db.executescript((DATA_DIR / "insert_misc_auctions_1.sql").read_text())
 
     return db
 
