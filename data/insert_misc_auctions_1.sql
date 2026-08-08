@@ -1,6 +1,6 @@
 INSERT OR IGNORE INTO misc_auctions
 (id, "type", type_value, title, end_time, last_fetch_time)
-VALUES('genie_1', 'genie', 1.0, '???', 1785888000, 1785888000);
+VALUES('genie_1', 'genie', 1.0, 'V1', 1785888000, 1785888000);
 INSERT OR IGNORE INTO misc_equips
 (id, id_auction, name, eid, "key", is_isekai, "level", stats, price, bid_link, start_bid, buyer, seller)
 VALUES('7faf', 'genie_1', 'Peerless Demonic Katalox Staff of the Demon-fiend', 293425691, '7faf19cb94', 0, 500, '["avg: 200"]', 5670000, NULL, 50000, 'Fluct Light', '프레이');

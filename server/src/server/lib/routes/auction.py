@@ -380,6 +380,118 @@ def get_sirius_equips(
     return result
 
 
+@auction_router.get("/misc/search_equips")
+def get_misc_equips(
+    name: Optional[str] = None,
+    min_date: Optional[float] = None,
+    max_date: Optional[float] = None,
+    min_price: Optional[int] = None,
+    max_price: Optional[int] = None,
+    seller: Optional[str] = None,
+    seller_partial: Optional[str] = None,
+    buyer: Optional[str] = None,
+    buyer_partial: Optional[str] = None,
+    id_auction: Optional[str] = None,
+    db: Connection = Depends(init_db),
+):
+    where_builder = WhereBuilder("AND")
+
+    # Create name filters
+    #   eg "name=peer,waki" should match "Peerless * Wakizashi of the *"
+    if name is not None:
+        fragments = [x.strip() for x in name.split(",")]
+        for fragment in fragments:
+            where_builder.add("eq.name LIKE ?", f"%{fragment}%")
+
+    # Create date filters (utc)
+    #   eg "min_date=1546300800" should match items sold on / after Jan 1, 2019
+    if min_date is not None and max_date is not None and max_date < min_date:
+        raise HTTPException(
+            400, detail=f"a.min_date > a.max_date ({min_date} > {max_date})"
+        )
+    if min_date is not None:
+        where_builder.add("a.start_time >= ?", min_date)
+    if max_date is not None:
+        where_builder.add("a.end_time <= ?", max_date)
+
+    # Create price filters
+    #   eg "max_price=1000" should match items sold for <=1000c
+    if min_price is not None and max_price is not None and max_price < min_price:
+        raise HTTPException(
+            400, detail=f"min_price > max_price ({min_price} > {max_price})"
+        )
+    if min_price is not None:
+        where_builder.add("eq.price >= ?", min_price)
+    if max_price is not None:
+        wb = WhereBuilder("OR")
+        wb.add("eq.price <= ?", max_price)
+        wb.add("eq.price IS NULL", None)
+        where_builder.add_builder(wb)
+
+    # Create buyer filters
+    if buyer is not None:
+        # Exact match
+        where_builder.add("eq.buyer = ?", buyer)
+    elif buyer_partial is not None:
+        # Partial match
+        fragments = [x.strip() for x in buyer_partial.split(",")]
+        for fragment in fragments:
+            where_builder.add("eq.buyer LIKE ?", f"%{fragment}%")
+
+    # Create seller filters
+    if seller is not None:
+        # Exact match
+        where_builder.add("s.name = ?", seller)
+    elif seller_partial is not None:
+        # Partial match
+        fragments = [x.strip() for x in seller_partial.split(",")]
+        for fragment in fragments:
+            where_builder.add("s.name LIKE ?", f"%{fragment}%")
+
+    # Auciton filter
+    if id_auction is not None:
+        where_builder.add("a.id = ?", id_auction)
+
+    # Query DB
+    with db:
+        where, data = where_builder.print()
+        query = f"""
+            SELECT
+                eq.*,
+                s.name seller,
+                s.uid seller_uid,
+                a.title as a_title,
+                a.title_short as a_title_short,
+                a.start_time as a_start_time,
+                a.id as a_id,
+                a.type as a_type,
+                a.type_value as a_type_value
+            FROM misc_equips eq
+            INNER JOIN misc_auctions a
+                ON a.id = eq.id_auction
+            INNER JOIN misc_equips_seller s
+                ON s.id = eq.id
+                AND s.id_auction = a.id
+            {where}
+            """
+        SERVER_LOGGER.trace(f"Search super equips {query} {data}")
+        rows = db.execute(query, data).fetchall()
+
+    # Massage data structure
+    result = [dict(row) for row in rows]
+    for r in result:
+        for k in list(r.keys()):
+            if k.startswith("a_"):
+                r["auction"][k.replace("a_", "")] = r[k]
+                del r[k]
+
+        # Stats col contains json
+        r["stats"] = json.loads(r["stats"])
+
+    # Return
+    return result
+
+
 db_lock = asyncio.Lock()
 
 
