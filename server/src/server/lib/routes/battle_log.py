@@ -350,8 +350,7 @@ async def create_log_legacy(
 def view_log_js(request: Request):
     return serve_file_with_etag(
         request=request,
-        fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"),
-        # fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "tmp.js"), # @DEBUG
+        fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "server.js"),
         media_type="text/javascript",
         headers={},
     )
@@ -361,7 +360,7 @@ def view_log_js(request: Request):
 def view_log_css(request: Request):
     return serve_file_with_etag(
         request=request,
-        fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.css"),
+        fp=(paths.ROOT_DIR / "HvLogV3" / "dist" / "server.css"),
         media_type="text/javascript",
         headers={},
     )
@@ -842,10 +841,10 @@ def _serve_hvlog_template(request: Request):
 
     html_etag, is_weak, _ = get_etag_for_file(template_file)
     js_etag, is_weak, _ = get_etag_for_file(
-        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.js"
+        paths.ROOT_DIR / "HvLogV3" / "dist" / "server.js"
     )
     css_etag, is_weak, _ = get_etag_for_file(
-        paths.ROOT_DIR / "HvLogV3" / "dist" / "web-log.css"
+        paths.ROOT_DIR / "HvLogV3" / "dist" / "server.css"
     )
 
     combined_etag = format_etag(html_etag + js_etag + css_etag, is_weak)

@@ -60,6 +60,10 @@ export async function fetchEquips(query: string) {
     sirius_url.pathname = 'sirius/search_equips'
     sirius_url.search = query
 
+    const misc_url = new URL(import.meta.env.VITE_API_URL)
+    misc_url.pathname = 'misc/search_equips'
+    misc_url.search = query
+
     const diy_resp = await fetch(sirius_url)
     const diy_data = (await diy_resp.json()) as Equip[]
     diy_data.forEach((eq) =>
