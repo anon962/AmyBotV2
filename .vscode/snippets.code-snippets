@@ -51,7 +51,7 @@
         ],
     },
     "region": {
-        "scope": "typescriptreact",
+        "scope": "typescriptreact,typescript",
         "prefix": "rg",
         "body": [
             "// #region ${1:}",
