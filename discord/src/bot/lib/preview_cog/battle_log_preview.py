@@ -9,7 +9,7 @@ from html2image import Html2Image
 
 
 async def format_battle_log_preview(id: str):
-    url = "https://hvdata.gisadan.dev/battle_logs/" + id + "?search=1&details=1"
+    url = "https://hvdata.gisadan.dev/api/battle_logs/" + id + "?search=1&details=1"
     resp = await httpx.AsyncClient().get(url)
     d = resp.json()
     search = d["parsed"]["search"]
