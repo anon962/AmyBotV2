@@ -239,10 +239,6 @@ def create_price_update_task(
                     await asyncio.sleep(delay)
 
             data = await MarketScraper.update()
-            update = dict(
-                created_at=datetime.datetime.now(tz=datetime.timezone.utc).isoformat(),
-                data=orjson.dumps(data),
-            )
             await db.execute(
                 """
                 INSERT INTO prices (
@@ -253,7 +249,29 @@ def create_price_update_task(
                     :data
                 )
                 """,
-                update,
+                dict(
+                    created_at=datetime.datetime.now(
+                        tz=datetime.timezone.utc
+                    ).isoformat(),
+                    data=orjson.dumps(data["p"]),
+                ),
+            )
+            await db.execute(
+                """
+                INSERT INTO prices_isekai (
+                    created_at,
+                    data
+                ) VALUES (
+                    :created_at,
+                    :data
+                )
+                """,
+                dict(
+                    created_at=datetime.datetime.now(
+                        tz=datetime.timezone.utc
+                    ).isoformat(),
+                    data=orjson.dumps(data["i"]),
+                ),
             )
             await db.commit()
 

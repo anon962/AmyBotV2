@@ -401,15 +401,16 @@ async def parse_logs_cached(
         ]
 
 
-async def load_prices():
+async def load_prices(is_isekai=False):
     bldb = await BlDb.connect()
 
+    tbl = "prices" if not is_isekai else "prices_isekai"
     prices = orjson.loads(
         await bldb.select_col(
             "data",
-            """
+            f"""
             SELECT data
-            FROM prices
+            FROM {tbl}
             ORDER BY created_at DESC
             """,
         )
@@ -417,16 +418,17 @@ async def load_prices():
 
     by_name = dict()
     for info in prices:
-        if not info["sparkline"] or not info["sparkline"][0]:
+        if not info["sparkline"] or not info["sparkline"][-1]:
             # SERVER_LOGGER.error(f"No price average in {info}")
             continue
 
-        unit_price = info["sparkline"][0] / info["batch_size"]
+        unit_price = info["sparkline"][-1] / info["batch_size"]
 
         by_name[info["name"]] = unit_price
 
     by_name["Credits"] = 1
-    by_name["Chaos Token"] = by_name["Precursor Artifact"] / 10
+    if "Precursor Artifact" in by_name:
+        by_name["Chaos Token"] = by_name["Precursor Artifact"] / 10
 
     return by_name
 

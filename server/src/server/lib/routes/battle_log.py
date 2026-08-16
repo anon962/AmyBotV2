@@ -367,8 +367,11 @@ def view_log_css(request: Request):
 
 
 @log_router.get("/api/fapspreader.json")
-async def get_prices(request: Request):
-    prices = json.dumps(await load_prices()).encode()
+async def get_prices(
+    request: Request,
+    is_isekai: bool = False,
+):
+    prices = json.dumps(await load_prices(is_isekai=is_isekai)).encode()
     etag = format_etag(
         hashlib.md5(prices).hexdigest(),
         False,

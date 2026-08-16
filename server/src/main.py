@@ -18,7 +18,7 @@ if __name__ == "__main__":
 
     create_range_update_task(loop)
     create_name_dictionary_task(loop)
-    create_scan_auction_task(loop)
+    # create_scan_auction_task(loop)
     create_price_update_task(loop)
     create_log_parser_task(loop, app.state)
     create_global_monsters_task(loop)
