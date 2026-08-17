@@ -122,12 +122,12 @@ export function setRawUrlParams(params: EquipUrlParams, url: URLSearchParams): U
     }
 
     if (params.min_date) {
-        let timestamp = Math.trunc(params.min_date / 1000).toString()
+        let timestamp = Math.trunc(params.min_date  ).toString()
         url.set('min_date', timestamp)
     }
 
     if (params.max_date) {
-        let timestamp = Math.trunc(params.max_date / 1000).toString()
+        let timestamp = Math.trunc(params.max_date  ).toString()
         url.set('max_date', timestamp)
     }
 
