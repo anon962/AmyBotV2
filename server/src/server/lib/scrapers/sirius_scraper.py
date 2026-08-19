@@ -55,10 +55,10 @@ class SiriusScraper:
     SEARCH_PAGE_SIZE = 25
 
     # username on forum
-    SIRIUS_IGN = "SIRIUSs"
+    IGNS = ["SIRIUSs", "CornerCactus"]
 
     # forum id (/index.php?showuser=...)
-    SIRIUS_ID = 352564
+    UIDS = [352564, 95571]
 
     HTML_CACHE_FILE = JsonCache(paths.CACHE_DIR / "sirius_html.json", default=dict)
     html_cache: dict = HTML_CACHE_FILE.load()
@@ -231,7 +231,7 @@ class SiriusScraper:
         page = first_page
         while True:
             for post in page.posts:
-                if post.author_id == cls.SIRIUS_ID:
+                if post.author_id in cls.UIDS:
                     continue
 
                 mentioned = [
@@ -320,7 +320,7 @@ class SiriusScraper:
             # Find the first N post(s) with auction items
             item_posts: list[_Post] = []
             for post in thread.posts:
-                if post.author_id != cls.SIRIUS_ID:
+                if post.author_id not in cls.IGNS:
                     break
                 item_posts.append(post)
             assert len(item_posts) > 0
@@ -476,8 +476,10 @@ class SiriusScraper:
 
             url = URL("https://forums.e-hentai.org/index.php?act=Search&CODE=01")
             data = {
-                "keywords": "DIY Persistent Equipment",
-                "namesearch": cls.SIRIUS_IGN,
+                # "keywords": "DIY Persistent Equipment",
+                # "namesearch": cls.SIRIUS_IGN,
+                "keywords": "DIY Auction",
+                "namesearch": "",
                 "forums[]": "77",
                 "searchsubs": "1",
                 "prune": "0",
