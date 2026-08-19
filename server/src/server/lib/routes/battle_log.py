@@ -765,8 +765,9 @@ async def search_logs(
             dict(
                 id=l["id"],
                 meta=dict(
-                    start=_py_iso_to_js_iso(l["created_at"]),
-                    lastUpdate=_py_iso_to_js_iso(l["created_at"]),
+                    startedAt=_py_iso_to_js_iso(l["created_at"]),
+                    endedAt=_py_iso_to_js_iso(l["created_at"]),
+                    importAt=None,
                     version=l["version"],
                     world="persistent",
                     user_id=l["id_user"],
