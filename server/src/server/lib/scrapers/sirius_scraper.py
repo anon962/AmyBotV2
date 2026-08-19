@@ -320,7 +320,7 @@ class SiriusScraper:
             # Find the first N post(s) with auction items
             item_posts: list[_Post] = []
             for post in thread.posts:
-                if post.author_id not in cls.IGNS:
+                if post.author_id not in cls.UIDS:
                     break
                 item_posts.append(post)
             assert len(item_posts) > 0
