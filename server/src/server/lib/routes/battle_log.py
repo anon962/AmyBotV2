@@ -302,7 +302,7 @@ async def create_log_legacy(
         ),
         submitted_at=datetime.now(tz=timezone.utc).isoformat(),
         published_at=(None),
-        # log=log,
+        log=log,
         password=password,
         hide_user=True if hide_user and id_user else False,
         version=BlDb.PARSER_VERSION,
