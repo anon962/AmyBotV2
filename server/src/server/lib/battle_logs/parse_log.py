@@ -41,6 +41,8 @@ class LogParserPool:
                     str(ROOT_DIR / "HvLogV3"),
                     "exec",
                     "vite-node",
+                    "--logLevel",
+                    "silent",
                     "-c",
                     "vite.server.ts",
                     "src/cli.ts",
@@ -132,12 +134,15 @@ class LogParserPool:
 
                 return result
             except Exception:
-                err = ""
-                err = stderr.readlines()
-                print(err)
-
                 proc.kill()
                 proc.wait()
+
+                try:
+                    err = stderr.readlines()
+                except Exception:
+                    err = ""
+                SERVER_LOGGER.error(err)
+
                 cls.state["proc"] = cls._spawn_proc()
                 raise
 
