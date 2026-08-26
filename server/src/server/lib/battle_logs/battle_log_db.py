@@ -105,6 +105,7 @@ class BlDb(SqliteDb, _BlDbHelpers, MetaHelpers):
             """
         )
         await db.execute("CREATE INDEX IF NOT EXISTS logs_id_user ON logs (id_user)")
+        await db.execute("CREATE INDEX IF NOT EXISTS logs_version ON logs (version)")
         await db.execute(
             "CREATE INDEX IF NOT EXISTS logs_created_at ON logs (COALESCE(generated_at, published_at, submitted_at))"
         )
@@ -118,10 +119,10 @@ class BlDb(SqliteDb, _BlDbHelpers, MetaHelpers):
             "CREATE INDEX IF NOT EXISTS search_summary_completionType ON search_summary (data ->> '$.meta.completionType')"
         )
         await db.execute(
-            "CREATE INDEX IF NOT EXISTS search_summary_style_primary ON search_summary (data ->> '$.meta.style.primary.id')"
+            "CREATE INDEX IF NOT EXISTS search_summary_style_primary ON search_summary (data ->> '$.meta.style.primary')"
         )
         await db.execute(
-            "CREATE INDEX IF NOT EXISTS search_summary_style_secondary ON search_summary (data ->> '$.meta.style.secondary.id')"
+            "CREATE INDEX IF NOT EXISTS search_summary_style_secondary ON search_summary (data ->> '$.meta.style.secondary')"
         )
         await db.execute(
             "CREATE INDEX IF NOT EXISTS search_summary_style_imperil ON search_summary (data ->> '$.meta.style.imperil')"

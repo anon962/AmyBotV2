@@ -44,7 +44,7 @@
         "prefix": "css_c",
         "body": [
             "color: color-mix(",
-            "    in oklch,",
+            "    in oklab,",
             "    var(--color-${1}),",
             "    transparent ${2:10}%",
             ");",

@@ -56,6 +56,7 @@ async def _select_all_logs(
     t = TIME_LOG("_select_all_logs()")
 
     wb = WhereBuilder("AND")
+    wb.add("l.version = :version")
 
     if key_user:
         await validate_user(db, id_user, key_user)
@@ -90,6 +91,7 @@ async def _select_all_logs(
     vals = dict(
         id_user=id_user,
         now=datetime.now(timezone.utc).isoformat(),
+        version=BlDb.PARSER_VERSION,
         **(cond_vals or dict()),
     )
 
@@ -670,15 +672,13 @@ async def search_logs(
         primary_style_wb = wb.add_builder(WhereBuilder("OR"))
         for idx, sp_id in enumerate(primaryStyle):
             val_id = "sp" + str(idx)
-            primary_style_wb.add(f"search.data ->> '$.style.primary.id' = :{val_id}")
+            primary_style_wb.add(f"search.data ->> '$.style.primary' = :{val_id}")
             vals[val_id] = sp_id
     if secondaryStyle:
         secondary_style_wb = wb.add_builder(WhereBuilder("OR"))
         for idx, ss_id in enumerate(secondaryStyle):
             val_id = "ss" + str(idx)
-            secondary_style_wb.add(
-                f"search.data ->> '$.style.secondary.id' = :{val_id}"
-            )
+            secondary_style_wb.add(f"search.data ->> '$.style.secondary' = :{val_id}")
             vals[val_id] = ss_id
     if isImperil is not None:
         wb.add(f"""search.data ->> '$.style.isImperil' = {int(isImperil)}""")
