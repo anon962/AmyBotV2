@@ -10,7 +10,7 @@ class _BlDbHelpers:
 class BlDb(SqliteDb, _BlDbHelpers, MetaHelpers):
     db_path = DATA_DIR / "bl.sqlite"
 
-    PARSER_VERSION = 1
+    PARSER_VERSION = 2
 
     @classmethod
     async def ainit(cls, db: SqliteDb):
@@ -34,6 +34,17 @@ class BlDb(SqliteDb, _BlDbHelpers, MetaHelpers):
 
                 PRIMARY KEY (id),
                 FOREIGN KEY (id_user) REFERENCES users (id)
+            ) STRICT;
+            """
+        )
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS game_version (
+                id          TEXT        NOT NULL,
+                version     INTEGER     NOT NULL,
+
+                PRIMARY KEY (id),
+                FOREIGN KEY (id) REFERENCES logs (id)
             ) STRICT;
             """
         )
