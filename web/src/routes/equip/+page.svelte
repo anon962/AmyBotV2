@@ -84,7 +84,7 @@
 
 <!-- @todo: export option -->
 <div class="h-full overflow-auto flex flex-col">
-    <div class="p-4 pt-8 flex flex-col items-center">
+    <div class="md:p-4 p-1 pt-8 flex flex-col items-center">
         <SearchBar />
 
         <div class="divider mb-2"></div>
@@ -138,6 +138,6 @@
 
 <style lang="postcss">
     .my-list {
-        max-width: min(1200px, 90vw);
+        max-width: 1400px;
     }
 </style>

@@ -55,10 +55,10 @@ class SiriusScraper:
     SEARCH_PAGE_SIZE = 25
 
     # username on forum
-    IGNS = ["SIRIUSs", "CornerCactus"]
+    IGNS = ["SIRIUSs", "CornerCactus", "Noni"]
 
     # forum id (/index.php?showuser=...)
-    UIDS = [352564, 95571]
+    UIDS = [352564, 95571, 2977124]
 
     HTML_CACHE_FILE = JsonCache(paths.CACHE_DIR / "sirius_html.json", default=dict)
     html_cache: dict = HTML_CACHE_FILE.load()
@@ -137,7 +137,7 @@ class SiriusScraper:
                 title=title,
                 title_short=title_short,
                 start_time=thread.posts[0].time,
-                is_complete=time.time() - thread.posts[0].time > 86400 * 4,
+                is_complete=time.time() - thread.posts[0].time > 86400 * 5,
                 thread=thread,
             )
 

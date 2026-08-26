@@ -1,3 +1,4 @@
+import asyncio
 from server.utils.discord import color_crop
 from PIL.Image import Resampling
 from bot.lib.preview_cog.thread_preview import _round_corners
@@ -75,7 +76,12 @@ async def format_battle_log_preview(id: str):
 
     preview_file = DATA_DIR / ("preview_" + d["id"] + ".png")
     hti = Html2Image(output_path=str(preview_file.parent))
-    hti.screenshot(html_str=template, save_as=preview_file.name)
+    hti.browser._subprocess_run_kwargs["timeout"] = 1
+    hti.browser.flags.append("--password-store=basic")
+    await asyncio.get_running_loop().run_in_executor(
+        executor=None,
+        func=lambda: hti.screenshot(html_str=template, save_as=preview_file.name),
+    )
 
     im = Image.open(preview_file)
     im = color_crop(im)

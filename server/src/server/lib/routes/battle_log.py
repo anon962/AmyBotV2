@@ -453,7 +453,7 @@ def _validate_user_name(name: str):
     if len(name) > 30 or len(name) <= 0 or name.startswith(" ") or name.endswith(" "):
         raise HTTPException(400, "Invalid username")
 
-    if m := re.search(r"[^a-z ]", name, re.IGNORECASE):
+    if m := re.search(r"[^a-z0-9 ]", name, re.IGNORECASE):
         raise HTTPException(400, "Invalid username")
 
 
@@ -545,7 +545,7 @@ async def create_user_legacy(
 async def patch_user(
     id: str = Body(...),
     key: str = Body(...),
-    name: str | None = Body(None),
+    name: str = Body(...),
 ):
     return await patch_user_legacy(
         id=id,
@@ -558,7 +558,7 @@ async def patch_user(
 async def patch_user_legacy(
     id: str = Body(...),
     key: str = Body(...),
-    name: str | None = Body(None),
+    name: str = Body(...),
 ):
     db = await BlDb.connect()
     await validate_user(db, id, key)
@@ -575,6 +575,8 @@ async def patch_user_legacy(
         [name, id],
     )
     await db.commit()
+
+    return dict(id=id, key=key, name=name)
 
 
 @log_router.delete("/api/users")

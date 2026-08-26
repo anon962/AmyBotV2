@@ -189,7 +189,7 @@
             <span>{label}</span>
         </h1>
 
-        <div class="collapse-content min-w-0">
+        <div class="collapse-content min-w-0 p-1 md:p-4">
             <div class="overflow-auto max-h-[80vh] h-full">
                 <table class="table table-zebra table-sm md:table-md table-pin-rows table-pin-cols">
                     <thead>
