@@ -152,7 +152,7 @@ class LotteryScraper:
             # Extract ticket pool size
             rightpane_text = page.select_one("#rightpane").text  # type: ignore
             tickets = re.search(
-                r"You hold \d+ of ([\d,]+) sold tickets.", rightpane_text
+                r"You hold [\d,]+ of ([\d,]+) sold tickets.", rightpane_text
             )
             result["tickets"] = int(tickets.group(1).replace(",", ""))  # type: ignore
 
