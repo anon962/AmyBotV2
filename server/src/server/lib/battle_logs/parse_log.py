@@ -1,3 +1,4 @@
+from config.paths import LOG_DIR
 import os
 import base64
 import asyncio
@@ -66,6 +67,10 @@ class LogParserPool:
                 stdin: IO = proc.stdin
                 stdout: IO = proc.stdout
                 stderr: IO = proc.stderr
+
+                log_fp = LOG_DIR / "web_cli.log"
+                if log_fp.stat().st_size > 10 * 1024 * 1024:
+                    log_fp.unlink()
 
                 def send(req: _ParseRequest):
                     req["stages"] = list(req["stages"])
