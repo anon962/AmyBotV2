@@ -257,6 +257,7 @@ async def _select_log(
 @log_router.post("/api/battle_logs")
 async def create_log(
     log: str = Body(...),
+    id: str | None = Body(None),
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
     generated_at: str | None = Body(None),
@@ -266,6 +267,7 @@ async def create_log(
 ):
     return await create_log_legacy(
         log=log,
+        id=id,
         id_user=id_user,
         key_user=key_user,
         generated_at=generated_at,
@@ -278,6 +280,7 @@ async def create_log(
 @log_router.post("/battle_logs")
 async def create_log_legacy(
     log: str = Body(...),
+    id: str | None = Body(None),
     id_user: str | None = Body(None),
     key_user: str | None = Body(None),
     generated_at: str | None = Body(None),
@@ -291,10 +294,34 @@ async def create_log_legacy(
 
     db = await BlDb.connect()
 
-    id = uuid4().hex
+    if id:
+        _validate_log_id(id)
+    else:
+        id = uuid4().hex
 
     if id_user:
         await validate_user(db, id_user, key_user)
+
+    from_db = await db.select_one(
+        """
+        SELECT 
+            id,
+            id_user,
+            generated_at,
+            submitted_at,
+            published_at,
+            password,
+            hide_user,
+            version
+        FROM logs
+        WHERE id = :id
+        """,
+        id=id,
+    )
+    if from_db:
+        from_db = dict(from_db)
+        from_db["dupe"] = True
+        return from_db
 
     r = dict(
         id=id,
@@ -345,6 +372,8 @@ async def create_log_legacy(
 
     await db.commit()
 
+    del r["log"]
+    r["dupe"] = False
     return r
 
 
@@ -459,6 +488,11 @@ def _validate_user_name(name: str):
         raise HTTPException(400, "Invalid username")
 
 
+def _validate_log_id(id: str):
+    if m := re.search(r"[^a-z0-9\-]", id, re.IGNORECASE):
+        raise HTTPException(400, "Invalid username")
+
+
 # fmt: off
 name_pool_1 = [
     "Cerulean", "PitchBlack", "Periwinkle", "SkyBlue", "Rosewood", "White", "Violet", "Peach", "JadeGreen", "Gray", "Copper", "Indigo", "Orange", "BrightRed", "Red", "Auburn", "BloodRed", "Navy", "Black", "Maroon", "Crimson", "Violet", "Amber", "Slate", "Cobalt", "Onyx", "Ivory", "Jade", "Scarlet", "Umber",
@@ -547,7 +581,7 @@ async def create_user_legacy(
 async def patch_user(
     id: str = Body(...),
     key: str = Body(...),
-    name: str = Body(...),
+    name: str | None = Body(None),
 ):
     return await patch_user_legacy(
         id=id,
@@ -560,25 +594,37 @@ async def patch_user(
 async def patch_user_legacy(
     id: str = Body(...),
     key: str = Body(...),
-    name: str = Body(...),
+    name: str | None = Body(None),
 ):
     db = await BlDb.connect()
     await validate_user(db, id, key)
 
-    if name:
+    if name is not None:
         _validate_user_name(name)
-
-    await db.execute(
-        """
-        UPDATE users
-        SET name = ?
-        WHERE id = ?
-        """,
-        [name, id],
-    )
+        await db.execute(
+            """
+            UPDATE users
+            SET name = ?
+            WHERE id = ?
+            """,
+            [name, id],
+        )
     await db.commit()
 
-    return dict(id=id, key=key, name=name)
+    r = dict(
+        await db.select_one(
+            """
+        SELECT
+            id,
+            key,
+            name
+        FROM users
+        WHERE id = :id
+        """,
+            id=id,
+        )
+    )  # type: ignore
+    return r
 
 
 @log_router.delete("/api/users")

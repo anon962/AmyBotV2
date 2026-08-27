@@ -412,15 +412,14 @@ async def load_prices(is_isekai=False):
     bldb = await BlDb.connect()
 
     tbl = "prices" if not is_isekai else "prices_isekai"
-    prices = orjson.loads(
-        await bldb.select_col(
-            "data",
-            f"""
-            SELECT data
-            FROM {tbl}
-            ORDER BY created_at DESC
-            """,
-        )
+    prices = await bldb.select_col_json(
+        "data",
+        f"""
+        SELECT data
+        FROM {tbl}
+        ORDER BY created_at DESC
+        """,
+        with_orjson=True,
     )
 
     by_name = dict()
