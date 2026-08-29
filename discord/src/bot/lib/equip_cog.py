@@ -97,7 +97,7 @@ class EquipCog(commands.Cog):
         SERVER_LOGGER.debug(f"Invoking app command equip with: {params} {opts}")
 
         # for pg in await self._equip(params, opts):
-        pages = await self._equip(
+        pages, params = await self._equip(
             params,
             opts,
             blame=itn.user.name,
@@ -138,7 +138,7 @@ Everything after the equip name ("peerless staff") is optional
         async def main():
             # Get response
             params, opts = parse(msg, ctx.author.name)
-            pages = await self._equip(
+            pages, params = await self._equip(
                 params,
                 opts,
                 blame=ctx.author.name,
@@ -493,7 +493,7 @@ Everything after the equip name ("peerless staff") is optional
 
             # Paginate
             pages = paginate(msg)
-            return pages
+            return pages, params_
 
         def group_by_name(
             items: list[types._Equip.CogEquip],

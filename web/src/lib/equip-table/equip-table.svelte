@@ -107,7 +107,7 @@
     }
 
     function humanizeDate(t: number) {
-        const date = getDate(t * 1000)
+        const date = getDate(t, { isSeconds: true })
         if (!date) {
             return ''
         }
