@@ -26,7 +26,7 @@ from server.utils.rate_limit import rate_limit
 
 SERVER_LOGGER = SERVER_LOGGER.bind(tags=["kedama"])
 
-_limit = rate_limit(calls=1, period=5, scope="forums")
+_limit = rate_limit(calls=1, period=2, scope="forums")
 do_get = _limit(do_get)
 do_post = _limit(do_post)
 
@@ -311,7 +311,7 @@ class SiriusScraper:
         ITEM_CODE_PATT = re.compile(r"\[([a-z]+)(\d+)\]", re.IGNORECASE)  # [Mat01]
         SUMMARY_PATT = re.compile(r'\(Lv.(\d+|Unassigned)(?:, (.*?))?\)', re.IGNORECASE) # (Lv.406, AVG:123)
         START_BID_PATT = re.compile(rf'\(start:\s*({PRICE_PATT})\)', re.IGNORECASE) # (start: 100m)
-        BUYER_PATT = re.compile(rf"current: (.*?) ({PRICE_PATT})", re.IGNORECASE)  # magiclamp 250k #9
+        BUYER_PATT = re.compile(rf"current:(.*?)({PRICE_PATT})", re.IGNORECASE)  # magiclamp 250k #9
         # fmt: on
 
         def main():

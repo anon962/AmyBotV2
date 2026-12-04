@@ -172,7 +172,7 @@ export function formToParams(form: EquipForm): EquipUrlParams {
     const min_date = new Date(form.min_date_year, form.min_date_month, 1)
     const default_min = new Date(d.min_date_year, d.min_date_month, 1)
     if (min_date.getTime() !== default_min.getTime()) {
-        params.min_date = min_date.getTime()
+        params.min_date = min_date.getTime() / 1000
     }
 
     // Month n + 1 with day 0 gets us the last day of month n
@@ -181,7 +181,7 @@ export function formToParams(form: EquipForm): EquipUrlParams {
     const default_max = new Date(d.max_date_year, d.max_date_month, 0)
 
     if (max_date.getTime() !== default_max.getTime()) {
-        params.max_date = max_date.getTime()
+        params.max_date = max_date.getTime() / 1000
     }
 
     if (form.min_price !== d.min_price) {

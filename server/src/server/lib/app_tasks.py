@@ -109,7 +109,7 @@ def create_scan_auction_task(
             insert_metadata(db, "last_auction_update", now.isoformat())
             db.commit()
 
-            await SuperScraper.update()
+            # await SuperScraper.update()
             await SiriusScraper.update()
 
     return loop.create_task(poll())
@@ -577,6 +577,7 @@ def create_log_compression_task(loop: asyncio.EventLoop, state):
         db = await BlDb.connect()
         pool: LogParserPool = state.log_parser_pool
 
+        invalid = set()
         while True:
             rem = await db.select_all(
                 """
@@ -585,6 +586,7 @@ def create_log_compression_task(loop: asyncio.EventLoop, state):
                 WHERE log_c is NULL AND log IS NOT NULL
                 """
             )
+            rem = [r for r in rem if r["id"] not in invalid]
             if not rem:
                 await asyncio.sleep(30)
                 continue
@@ -603,7 +605,10 @@ def create_log_compression_task(loop: asyncio.EventLoop, state):
                 )
                 for r, log, log_c in zip(rem, logs, await pool.compress(logs)):
                     if len(log_c) < 100:
-                        raise Exception()
+                        DB_LOG.error(f"Invalid log length ({log_c}) for ({r['id']})")
+                        invalid.add(r["id"])
+                        continue
+                        # raise Exception(len(log_c))
 
                     await db.execute(
                         """
@@ -621,7 +626,7 @@ def create_log_compression_task(loop: asyncio.EventLoop, state):
                     )
 
                 if len(rem) > 10:
-                    DB_LOG.info(f"Log compression complete ({len(rem)})")
+                    DB_LOG.info(f"Rem logs to compress: {len(rem) - (idx+1)*10:,}")
                 await db.commit()
 
     return loop.create_task(poll())
